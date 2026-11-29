@@ -1,0 +1,8 @@
+Bienvenue dans l'univers WESKA INK.
+
+Confirme ton adresse e-mail pour activer ton compte et retrouver tes commandes, leur suivi et tes documents :
+{{ verification_url }}
+
+Ce lien est valable 24 heures. Si tu n'as pas demandé de compte, ignore cet e-mail.
+
+WESKA INK · Change de style, pas de peau.

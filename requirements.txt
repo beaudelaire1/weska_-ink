@@ -10,3 +10,4 @@ Pillow>=11,<13
 stripe>=12,<14
 psycopg[binary]>=3.2,<4
 gunicorn>=23,<24
+reportlab>=4.2,<5

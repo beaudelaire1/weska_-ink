@@ -1,19 +1,15 @@
-from datetime import datetime, time
-
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 
 from catalog.models import Product
 from core.permissions import staff_with
-from inventory.models import StockItem
 from orders.forms import POSCustomerForm
 from orders.models import Customer, Order
-from orders.services import ALLOWED_TRANSITIONS, create_pos_order, transition_order
+from orders.services import create_pos_order, transition_order
 
 
 def payment_choices():
@@ -58,38 +54,12 @@ def sale(request):
 
 @user_passes_test(staff_with("orders.view_order"))
 def dashboard(request):
-    today = timezone.localdate()
-    start = timezone.make_aware(datetime.combine(today, time.min))
-    paid = Order.objects.filter(status__in=[Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED])
-    today_paid = paid.filter(created_at__gte=start)
-    products_count = Product.objects.filter(status=Product.Status.PUBLISHED).count()
-    low_stock = [stock for stock in StockItem.objects.select_related("product") if stock.available <= stock.alert_threshold]
-    context = {
-        "today_sales": today_paid.aggregate(value=Sum("total_cents"))["value"] or 0,
-        "today_count": today_paid.count(), "web_sales": paid.filter(channel="WEB").aggregate(value=Sum("total_cents"))["value"] or 0,
-        "pos_sales": paid.filter(channel="POS").aggregate(value=Sum("total_cents"))["value"] or 0,
-        "products_count": products_count, "low_stock": low_stock[:8],
-        "pending_orders": Order.objects.filter(status__in=[Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY]).select_related("customer")[:8],
-        "best_sellers": Order.objects.filter(status__in=[Order.Status.PAID, Order.Status.COMPLETED, Order.Status.PROCESSING, Order.Status.READY]).values("items__product_name").annotate(sold=Sum("items__quantity")).order_by("-sold")[:5],
-    }
-    return render(request, "pos/dashboard.html", context)
+    return redirect("backoffice:dashboard")
 
 
 @user_passes_test(staff_with("orders.view_order"))
 def order_list(request):
-    orders = Order.objects.select_related("customer").all()
-    channel = request.GET.get("channel")
-    status = request.GET.get("status")
-    if channel in dict(Order.Channel.choices):
-        orders = orders.filter(channel=channel)
-    if status in dict(Order.Status.choices):
-        orders = orders.filter(status=status)
-    orders = list(orders[:100])
-    labels = dict(Order.Status.choices)
-    for order in orders:
-        allowed = ALLOWED_TRANSITIONS.get(order.status, set())
-        order.status_options = [(order.status, f"— {labels[order.status]} —")] + [(value, label) for value, label in Order.Status.choices if value in allowed]
-    return render(request, "pos/order_list.html", {"orders": orders, "channels": Order.Channel.choices, "statuses": Order.Status.choices, "selected_channel": channel, "selected_status": status, "can_update_orders": request.user.is_superuser or request.user.has_perm("orders.change_order")})
+    return redirect("backoffice:orders")
 
 
 @user_passes_test(staff_with("orders.change_order"))
@@ -105,7 +75,7 @@ def update_order(request, number):
                 messages.success(request, "Statut de commande mis à jour.")
         except ValidationError as error:
             messages.error(request, error.message)
-    return redirect("pos:orders")
+    return redirect("backoffice:order_detail", number=order.number)
 
 
 @user_passes_test(staff_with("orders.view_order"))

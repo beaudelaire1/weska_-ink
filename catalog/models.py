@@ -36,8 +36,8 @@ class Product(models.Model):
     collection = models.ForeignKey(Collection, verbose_name="collection", on_delete=models.PROTECT, related_name="products", null=True, blank=True)
     short_description = models.CharField("description courte", max_length=240, blank=True)
     description = models.TextField("description", blank=True)
-    price_cents = models.PositiveIntegerField("prix TTC (centimes)", validators=[MinValueValidator(1)])
-    cost_cents = models.PositiveIntegerField("coût d'achat (centimes)", null=True, blank=True)
+    price = models.DecimalField("prix TTC (€)", max_digits=9, decimal_places=2, validators=[MinValueValidator(0.01)])
+    cost = models.DecimalField("coût d'achat (€)", max_digits=9, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
     dimensions = models.CharField("dimensions", max_length=100, blank=True)
     wear_duration = models.CharField("durée de tenue", max_length=100, blank=True)
     application_instructions = models.TextField("mode d'application", blank=True)
@@ -61,8 +61,15 @@ class Product(models.Model):
         return reverse("catalog:product", kwargs={"slug": self.slug})
 
     @property
-    def price(self):
-        return self.price_cents / 100
+    def price_cents(self):
+        """Compatibility for order snapshots, which intentionally remain in cents."""
+        return int(self.price * 100)
+
+    @property
+    def cost_cents(self):
+        if self.cost is None:
+            return None
+        return int(self.cost * 100)
 
 
 class ProductImage(models.Model):

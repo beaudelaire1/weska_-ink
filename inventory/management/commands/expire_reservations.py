@@ -22,5 +22,7 @@ class Command(BaseCommand):
                 released += release_order_reservations(order)
                 order.status = Order.Status.CANCELLED
                 order.save(update_fields=["status", "updated_at"])
-                OrderStatusHistory.objects.create(order=order, old_status=Order.Status.PENDING, new_status=Order.Status.CANCELLED, note="Réservation de stock expirée.")
+                history = OrderStatusHistory.objects.create(order=order, old_status=Order.Status.PENDING, new_status=Order.Status.CANCELLED, note="Réservation de stock expirée.")
+                from backoffice.notifications import notify_order_status
+                notify_order_status(order, history)
         self.stdout.write(self.style.SUCCESS(f"{released} réservation(s) expirée(s) libérée(s)."))

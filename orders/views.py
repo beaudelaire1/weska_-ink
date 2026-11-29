@@ -66,14 +66,23 @@ def checkout(request):
     if not cart.items:
         messages.info(request, "Votre panier est vide.")
         return redirect("catalog:list")
-    form = CheckoutForm(request.POST or None)
+    initial = {}
+    if request.user.is_authenticated:
+        saved_customer = Customer.objects.filter(user=request.user).first()
+        if saved_customer:
+            initial = {"full_name": saved_customer.full_name, "email": request.user.email or saved_customer.email, "phone": saved_customer.phone}
+    form = CheckoutForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         email = data["email"].strip().lower()
-        customer = Customer.objects.filter(email__iexact=email).first()
+        customer = Customer.objects.filter(user=request.user).first() if request.user.is_authenticated else None
+        if customer is None:
+            customer = Customer.objects.filter(email__iexact=email, user__isnull=True).first()
         if customer:
             customer.full_name, customer.phone = data["full_name"], data["phone"]
-            customer.save(update_fields=["full_name", "phone"])
+            if not customer.user_id:
+                customer.email = email
+            customer.save(update_fields=["full_name", "phone", "email"])
         else:
             customer = Customer.objects.create(full_name=data["full_name"], email=email, phone=data["phone"])
         try:

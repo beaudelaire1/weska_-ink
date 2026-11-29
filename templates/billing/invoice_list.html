@@ -1,0 +1,31 @@
+{% extends "backoffice/base.html" %}
+{% load money %}
+{% block title %}Facturation · WESKA INK{% endblock %}
+{% block content %}
+<section class="bo-page bo-billing-page">
+  <div class="bo-page-heading bo-heading-with-action">
+    <div><span class="bo-eyebrow">VENTES · DOCUMENTS COMPTABLES</span><h1>La <em>facturation.</em></h1><p>Prépare, émets et retrouve les factures et avoirs liés aux commandes.</p></div>
+    <div class="bo-heading-actions">{% if can_change_settings %}<a class="bo-button bo-button-light" href="{% url 'billing:settings' %}">⚙ Paramètres légaux</a>{% endif %}</div>
+  </div>
+
+  {% if not profile_ready %}<section class="bo-billing-alert"><span class="bo-billing-alert-icon">!</span><div><b>Avant d'émettre une facture, complète les paramètres de l'entreprise.</b><p>Les brouillons restent disponibles. L'émission est bloquée jusqu'à ce que les informations requises soient renseignées.</p>{% if missing %}<small>À compléter : {{ missing|join:", " }}</small>{% endif %}</div><a class="bo-button bo-button-dark" href="{% url 'billing:settings' %}">Configurer</a></section>{% endif %}
+
+  <section class="bo-card bo-billing-card">
+    <div class="bo-card-heading"><div><span class="bo-eyebrow">SUIVI DES DOCUMENTS</span><h2>Factures et avoirs</h2></div><span class="bo-card-note">{{ page_obj.paginator.count }} document{{ page_obj.paginator.count|pluralize }}</span></div>
+    <form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Numéro, commande ou client…"></label><label class="bo-select-label">Statut<select name="status"><option value="">Tous</option>{% for value,label in statuses %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="bo-button bo-button-dark" type="submit">Filtrer</button>{% if query or selected_status %}<a class="bo-reset-link" href="{% url 'billing:list' %}">Réinitialiser</a>{% endif %}</form>
+    <div class="bo-table-wrap"><table class="bo-table bo-billing-table"><thead><tr><th>DOCUMENT</th><th>COMMANDE</th><th>CLIENT</th><th>DATE</th><th>STATUT</th><th>MONTANT</th><th></th></tr></thead><tbody>
+      {% for invoice in invoices %}<tr><td><b>{{ invoice.number|default:"Brouillon" }}</b>{% if invoice.credit_notes.all %}<small>{{ invoice.credit_notes.count }} avoir{{ invoice.credit_notes.count|pluralize }}</small>{% endif %}</td><td>{{ invoice.order.number }}<small>{{ invoice.order.get_channel_display }}</small></td><td>{{ invoice.buyer_name|default:invoice.order.customer.full_name|default:"À renseigner" }}</td><td>{% if invoice.issue_date %}{{ invoice.issue_date|date:"d/m/Y" }}{% else %}{{ invoice.created_at|date:"d/m/Y" }}{% endif %}</td><td><span class="bo-status bo-invoice-status-{{ invoice.status|lower }}">{{ invoice.get_status_display }}</span></td><td class="bo-price">{% if invoice.status == "ISSUED" %}{{ invoice.total_incl_tax_cents|money }}{% else %}—{% endif %}</td><td><a class="bo-row-action" href="{% url 'billing:detail' invoice.pk %}">Ouvrir ↗</a></td></tr>
+      {% empty %}<tr><td colspan="7"><div class="bo-empty"><span>▧</span><b>Aucune facture pour le moment</b><small>Crée un brouillon à partir d'une commande payée ci-dessous.</small></div></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if page_obj.paginator.num_pages > 1 %}<div class="bo-pagination"><span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} factures</span><div>{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %} {% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}</div></div>{% endif %}
+  </section>
+
+  <section class="bo-card bo-billing-card bo-billing-orders">
+    <div class="bo-card-heading"><div><span class="bo-eyebrow">COMMANDES ENCAISSÉES</span><h2>À facturer</h2></div><span class="bo-card-note">Jusqu'à 30 commandes récentes</span></div>
+    <div class="bo-table-wrap"><table class="bo-table bo-billing-table"><thead><tr><th>COMMANDE</th><th>DATE</th><th>CLIENT</th><th>CANAL</th><th>MONTANT TTC</th><th></th></tr></thead><tbody>
+      {% for order in available_orders %}<tr><td><b>{{ order.number }}</b></td><td>{{ order.created_at|date:"d/m/Y" }}</td><td>{{ order.customer.full_name|default:"Client caisse" }}</td><td>{{ order.get_channel_display }}</td><td class="bo-price">{{ order.total_cents|money }}</td><td>{% if can_create %}<form method="post" action="{% url 'billing:from_order' order.number %}">{% csrf_token %}<button class="bo-row-action bo-create-invoice" type="submit">Créer un brouillon ↗</button></form>{% else %}<span>Consultation</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6"><div class="bo-empty bo-empty-inline"><span>✓</span><b>Tout est à jour</b><small>Aucune commande payée en attente de facture.</small></div></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</section>
+{% endblock %}

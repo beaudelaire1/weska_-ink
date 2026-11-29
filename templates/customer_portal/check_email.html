@@ -1,0 +1,3 @@
+{% extends "customer_portal/base.html" %}
+{% block title %}Vérifie ton adresse · WESKA INK{% endblock %}
+{% block content %}<section class="account-message-page"><span class="account-message-mark">✉</span><span class="eyebrow">DERNIÈRE ÉTAPE</span><h1>Vérifie ta<br><em>messagerie.</em></h1><p>Un lien d'activation vient d'être envoyé à <b>{{ email }}</b>. Il est valable 24 heures. Ton espace sera activé après confirmation de l'adresse.</p><a class="button button-dark" href="{% url 'customer_portal:login' %}">Retour à la connexion</a><a class="account-help" href="{% url 'customer_portal:resend_verification' %}">Pas reçu ? Renvoyer un lien</a></section>{% endblock %}

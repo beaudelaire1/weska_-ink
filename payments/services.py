@@ -2,22 +2,12 @@ from datetime import timedelta
 
 import stripe
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
 from inventory.services import consume_order_reservations, release_order_reservations
 from orders.models import Order, OrderStatusHistory
 from .models import Payment, PaymentEvent
-
-
-def send_order_confirmation(order_id):
-    order = Order.objects.select_related("customer").prefetch_related("items").filter(pk=order_id).first()
-    if not order or not order.customer or not order.customer.email:
-        return
-    lines = [f"{item.quantity} × {item.product_name} — {item.line_total_cents / 100:.2f} €" for item in order.items.all()]
-    body = "Bonjour " + order.customer.full_name + ",\n\nNous avons bien reçu ton paiement.\n\n" + "\n".join(lines) + f"\n\nTotal : {order.total_cents / 100:.2f} €\nCommande : {order.number}\n\nMerci,\nWESKA INK"
-    send_mail(f"Paiement confirmé · {order.number}", body, settings.DEFAULT_FROM_EMAIL, [order.customer.email], fail_silently=True)
 
 
 def create_checkout_session(order, request):
@@ -74,9 +64,11 @@ def process_stripe_event(event):
             consume_order_reservations(order, order.channel)
             old_status = order.status
             order.status = Order.Status.PAID
-            order.save(update_fields=["status", "updated_at"])
+            order.payment_method = "CARD"
+            order.save(update_fields=["status", "payment_method", "updated_at"])
             OrderStatusHistory.objects.create(order=order, old_status=old_status, new_status=order.status, note="Paiement confirmé par Stripe.")
-            transaction.on_commit(lambda order_id=order.pk: send_order_confirmation(order_id))
+            from backoffice.notifications import notify_payment_confirmed
+            notify_payment_confirmed(order, event_key=f"stripe-payment:{event['id']}")
         elif order.status != Order.Status.PAID:
             return reject(f"Paiement reçu pour une commande au statut {order.get_status_display()}; rapprochement manuel requis.")
         Payment.objects.filter(order=order, provider="stripe", external_id=event_obj["id"]).update(status=Payment.Status.PAID)
@@ -90,7 +82,9 @@ def process_stripe_event(event):
                 old_status = order.status
                 order.status = Order.Status.CANCELLED
                 order.save(update_fields=["status", "updated_at"])
-                OrderStatusHistory.objects.create(order=order, old_status=old_status, new_status=order.status, note="Session de paiement expirée.")
+                history = OrderStatusHistory.objects.create(order=order, old_status=old_status, new_status=order.status, note="Session de paiement expirée.")
+                from backoffice.notifications import notify_order_status
+                notify_order_status(order, history, event_key=f"stripe-expired:{event['id']}")
     record.processed_at = timezone.now()
     record.save(update_fields=["processed_at", "processing_error"])
     return created

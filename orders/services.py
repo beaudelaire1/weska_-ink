@@ -39,6 +39,8 @@ def create_web_order(customer, cart_rows, fulfillment, delivery_zone=None, addre
         OrderItem.objects.create(order=order, product=product, product_name=product.name, sku=product.sku, quantity=quantity, unit_price_cents=product.price_cents, unit_cost_cents=product.cost_cents)
     reserve_order(order)
     OrderStatusHistory.objects.create(order=order, old_status="", new_status=order.status, note="Commande créée et stock réservé.")
+    from backoffice.notifications import notify_order_created
+    notify_order_created(order)
     return order
 
 
@@ -61,10 +63,16 @@ def create_pos_order(cart_rows, payment_method, actor, customer=None):
     for row in cart_rows:
         product, quantity = row["product"], row["quantity"]
         stock = stocks[product.pk]
+        available_before = stock.available
         stock.quantity_on_hand -= quantity
         stock.save(update_fields=["quantity_on_hand", "updated_at"])
-        StockMovement.objects.create(stock_item=stock, movement_type=StockMovement.Type.POS_SALE, quantity_delta=-quantity, reason=f"Commande {order.number}", order=order, actor=actor)
+        movement = StockMovement.objects.create(stock_item=stock, movement_type=StockMovement.Type.POS_SALE, quantity_delta=-quantity, reason=f"Commande {order.number}", order=order, actor=actor)
+        if available_before > stock.alert_threshold and stock.available <= stock.alert_threshold:
+            from backoffice.notifications import notify_low_stock
+            notify_low_stock(stock, event_key=f"stock-movement:{movement.pk}", order=order, actor=actor, reason="Vente physique en caisse")
     OrderStatusHistory.objects.create(order=order, old_status="", new_status=order.status, note=f"Vente physique réglée par {payment_method}.", actor=actor)
+    from backoffice.notifications import notify_order_created
+    notify_order_created(order)
     return order
 
 
@@ -73,11 +81,16 @@ def transition_order(order, new_status, actor=None, note=""):
     order = Order.objects.select_for_update().get(pk=order.pk)
     if new_status not in ALLOWED_TRANSITIONS.get(order.status, set()):
         raise ValidationError(f"Transition non autorisée : {order.get_status_display()} → {dict(Order.Status.choices).get(new_status, new_status)}.")
+    note = (note or "").strip()
+    if new_status == Order.Status.CANCELLED and not note:
+        raise ValidationError("Indique le motif de l'annulation pour informer le client et l'équipe.")
     old = order.status
     order.status = new_status
     order.save(update_fields=["status", "updated_at"])
-    OrderStatusHistory.objects.create(order=order, old_status=old, new_status=new_status, note=note, actor=actor)
+    history = OrderStatusHistory.objects.create(order=order, old_status=old, new_status=new_status, note=note, actor=actor)
     if new_status == Order.Status.CANCELLED:
         from inventory.services import release_order_reservations
         release_order_reservations(order)
+    from backoffice.notifications import notify_order_status
+    notify_order_status(order, history)
     return order

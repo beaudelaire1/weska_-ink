@@ -17,12 +17,12 @@ def catalog(request):
         products = products.filter(Q(name__icontains=query) | Q(short_description__icontains=query) | Q(sku__icontains=query))
     if collection_id.isdigit():
         products = products.filter(collection_id=int(collection_id))
-    for param, lookup, multiplier in (("min_price", "price_cents__gte", 100), ("max_price", "price_cents__lte", 100)):
+    for param, lookup in (("min_price", "price__gte"), ("max_price", "price__lte")):
         raw_price = request.GET.get(param, "").strip()
         if raw_price:
             try:
-                price_cents = int(Decimal(raw_price) * multiplier)
-                products = products.filter(**{lookup: price_cents})
+                price = Decimal(raw_price.replace(",", "."))
+                products = products.filter(**{lookup: price})
             except (InvalidOperation, ValueError):
                 pass
     if request.GET.get("availability") == "in_stock":

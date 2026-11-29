@@ -1,0 +1,10 @@
+{% extends "backoffice/base.html" %}
+{% load money %}
+{% block title %}Livraisons · Espace de gestion{% endblock %}
+{% block content %}
+<section class="bo-page">
+  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">RÈGLES DE COMMANDE</span><h1>Livraisons<em>.</em></h1><p>Configure les communes desservies et les frais présentés à tes clients au paiement.</p></div>{% if can_add %}<a class="bo-button bo-button-dark" href="{% url 'backoffice:delivery_zone_create' %}">＋ Ajouter une zone</a>{% endif %}</div>
+  <section class="bo-card bo-table-card"><div class="bo-table-wrap"><table class="bo-table bo-zone-table"><thead><tr><th>ZONE</th><th>COMMUNES DESSERVIES</th><th>FRAIS CLIENT</th><th>ÉTAT</th><th></th></tr></thead><tbody>{% for zone in zones %}<tr><td><div class="bo-zone-name"><span>⌖</span><b>{{ zone.name }}</b></div></td><td>{{ zone.communes }}</td><td class="bo-price">{{ zone.fee_cents|money }}</td><td><span class="bo-status{% if zone.is_active %} bo-status-published{% else %} bo-status-archived{% endif %}">{% if zone.is_active %}Proposée au paiement{% else %}Désactivée{% endif %}</span></td><td>{% if can_change %}<a class="bo-row-action" href="{% url 'backoffice:delivery_zone_update' zone.pk %}">Modifier ↗</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5"><div class="bo-empty"><span>⌖</span><b>Aucune zone configurée</b><small>Les clients peuvent retirer leurs commandes. Ajoute une zone pour ouvrir la livraison.</small>{% if can_add %}<a class="bo-button bo-button-dark" href="{% url 'backoffice:delivery_zone_create' %}">Ajouter une zone</a>{% endif %}</div></td></tr>{% endfor %}</tbody></table></div></section>
+  <div class="bo-settings-note"><span>i</span><p>Les montants sont saisis en euros et enregistrés au centime. Une zone désactivée n'apparaît plus dans le tunnel de commande, sans modifier les commandes déjà reçues.</p></div>
+</section>
+{% endblock %}

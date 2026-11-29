@@ -1,0 +1,11 @@
+Nouveau message depuis le formulaire de contact WESKA INK
+
+Nom : {{ contact.full_name }}
+E-mail : {{ contact.email }}
+Téléphone : {{ contact.phone|default:"Non renseigné" }}
+Sujet : {{ contact.subject }}
+
+Message :
+{{ contact.message }}
+
+Répondre directement à {{ contact.email }}.

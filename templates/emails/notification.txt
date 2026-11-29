@@ -1,0 +1,20 @@
+{{ notification.get_kind_display }}{% if order %} · Commande {{ order.number }}{% endif %}
+{{ notification.title }}
+
+{{ notification.message }}
+{% if product_visual %}
+Produit concerné : {{ product_visual.name }} ({{ product_visual.sku }})
+{% endif %}
+{% if show_order_summary %}
+Récapitulatif de commande
+{% for item in order_items %}- {{ item.quantity }} × {{ item.name }} : {{ item.line_total }}
+{% endfor %}Sous-total : {{ subtotal_display }}
+{% if order.discount_cents %}Réduction : -{{ discount_display }}
+{% endif %}{% if order.shipping_cents %}Livraison : {{ shipping_display }}
+{% endif %}Total : {{ total_display }}
+{% endif %}
+{% if target_url %}
+Consulter : {{ target_url }}
+{% endif %}
+
+WESKA INK · Change de style, pas de peau.

@@ -9,7 +9,7 @@ class ProductImageInline(admin.TabularInline):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("name", "sku", "collection", "price_cents", "status", "is_featured")
+    list_display = ("name", "sku", "collection", "price", "status", "is_featured")
     list_filter = ("status", "collection", "is_featured")
     search_fields = ("name", "sku", "description")
     prepopulated_fields = {"slug": ("name",)}

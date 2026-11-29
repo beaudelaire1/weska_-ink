@@ -5,6 +5,7 @@ from django.utils import timezone
 
 
 class Customer(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="compte client", on_delete=models.SET_NULL, null=True, blank=True, related_name="customer_profiles")
     full_name = models.CharField("nom complet", max_length=160)
     email = models.EmailField("adresse e-mail", blank=True, db_index=True)
     phone = models.CharField("téléphone", max_length=40, blank=True)

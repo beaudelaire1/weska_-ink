@@ -1,0 +1,21 @@
+{% extends "backoffice/base.html" %}
+{% block title %}{% if is_new %}Nouveau produit{% else %}Modifier {{ product.name }}{% endif %} · Espace de gestion{% endblock %}
+{% block content %}
+<section class="bo-page bo-form-page">
+  <a class="bo-back-link" href="{% url 'backoffice:products' %}">← Retour au catalogue</a>
+  <div class="bo-page-heading"><span class="bo-eyebrow">{% if is_new %}NOUVELLE RÉFÉRENCE{% else %}MODIFICATION DU CATALOGUE{% endif %}</span><h1>{% if is_new %}Ajouter un produit<em>.</em>{% else %}{{ product.name }}<em>.</em>{% endif %}</h1><p>Les montants se saisissent en euros. Le stock reste suivi dans son historique de mouvements.</p></div>
+  <form method="post" enctype="multipart/form-data" class="bo-card bo-product-form" novalidate>
+    {% csrf_token %}{% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="bo-form-section"><div class="bo-form-section-heading"><span>01</span><div><h2>Informations produit</h2><p>Les informations visibles par tes clients.</p></div></div><div class="bo-form-grid">
+      {% for field in form %}{% if field.name == 'name' or field.name == 'sku' or field.name == 'collection' or field.name == 'short_description' or field.name == 'description' or field.name == 'image' %}<div class="bo-field{% if field.name == 'description' or field.name == 'short_description' %} bo-field-wide{% endif %}{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
+    </div></div>
+    <div class="bo-form-section"><div class="bo-form-section-heading"><span>02</span><div><h2>Prix et disponibilité</h2><p>Prix affichés et stock d'alerte.</p></div></div><div class="bo-form-grid">
+      {% for field in form %}{% if field.name == 'price' or field.name == 'cost' or field.name == 'initial_stock' or field.name == 'alert_threshold' or field.name == 'status' or field.name == 'is_featured' %}<div class="bo-field{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
+    </div></div>
+    <details class="bo-optional-fields"><summary>Caractéristiques et conseils client <span>＋</span></summary><div class="bo-form-grid">
+      {% for field in form %}{% if field.name == 'dimensions' or field.name == 'wear_duration' or field.name == 'application_instructions' or field.name == 'precautions' %}<div class="bo-field{% if field.name == 'application_instructions' or field.name == 'precautions' %} bo-field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
+    </div></details>
+    <div class="bo-form-actions"><a class="bo-button bo-button-light" href="{% url 'backoffice:products' %}">Annuler</a><button class="bo-button bo-button-dark" type="submit">{% if is_new %}Créer le produit{% else %}Enregistrer les modifications{% endif %} <span>↗</span></button></div>
+  </form>
+</section>
+{% endblock %}

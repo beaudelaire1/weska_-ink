@@ -1,0 +1,12 @@
+{% extends "backoffice/base.html" %}
+{% load money %}
+{% block title %}Clients · Espace de gestion{% endblock %}
+{% block content %}
+<section class="bo-page">
+  <div class="bo-page-heading"><span class="bo-eyebrow">RELATION CLIENT</span><h1>Clients<em>.</em></h1><p>Retrouve les coordonnées et l'activité de tes clients.</p></div>
+  <section class="bo-card bo-table-card"><form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Nom, e-mail ou téléphone"></label><button class="bo-button bo-button-light" type="submit">Rechercher</button><span class="bo-result-count">{{ page_obj.paginator.count }} client{{ page_obj.paginator.count|pluralize }}</span></form>
+  <div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>CLIENT</th><th>CONTACT</th><th>COMMANDES</th><th>ACHATS ENCAISSÉS</th><th>CLIENT DEPUIS</th><th></th></tr></thead><tbody>{% for customer in customers %}<tr><td><a class="bo-customer-cell bo-table-link" href="{% url 'backoffice:customer_detail' customer.pk %}"><span class="bo-customer-avatar">{{ customer.full_name|slice:":1"|upper }}</span><b>{{ customer.full_name }}</b></a></td><td>{{ customer.email|default:"—" }}{% if customer.phone %}<small>{{ customer.phone }}</small>{% endif %}</td><td>{{ customer.order_count }}</td><td class="bo-price">{{ customer.lifetime_value|default:0|money }}</td><td>{{ customer.created_at|date:"d/m/Y" }}</td><td><a class="bo-row-action" href="{% url 'backoffice:customer_detail' customer.pk %}">Fiche ↗</a></td></tr>{% empty %}<tr><td colspan="6"><div class="bo-empty"><span>♧</span><b>Aucun client trouvé</b><small>Les clients ayant passé commande apparaîtront ici.</small></div></td></tr>{% endfor %}</tbody></table></div>
+  {% if page_obj.has_other_pages %}<nav class="bo-pagination">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% else %}<span></span>{% endif %}<small>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</small>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% else %}<span></span>{% endif %}</nav>{% endif %}
+  </section>
+</section>
+{% endblock %}

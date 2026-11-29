@@ -1,0 +1,11 @@
+{% extends "backoffice/base.html" %}
+{% load money %}
+{% block title %}Créer un avoir · WESKA INK{% endblock %}
+{% block content %}
+<section class="bo-page bo-billing-page">
+  <a class="bo-back-link" href="{% url 'billing:detail' invoice.pk %}">← Retour à {{ invoice.number }}</a>
+  <div class="bo-page-heading"><span class="bo-eyebrow">RECTIFICATION · FACTURE {{ invoice.number }}</span><h1>Créer un <em>avoir.</em></h1><p>Un avoir est numéroté et conservé. Il ne modifie pas la facture d'origine.</p></div>
+  <div class="bo-issued-summary bo-credit-context"><div><span class="bo-eyebrow">FACTURE D'ORIGINE</span><strong>{{ invoice.total_incl_tax_cents|money }}</strong><small>{{ invoice.number }} · {{ invoice.buyer_name }}</small></div><div><span class="bo-eyebrow">SOLDE CRÉDITABLE</span><strong>{{ invoice.remaining_creditable_cents|money }}</strong><small>Déjà crédité : {{ invoice.credited_cents|money }}</small></div></div>
+  <form method="post" class="bo-card bo-credit-form">{% csrf_token %}{% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="bo-billing-form-grid">{% for field in form %}<div class="bo-field bo-field-wide"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}</div><div class="bo-inline-note">Le total de cet avoir ne peut pas dépasser le solde restant de {{ invoice.remaining_creditable_cents|money }}. La ventilation TVA est calculée au prorata des taux de la facture d'origine.</div><div class="bo-invoice-editor-footer"><span>Vérifie le motif et le montant avant de créer l'avoir.</span><button class="bo-button bo-button-dark" type="submit">Créer et télécharger le PDF</button></div></form>
+</section>
+{% endblock %}

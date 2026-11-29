@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#22271f">
+  <title>Connexion équipe · WESKA INK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/backoffice.css' %}?v=2">
+</head>
+<body class="bo-body bo-login-body">
+  <main class="bo-login-shell">
+    <a class="bo-brand bo-login-brand" href="{% url 'home' %}"><span class="bo-brand-mark">W</span><span>WESKA <b>INK</b><small>ESPACE DE GESTION</small></span></a>
+    <section class="bo-card bo-login-card">
+      <span class="bo-eyebrow">ACCÈS RÉSERVÉ À L'ÉQUIPE</span>
+      <h1>Bon retour<em>.</em></h1>
+      <p>Connecte-toi pour gérer le catalogue, les commandes et les stocks.</p>
+      <form method="post" class="bo-simple-form" novalidate>
+        {% csrf_token %}
+        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+        {% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}<div class="bo-field"><label for="{{ field.id_for_label }}">{% if field.name == 'username' %}Nom d'utilisateur{% else %}{{ field.label }}{% endif %}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+        <button class="bo-button bo-button-dark" type="submit">Ouvrir l'espace de gestion <span>↗</span></button>
+      </form>
+      <a class="bo-login-back" href="{% url 'home' %}">Retour à la boutique</a>
+    </section>
+    <small class="bo-login-foot">WESKA INK · Guyane française</small>
+  </main>
+</body>
+</html>

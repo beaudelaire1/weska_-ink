@@ -13,10 +13,13 @@ admin.site.index_title = "Gestion de la boutique"
 
 urlpatterns = [
     path("sitemap.xml", sitemap, {"sitemaps": sitemaps}, name="sitemap"),
-    path("django-admin/", admin.site.urls),
+    path("gestion/factures/", include("billing.urls")),
+    path("gestion/", include("backoffice.urls")),
+    path("gestion-technique/", admin.site.urls),
     path("", include("core.urls")),
     path("boutique/", include("catalog.urls")),
     path("commande/", include("orders.urls")),
+    path("mon-compte/", include("customer_portal.urls")),
     path("paiements/", include("payments.urls")),
     path("equipe/stock/", include("inventory.urls")),
     path("equipe/caisse/", include("pos.urls")),

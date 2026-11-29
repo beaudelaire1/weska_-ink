@@ -1,3 +1,75 @@
 {% extends "base.html" %}
 {% block title %}Contact · WESKA INK{% endblock %}
-{% block content %}<section class="editorial-page"><span class="eyebrow">UNE QUESTION ?</span><h1>On est à<br><em>ton écoute.</em></h1><p class="editorial-lede">Pour une question sur ta commande, un motif ou la pose de ton tattoo, écris-nous. Les coordonnées de contact de la boutique sont à renseigner avant le lancement.</p><div class="contact-card"><span>CONTACT WESKA INK</span><strong>Adresse e-mail à configurer</strong><small>Les informations publiques de contact doivent être ajoutées avant l'ouverture de la boutique.</small></div></section>{% endblock %}
+{% block content %}
+<section class="contact-page" aria-labelledby="contact-title">
+  <header class="contact-intro">
+    <span class="contact-eyebrow"><i aria-hidden="true"></i> CONTACT · WESKA INK</span>
+    <h1 id="contact-title">On est à<br><em>ton écoute.</em></h1>
+    <p>Une question sur ta commande, un motif ou la pose de ton tattoo ? Raconte-nous. Une vraie personne de l’équipe te répondra à l’adresse indiquée.</p>
+    <div class="contact-reassurance">
+      <span aria-hidden="true">✳</span>
+      <p><strong>Un mot suffit pour commencer.</strong><br>Pour une commande, ajoute simplement son numéro à ton message.</p>
+    </div>
+    <span class="contact-side-note" aria-hidden="true">CHANGE · EXPRIME · RECOMMENCE</span>
+  </header>
+
+  <div class="contact-card">
+    <div class="contact-ribbon" aria-hidden="true">
+      <div class="contact-ribbon-track">
+        <span>CHANGE DE STYLE</span><i>✳</i><span>PAS DE PEAU</span><i>✳</i><span>À FLEUR DE TOI</span><i>✳</i>
+        <span>CHANGE DE STYLE</span><i>✳</i><span>PAS DE PEAU</span><i>✳</i><span>À FLEUR DE TOI</span><i>✳</i>
+      </div>
+    </div>
+
+    <div class="contact-card-content">
+      <div class="contact-card-heading">
+        <span class="contact-card-kicker">ÉCRIS À L'ÉQUIPE</span>
+        <h2 id="contact-form-title">Qu’est-ce qui t’amène&nbsp;?</h2>
+        <p>Les champs marqués d’un astérisque sont nécessaires.</p>
+      </div>
+
+      <form method="post" class="contact-form" aria-labelledby="contact-form-title">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="contact-form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {{ form.website }}
+
+        <div class="contact-form-grid">
+          <div class="contact-form-field{% if form.full_name.errors %} has-error{% endif %}">
+            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span aria-hidden="true">*</span></label>
+            {{ form.full_name }}
+            {% for error in form.full_name.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <div class="contact-form-field{% if form.email.errors %} has-error{% endif %}">
+            <label for="{{ form.email.id_for_label }}">{{ form.email.label }} <span aria-hidden="true">*</span></label>
+            {{ form.email }}
+            {% for error in form.email.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <div class="contact-form-field{% if form.phone.errors %} has-error{% endif %}">
+            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+            {{ form.phone }}
+            {% for error in form.phone.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
+          </div>
+          <div class="contact-form-field{% if form.subject.errors %} has-error{% endif %}">
+            <label for="{{ form.subject.id_for_label }}">{{ form.subject.label }} <span aria-hidden="true">*</span></label>
+            {{ form.subject }}
+            {% for error in form.subject.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
+          </div>
+        </div>
+
+        <div class="contact-form-field contact-message-field{% if form.message.errors %} has-error{% endif %}">
+          <label for="{{ form.message.id_for_label }}">{{ form.message.label }} <span aria-hidden="true">*</span></label>
+          {{ form.message }}
+          <div class="contact-field-meta">
+            {% for error in form.message.errors %}<small class="contact-field-error">{{ error }}</small>{% empty %}<small>Quelques lignes nous aideront à te répondre au mieux.</small>{% endfor %}
+          </div>
+        </div>
+
+        <div class="contact-form-footer">
+          <p class="contact-form-note">Tes coordonnées servent uniquement à répondre à ta demande. Elles ne sont pas ajoutées à une liste promotionnelle.</p>
+          <button class="contact-submit" type="submit"><span>Envoyer mon message</span><b aria-hidden="true">↗</b></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

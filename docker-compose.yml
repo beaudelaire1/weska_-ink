@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: weska
       POSTGRES_USER: weska
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting the stack}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgres://weska:${POSTGRES_PASSWORD:-change-this-password}@db:5432/weska
+      DATABASE_URL: postgres://weska:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting the stack}@db:5432/weska
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
     ports:
       - "8000:8000"

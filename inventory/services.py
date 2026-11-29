@@ -10,11 +10,16 @@ from .models import StockItem, StockMovement, StockReservation
 @transaction.atomic
 def adjust_stock(product, quantity_delta, movement_type, reason="", actor=None, order=None):
     stock = StockItem.objects.select_for_update().get(product=product)
+    available_before = stock.available
     if stock.quantity_on_hand + quantity_delta < stock.quantity_reserved:
         raise ValidationError("Cet ajustement rendrait le stock disponible négatif.")
     stock.quantity_on_hand += quantity_delta
     stock.save(update_fields=["quantity_on_hand", "updated_at"])
-    return StockMovement.objects.create(stock_item=stock, movement_type=movement_type, quantity_delta=quantity_delta, reason=reason, actor=actor, order=order)
+    movement = StockMovement.objects.create(stock_item=stock, movement_type=movement_type, quantity_delta=quantity_delta, reason=reason, actor=actor, order=order)
+    if available_before > stock.alert_threshold and stock.available <= stock.alert_threshold:
+        from backoffice.notifications import notify_low_stock
+        notify_low_stock(stock, event_key=f"stock-movement:{movement.pk}", order=order, actor=actor, reason=reason)
+    return movement
 
 
 @transaction.atomic
@@ -29,9 +34,13 @@ def reserve_order(order, expires_in_minutes=60):
     expiry = now + timedelta(minutes=expires_in_minutes)
     for item in items:
         stock = stocks[item.product_id]
+        available_before = stock.available
         stock.quantity_reserved += item.quantity
         stock.save(update_fields=["quantity_reserved", "updated_at"])
         StockReservation.objects.update_or_create(order=order, product_id=item.product_id, defaults={"quantity": item.quantity, "status": StockReservation.Status.ACTIVE, "expires_at": expiry})
+        if available_before > stock.alert_threshold and stock.available <= stock.alert_threshold:
+            from backoffice.notifications import notify_low_stock
+            notify_low_stock(stock, event_key=f"stock-reservation:{order.pk}:{stock.product_id}", order=order, actor=order.created_by)
 
 
 @transaction.atomic

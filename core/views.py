@@ -1,7 +1,17 @@
+import logging
+
 from django.conf import settings
+from django.contrib import messages
+from django.core.mail import EmailMultiAlternatives
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+
 from catalog.models import Collection, Product
+from .forms import ContactForm
+
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -15,7 +25,32 @@ def about(request):
 
 
 def contact(request):
-    return render(request, "core/contact.html")
+    form = ContactForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        if data["website"]:
+            messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
+            return redirect("contact")
+
+        context = {"contact": data}
+        email = EmailMultiAlternatives(
+            subject=f"Message de contact WESKA INK · {data['subject']}",
+            body=render_to_string("emails/contact_message.txt", context),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=settings.WESKA_ADMIN_EMAILS or [settings.DEFAULT_FROM_EMAIL],
+            reply_to=[data["email"]],
+        )
+        email.encoding = "utf-8"
+        email.attach_alternative(render_to_string("emails/contact_message.html", context), "text/html")
+        try:
+            email.send(fail_silently=False)
+        except Exception:
+            logger.exception("Contact form email could not be sent")
+            form.add_error(None, "L'envoi du message a échoué. Réessaie dans quelques instants.")
+        else:
+            messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
+            return redirect("contact")
+    return render(request, "core/contact.html", {"form": form})
 
 
 def faq(request):

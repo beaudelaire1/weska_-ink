@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.shortcuts import redirect, render
 from catalog.models import Product
 from core.permissions import staff_with
@@ -11,9 +12,25 @@ from .services import adjust_stock
 @user_passes_test(staff_with("inventory.view_stockitem"))
 def stock_list(request):
     rows = StockItem.objects.select_related("product", "product__collection")
-    low_stock = [row for row in rows if row.available <= row.alert_threshold]
+    query = request.GET.get("q", "").strip()
+    low_only = request.GET.get("low") == "1"
+    if query:
+        rows = rows.filter(Q(product__name__icontains=query) | Q(product__sku__icontains=query))
+    stock_items = list(rows)
+    low_stock = [row for row in stock_items if row.available <= row.alert_threshold]
+    if low_only:
+        stock_items = low_stock
     movements = StockMovement.objects.select_related("stock_item__product", "actor")[:12]
-    return render(request, "inventory/stock_list.html", {"stock_items": rows, "low_stock": low_stock, "movements": movements, "products": Product.objects.filter(status__in=[Product.Status.PUBLISHED, Product.Status.UNAVAILABLE]), "can_adjust_stock": request.user.is_superuser or request.user.has_perm("inventory.add_stockmovement")})
+    return render(request, "inventory/stock_list.html", {
+        "stock_items": stock_items,
+        "low_stock": low_stock,
+        "movements": movements,
+        "products": Product.objects.filter(status__in=[Product.Status.PUBLISHED, Product.Status.UNAVAILABLE]),
+        "can_adjust_stock": request.user.is_superuser or request.user.has_perm("inventory.add_stockmovement"),
+        "can_change_threshold": request.user.is_superuser or request.user.has_perm("inventory.change_stockitem"),
+        "query": query,
+        "low_only": low_only,
+    })
 
 
 @user_passes_test(staff_with("inventory.add_stockmovement"))
@@ -33,4 +50,21 @@ def stock_movement(request):
         messages.success(request, f"Stock mis à jour pour {product.name}.")
     except (Product.DoesNotExist, ValueError, ValidationError) as error:
         messages.error(request, str(error) if not isinstance(error, Product.DoesNotExist) else "Produit introuvable.")
+    return redirect("inventory:list")
+
+
+@user_passes_test(staff_with("inventory.change_stockitem"))
+def stock_threshold(request):
+    if request.method != "POST":
+        return redirect("inventory:list")
+    try:
+        stock = StockItem.objects.get(pk=request.POST.get("stock"))
+        threshold = int(request.POST.get("threshold", ""))
+        if threshold < 0:
+            raise ValueError
+        stock.alert_threshold = threshold
+        stock.save(update_fields=["alert_threshold", "updated_at"])
+        messages.success(request, f"Seuil d'alerte enregistré pour {stock.product.name}.")
+    except (StockItem.DoesNotExist, TypeError, ValueError):
+        messages.error(request, "Le seuil de stock doit être un nombre entier positif ou nul.")
     return redirect("inventory:list")
