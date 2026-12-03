@@ -3,8 +3,8 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 .env
-media/
-staticfiles/
+/media/
+/staticfiles/
 outputs/
 .pytest_cache/
 .coverage

@@ -58,6 +58,10 @@ La pile Compose contient quatre services :
 
 Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : il est injecté au démarrage par Compose. En production, l'application refuse de démarrer si `DJANGO_SECRET_KEY` est absente ou garde la valeur d'exemple. Définis `DJANGO_ALLOWED_HOSTS` et `DJANGO_CSRF_TRUSTED_ORIGINS` avec le nom de domaine réel, et `WESKA_TRUSTED_PROXY_COUNT=1` derrière un reverse proxy.
 
+### Production sur OVH avec Coolify
+
+La production utilise `docker-compose.coolify.yml` : HTTPS géré par Coolify, photos produits servies par un service `media` sur un sous-domaine, et sauvegarde quotidienne chiffrée (base + photos) vers OVH Object Storage avec vérification de restauration. Toute la procédure, variables comprises, est dans [docs/deploiement-coolify.md](docs/deploiement-coolify.md).
+
 ## Tâches de fond
 
 `python manage.py run_scheduler` exécute en continu :

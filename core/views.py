@@ -99,7 +99,7 @@ def health(request):
 
     jobs = job_health()
     alerts = _operational_backlog()
-    degraded = any(job["stale"] for job in jobs.values()) or any(alerts.values())
+    degraded = any(job["stale"] or job["failing"] for job in jobs.values()) or any(alerts.values())
     report["status"] = "degraded" if degraded else "ok"
     token = settings.WESKA_HEALTH_TOKEN
     authorised = (request.user.is_authenticated and request.user.is_staff) or (

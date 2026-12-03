@@ -141,7 +141,9 @@ if AWS_STORAGE_BUCKET_NAME:
             "file_overwrite": False,
         },
     }
-MEDIA_URL = "/media/"
+# Uploaded files. In production they are served by the dedicated "media" service on its own
+# domain (e.g. https://media.example.com/), or by S3 when AWS_STORAGE_BUCKET_NAME is set.
+MEDIA_URL = os.environ.get("WESKA_MEDIA_URL", "/media/").rstrip("/") + "/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -178,7 +180,11 @@ WESKA_JOB_INTERVALS = {
     "expire_reservations": int(os.environ.get("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", "300")),
     "send_notification_emails": int(os.environ.get("WESKA_JOB_SEND_EMAILS_SECONDS", "60")),
     "purge_personal_data": int(os.environ.get("WESKA_JOB_PURGE_SECONDS", str(24 * 3600))),
+    # Run by the separate "backup" container; only monitored here.
+    "backup": int(os.environ.get("WESKA_BACKUP_INTERVAL_SECONDS", str(24 * 3600))),
 }
+# Set to False where backups are handled outside the stack (e.g. a managed database).
+WESKA_MONITOR_BACKUPS = env_bool("WESKA_MONITOR_BACKUPS", not DEBUG)
 WESKA_RELEASE = os.environ.get("WESKA_RELEASE", "dev")
 # Optional shared secret giving monitoring tools the detailed /sante/ report.
 WESKA_HEALTH_TOKEN = os.environ.get("WESKA_HEALTH_TOKEN", "")

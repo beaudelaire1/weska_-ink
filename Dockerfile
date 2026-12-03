@@ -23,10 +23,13 @@ RUN groupadd --system --gid 10001 weska \
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY . .
+# /app/media is not empty on purpose: Docker only copies a directory's ownership into a new
+# named volume when the directory has content, and the web user must be able to write uploads.
 # Static files are collected at build time so every container serves the same hashed assets.
 # The throwaway key only satisfies the settings check; it is never used at runtime.
 RUN DJANGO_SECRET_KEY=collectstatic-build-only-key python manage.py collectstatic --noinput \
     && mkdir -p /app/media \
+    && touch /app/media/.keep \
     && chown -R weska:weska /app/media
 USER weska
 EXPOSE 8000

@@ -133,3 +133,32 @@ class JsonLogFormatTests(TestCase):
         record = logging.LogRecord("weska", logging.ERROR, __file__, 1, "Paiement %s", ("refusé",), None)
         payload = json.loads(JsonFormatter().format(record))
         self.assertEqual((payload["level"], payload["message"]), ("ERROR", "Paiement refusé"))
+
+
+@override_settings(STORAGES=TEST_STORAGES, WESKA_MONITOR_BACKUPS=True, WESKA_HEALTH_TOKEN="t")
+class ExternalBackupMonitoringTests(TestCase):
+    def setUp(self):
+        make_staff("ops", "orders.change_order")
+
+    def health(self):
+        return self.client.get(reverse("health"), HTTP_X_HEALTH_TOKEN="t").json()
+
+    def test_backup_is_monitored_but_never_run_here(self):
+        results = run_due_jobs(force=True)
+        self.assertNotIn("backup", results)
+        self.assertTrue(self.health()["jobs"]["backup"]["stale"])
+
+    def test_backup_failure_degrades_health_and_alerts_once_per_run(self):
+        now = timezone.now()
+        ScheduledJobRun.objects.create(name="backup", last_success_at=now, consecutive_failures=1, run_count=4, last_error="S3")
+        run_due_jobs()
+        run_due_jobs(force=True)
+        self.assertEqual(Notification.objects.filter(kind=Notification.Kind.OPERATIONS_ALERT, title__contains="backup").count(), 1)
+        body = self.health()
+        self.assertEqual(body["status"], "degraded")
+        self.assertTrue(body["jobs"]["backup"]["failing"])
+
+    def test_stale_backup_alerts(self):
+        ScheduledJobRun.objects.create(name="backup", last_success_at=timezone.now() - timedelta(days=5), run_count=3)
+        run_due_jobs()
+        self.assertTrue(Notification.objects.filter(title__contains="en retard").exists())

@@ -24,8 +24,13 @@ logger = logging.getLogger(__name__)
 class Job:
     name: str
     interval_seconds: int
-    func: Callable[[], str]
+    func: Callable[[], str] | None
     description: str
+
+    @property
+    def external(self):
+        """Run by another container (backups): only monitored, never started from here."""
+        return self.func is None
 
     @property
     def interval(self):
@@ -59,7 +64,7 @@ def _purge_personal_data():
 
 
 def registered_jobs():
-    return [
+    jobs = [
         Job("expire_reservations", settings.WESKA_JOB_INTERVALS["expire_reservations"], _expire_reservations,
             "Annule les commandes web impayées expirées et libère leur stock."),
         Job("send_notification_emails", settings.WESKA_JOB_INTERVALS["send_notification_emails"], _send_notification_emails,
@@ -67,6 +72,10 @@ def registered_jobs():
         Job("purge_personal_data", settings.WESKA_JOB_INTERVALS["purge_personal_data"], _purge_personal_data,
             "Applique les durées de conservation des données personnelles."),
     ]
+    if settings.WESKA_MONITOR_BACKUPS:
+        jobs.append(Job("backup", settings.WESKA_JOB_INTERVALS["backup"], None,
+                        "Sauvegarde chiffrée de PostgreSQL et des médias (service backup)."))
+    return jobs
 
 
 def _claim(job, now, force=False):
@@ -82,6 +91,8 @@ def _claim(job, now, force=False):
 
 def run_job(job, force=False):
     """Run ``job`` if it is due (or ``force``). Returns True when it ran successfully."""
+    if job.external:
+        return None
     now = timezone.now()
     if not _claim(job, now, force=force):
         return None
@@ -123,8 +134,34 @@ def _alert_failure(job, run):
         logger.exception("Could not record the failure alert of job %s", job.name)
 
 
+def _watch_external(job):
+    """Alert the team when a job run by another container (backups) reports a failure or stops."""
+    run = ScheduledJobRun.objects.filter(name=job.name).first()
+    if run and run.consecutive_failures:
+        _alert_failure(job, run)
+        return
+    last_success = run.last_success_at if run else None
+    if last_success and last_success < timezone.now() - job.stale_after:
+        try:
+            from backoffice.notifications import notify_operations_alert
+
+            notify_operations_alert(
+                event_key=f"job-stale:{job.name}:{last_success.isoformat()}",
+                title=f"Tâche planifiée en retard · {job.name}",
+                message=f"{job.description} Dernier succès : {timezone.localtime(last_success):%d/%m/%Y %H:%M}. Vérifie le service concerné.",
+            )
+        except Exception:
+            logger.exception("Could not record the stale alert of job %s", job.name)
+
+
 def run_due_jobs(force=False):
-    return {job.name: run_job(job, force=force) for job in registered_jobs()}
+    results = {}
+    for job in registered_jobs():
+        if job.external:
+            _watch_external(job)
+        else:
+            results[job.name] = run_job(job, force=force)
+    return results
 
 
 def job_health(now=None):
@@ -140,5 +177,6 @@ def job_health(now=None):
             "last_success_at": last_success.isoformat() if last_success else None,
             "consecutive_failures": run.consecutive_failures if run else 0,
             "stale": last_success is None or last_success < now - job.stale_after,
+            "failing": bool(run and run.consecutive_failures and (job.external or run.consecutive_failures >= 3)),
         }
     return report

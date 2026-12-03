@@ -65,6 +65,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Construire l'image
         run: docker build --build-arg WESKA_RELEASE=${{ github.sha }} -t weska-ink:ci .
+      - name: Construire les images média et sauvegarde
+        run: |
+          docker build -f docker/media/Dockerfile -t weska-media:ci .
+          docker build -f docker/backup/Dockerfile -t weska-backup:ci .
+          docker run --rm --entrypoint sh weska-backup:ci -c 'pg_dump --version && age --version && aws --version'
+          bash -n docker/backup/backup.sh docker/backup/restore.sh
+      - name: Valider la configuration Coolify
+        run: |
+          sed '/exclude_from_hc/d' docker-compose.coolify.yml > /tmp/coolify.yml
+          env $(grep -o '\${[A-Z0-9_]*' docker-compose.coolify.yml | tr -d '${' | sort -u | sed 's/$/=ci/') \
+            docker compose -f /tmp/coolify.yml config -q
       - name: Vérifier qu'aucun secret ni donnée locale n'est embarqué
         run: |
           docker run --rm weska-ink:ci sh -c '

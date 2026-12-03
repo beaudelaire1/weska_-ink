@@ -1,5 +1,6 @@
-# Production-like stack: PostgreSQL, a one-shot migration job, the web app and the
-# background worker. The TLS reverse proxy and backups are added by the hosting overlay.
+# Local production-like stack: PostgreSQL, a one-shot migration job, the web app and the
+# background worker. Production runs on Coolify with docker-compose.coolify.yml, which adds
+# HTTPS through Coolify's proxy, the media file server and encrypted off-site backups.
 x-app: &app
   build:
     context: .
@@ -12,6 +13,7 @@ x-app: &app
     DATABASE_URL: postgres://weska:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting the stack}@db:5432/weska
     DJANGO_DEBUG: "False"
     WESKA_EMAIL_DELIVERY: worker
+    WESKA_MONITOR_BACKUPS: "False"
     DJANGO_LOG_FORMAT: ${DJANGO_LOG_FORMAT:-json}
   volumes:
     - media_data:/app/media
