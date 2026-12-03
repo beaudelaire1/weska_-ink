@@ -1,0 +1,6 @@
+# Tools for tests and CI, on top of the production lock file.
+#   uv pip compile requirements-dev.in --python-version 3.13 --generate-hashes -o requirements-dev.txt
+-c requirements.txt
+coverage[toml]>=7.6
+ruff>=0.8
+pip-audit>=2.7

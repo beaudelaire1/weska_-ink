@@ -6,11 +6,12 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
+from backoffice import views as backoffice_views
 from catalog.models import Product
 from core.permissions import staff_with
 from orders.forms import POSCustomerForm
 from orders.models import Order
-from orders.services import create_pos_order, resolve_pos_customer, transition_order
+from orders.services import create_pos_order, resolve_pos_customer
 
 
 def payment_choices():
@@ -60,20 +61,8 @@ def order_list(request):
     return redirect("backoffice:orders")
 
 
-@user_passes_test(staff_with("orders.change_order"))
-def update_order(request, number):
-    order = get_object_or_404(Order, number=number)
-    if request.method == "POST":
-        try:
-            new_status = request.POST.get("status")
-            if new_status == order.status:
-                messages.info(request, "Aucun changement de statut à enregistrer.")
-            else:
-                transition_order(order, new_status, request.user, request.POST.get("note", ""))
-                messages.success(request, "Statut de commande mis à jour.")
-        except ValidationError as error:
-            messages.error(request, error.message)
-    return redirect("backoffice:order_detail", number=order.number)
+# Status changes live in the back-office; this route is kept for links already printed.
+update_order = backoffice_views.order_update
 
 
 @user_passes_test(staff_with("orders.view_order"))
