@@ -10,7 +10,7 @@ from catalog.models import Product
 from .cart import Cart
 from .forms import CheckoutForm
 from .models import Customer, Order
-from .services import create_web_order
+from .services import create_web_order, get_or_create_guest_customer
 
 logger = logging.getLogger(__name__)
 
@@ -77,14 +77,9 @@ def checkout(request):
         email = data["email"].strip().lower()
         customer = Customer.objects.filter(user=request.user).first() if request.user.is_authenticated else None
         if customer is None:
-            customer = Customer.objects.filter(email__iexact=email, user__isnull=True).first()
-        if customer:
-            customer.full_name, customer.phone = data["full_name"], data["phone"]
-            if not customer.user_id:
-                customer.email = email
-            customer.save(update_fields=["full_name", "phone", "email"])
-        else:
-            customer = Customer.objects.create(full_name=data["full_name"], email=email, phone=data["phone"])
+            customer, _ = get_or_create_guest_customer(email, data["full_name"], data["phone"])
+        customer.full_name, customer.phone = data["full_name"], data["phone"]
+        customer.save(update_fields=["full_name", "phone"])
         try:
             order = create_web_order(customer, cart.items, data["fulfillment"], data.get("delivery_zone"), data.get("shipping_address"), data.get("shipping_postal_code"), data.get("shipping_city"))
         except ValidationError as error:

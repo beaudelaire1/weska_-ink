@@ -38,6 +38,9 @@ class CustomerForm(forms.ModelForm):
             self.fields["email"].disabled = True
             self.fields["email"].help_text = "Adresse de connexion liée au compte client."
 
+    def clean_email(self):
+        return (self.cleaned_data.get("email") or "").strip().lower()
+
 
 class OrderStatusForm(forms.Form):
     status = forms.ChoiceField(label="Nouveau statut")

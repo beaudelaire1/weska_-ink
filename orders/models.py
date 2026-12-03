@@ -1,6 +1,7 @@
 import secrets
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -15,6 +16,17 @@ class Customer(models.Model):
         ordering = ["full_name"]
         verbose_name = "client"
         verbose_name_plural = "clients"
+        constraints = [
+            # One guest profile per address. Account-linked profiles are excluded on purpose:
+            # an unverified sign-up keeps a provisional profile until verification merges it
+            # with the guest profile (see customer_portal.views.verify_email).
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=models.Q(user__isnull=True) & ~models.Q(email=""),
+                name="orders_customer_guest_email_ci_uniq",
+                violation_error_message="Une fiche client invité existe déjà avec cette adresse e-mail.",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.full_name} · {self.email}"

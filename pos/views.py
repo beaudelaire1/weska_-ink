@@ -2,14 +2,15 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from catalog.models import Product
 from core.permissions import staff_with
 from orders.forms import POSCustomerForm
-from orders.models import Customer, Order
-from orders.services import create_pos_order, transition_order
+from orders.models import Order
+from orders.services import create_pos_order, resolve_pos_customer, transition_order
 
 
 def payment_choices():
@@ -34,13 +35,10 @@ def sale(request):
             form.add_error(None, "Sélectionnez au moins un article.")
         if form.is_valid() and rows:
             data = form.cleaned_data
-            customer = None
-            if data["email"]:
-                customer, _ = Customer.objects.get_or_create(email=data["email"].strip().lower(), defaults={"full_name": data["full_name"] or "Client caisse", "phone": data["phone"]})
-            elif data["full_name"] or data["phone"]:
-                customer = Customer.objects.create(full_name=data["full_name"] or "Client caisse", email="", phone=data["phone"])
             try:
-                order = create_pos_order(rows, data["payment_method"], request.user, customer)
+                with transaction.atomic():
+                    customer = resolve_pos_customer(data["email"], data["full_name"], data["phone"])
+                    order = create_pos_order(rows, data["payment_method"], request.user, customer)
             except ValidationError as error:
                 form.add_error(None, error.message)
             else:

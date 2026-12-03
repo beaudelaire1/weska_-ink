@@ -35,7 +35,7 @@
       <div class="bo-sidebar-bottom">
         <div class="bo-user"><span class="bo-avatar">{{ request.user.get_short_name|default:request.user.username|slice:":1"|upper }}</span><span><b>{{ request.user.get_short_name|default:request.user.username }}</b><small>Équipe WESKA INK</small></span></div>
         <a class="bo-public-link" href="{% url 'home' %}" target="_blank" rel="noreferrer">Voir la boutique <span>↗</span></a>
-        {% if request.user.is_superuser %}<a class="bo-tech-link" href="/weska-gestion/">Administration technique</a>{% endif %}
+        {% if request.user.is_superuser %}<a class="bo-tech-link" href="{% url 'admin:index' %}">Administration technique</a>{% endif %}
       </div>
     </aside>
     <main class="bo-main">

@@ -17,7 +17,7 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Ouvre ensuite `http://127.0.0.1:8000/`. La boutique publique est sur `/`, l'espace client sur `/mon-compte/`, l'espace de gestion métier sur `/gestion/` (connexion dédiée sur `/gestion/connexion/`), la facturation sur `/gestion/factures/`, la caisse sur `/equipe/caisse/`, les commandes sur `/gestion/commandes/`, les stocks sur `/equipe/stock/` et l'administration Django technique sur `/weska-gestion/`.
+Ouvre ensuite `http://127.0.0.1:8000/`. La boutique publique est sur `/`, l'espace client sur `/mon-compte/`, l'espace de gestion métier sur `/gestion/` (connexion dédiée sur `/gestion/connexion/`), la facturation sur `/gestion/factures/`, la caisse sur `/equipe/caisse/`, les commandes sur `/gestion/commandes/`, les stocks sur `/equipe/stock/` et l'administration Django technique sur `/gestion-technique/`.
 
 Le catalogue réel est à renseigner par WESKA INK dans l'espace de gestion, avec ses produits, prix, stocks et photos. `python manage.py seed_demo` reste disponible uniquement pour remplir un environnement de démonstration avec des exemples fictifs.
 

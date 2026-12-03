@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from inventory.models import StockItem
 from inventory.services import consume_order_reservations, reserve_order
@@ -17,6 +17,63 @@ ALLOWED_TRANSITIONS = {
     Order.Status.CANCELLED: set(),
     Order.Status.REFUNDED: set(),
 }
+
+
+def normalize_email(email):
+    return (email or "").strip().lower()
+
+
+def get_or_create_guest_customer(email, full_name="", phone=""):
+    """Return the single guest profile for ``email``, creating it if needed.
+
+    Guest profiles are unique per case-insensitive address (database constraint), so a
+    concurrent creation is resolved by re-reading the row created by the other request.
+    """
+    email = normalize_email(email)
+    if not email:
+        raise ValueError("A guest profile requires an e-mail address.")
+    existing = Customer.objects.filter(email__iexact=email, user__isnull=True).order_by("pk").first()
+    if existing:
+        return existing, False
+    try:
+        with transaction.atomic():
+            return Customer.objects.create(full_name=full_name or "Client", email=email, phone=phone or ""), True
+    except IntegrityError:
+        return Customer.objects.filter(email__iexact=email, user__isnull=True).order_by("pk").get(), False
+
+
+def resolve_pos_customer(email="", full_name="", phone=""):
+    """Find or create the customer profile for a till sale.
+
+    An address may legitimately sit on two profiles: a guest profile and the provisional
+    profile of an account that has not been verified yet. The till attaches the sale to the
+    verified account when there is one, otherwise to the guest profile, which is merged into
+    the account when its owner verifies the address.
+    """
+    email = normalize_email(email)
+    full_name = (full_name or "").strip()
+    phone = (phone or "").strip()
+    if not email:
+        if not (full_name or phone):
+            return None
+        return Customer.objects.create(full_name=full_name or "Client caisse", email="", phone=phone)
+    customer = (
+        Customer.objects.filter(email__iexact=email, user__isnull=False, user__is_active=True)
+        .order_by("pk")
+        .first()
+    )
+    if customer is None:
+        customer, _ = get_or_create_guest_customer(email, full_name or "Client caisse", phone)
+    updates = []
+    if phone and not customer.phone:
+        customer.phone = phone
+        updates.append("phone")
+    if full_name and customer.full_name in {"", "Client", "Client caisse"}:
+        customer.full_name = full_name
+        updates.append("full_name")
+    if updates:
+        customer.save(update_fields=updates)
+    return customer
 
 
 @transaction.atomic

@@ -13,7 +13,7 @@ from core.permissions import staff_with
 from orders.models import Order
 
 from .forms import CreditNoteForm, InvoiceDraftForm, InvoiceSettingsForm
-from .models import Invoice, InvoiceSettings
+from .models import CreditNote, Invoice, InvoiceSettings
 from .pdf import render_credit_note_pdf, render_invoice_pdf
 from .services import create_credit_note, create_invoice_from_order, issue_invoice
 
@@ -159,8 +159,8 @@ def credit_note_create(request, pk):
         except ValidationError as error:
             form.add_error(None, error.messages[0] if error.messages else str(error))
         else:
-            messages.success(request, f"L'avoir {note.number} a été créé.")
-            return redirect("billing:credit_note_pdf", pk=note.pk)
+            messages.success(request, f"L'avoir {note.number} a été créé. Son PDF est téléchargeable ci-dessous.")
+            return redirect("billing:detail", pk=invoice.pk)
     return render(request, "billing/credit_note_form.html", {"invoice": invoice, "form": form})
 
 
