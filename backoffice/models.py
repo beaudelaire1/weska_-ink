@@ -16,6 +16,9 @@ class Notification(models.Model):
         INVOICE_ISSUED = "INVOICE_ISSUED", "Facture émise"
         CREDIT_NOTE_ISSUED = "CREDIT_NOTE_ISSUED", "Avoir émis"
         LOW_STOCK = "LOW_STOCK", "Stock bas"
+        ORDER_REFUNDED = "ORDER_REFUNDED", "Commande remboursée"
+        PAYMENT_ATTENTION = "PAYMENT_ATTENTION", "Paiement à rapprocher"
+        OPERATIONS_ALERT = "OPERATIONS_ALERT", "Alerte d'exploitation"
 
     class EmailStatus(models.TextChoices):
         PENDING = "PENDING", "En attente"

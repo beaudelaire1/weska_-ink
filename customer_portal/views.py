@@ -1,5 +1,5 @@
-from django.contrib import messages
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core import signing
@@ -21,7 +21,6 @@ from billing.pdf import render_credit_note_pdf, render_invoice_pdf
 from orders.models import Customer, Order
 
 from .forms import CustomerLoginForm, CustomerSignupForm, EmailForm
-
 
 TOKEN_SALT = "weska-ink.customer-email-verification"
 TOKEN_MAX_AGE = 60 * 60 * 24

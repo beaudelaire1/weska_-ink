@@ -23,7 +23,7 @@ def draft_invoice(order, rates=None, address="1 rue du Client, 97300 Cayenne"):
     invoice.buyer_name = invoice.buyer_name or "Client caisse"
     invoice.buyer_address = address
     invoice.save()
-    for line, rate in zip(invoice.lines.order_by("position"), rates or []):
+    for line, rate in zip(invoice.lines.order_by("position"), rates or [], strict=False):
         line.tax_rate = rate
         line.save(update_fields=["tax_rate"])
     return invoice
@@ -243,6 +243,6 @@ class BillingViewTests(TestCase):
 
 class BillingDateSanityTests(TestCase):
     def test_numbering_uses_document_year(self):
-        from billing.services import _allocate_number
         from billing.models import InvoiceSequence
+        from billing.services import _allocate_number
         self.assertEqual(_allocate_number(InvoiceSequence.Kind.INVOICE, date(2031, 1, 2)), "WI-F-2031-00001")

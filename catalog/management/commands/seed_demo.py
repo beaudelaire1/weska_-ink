@@ -1,6 +1,7 @@
+from decimal import Decimal
+
 from django.core.management import BaseCommand, call_command
 from django.utils.text import slugify
-from decimal import Decimal
 
 from catalog.models import Collection, Product
 from inventory.models import StockItem, StockMovement

@@ -42,6 +42,24 @@ class CustomerForm(forms.ModelForm):
         return (self.cleaned_data.get("email") or "").strip().lower()
 
 
+class OrderRefundForm(forms.Form):
+    reason = forms.CharField(
+        label="Motif de l'annulation",
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "Ex. Demande du client avant retrait"}),
+    )
+    restock = forms.BooleanField(
+        label="Remettre les articles en stock",
+        required=False,
+        initial=True,
+        help_text="Décoche si les articles ne sont plus vendables.",
+    )
+    confirm = forms.BooleanField(
+        label="Je confirme l'annulation et le remboursement intégral",
+        help_text="Un paiement par carte est remboursé via Stripe ; une vente caisse se rembourse au comptoir. Un avoir est créé si la facture est émise.",
+    )
+
+
 class OrderStatusForm(forms.Form):
     status = forms.ChoiceField(label="Nouveau statut")
     note = forms.CharField(

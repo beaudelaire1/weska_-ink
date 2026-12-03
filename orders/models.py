@@ -1,4 +1,5 @@
 import secrets
+
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
@@ -94,13 +95,13 @@ class Order(models.Model):
         verbose_name_plural = "commandes"
         indexes = [models.Index(fields=["channel", "status", "created_at"])]
 
+    def __str__(self):
+        return f"{self.number} · {self.get_status_display()}"
+
     def save(self, *args, **kwargs):
         if not self.number:
             self.number = f"WI-{timezone.localdate():%y%m%d}-{secrets.token_hex(8).upper()}"
         super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"{self.number} · {self.get_status_display()}"
 
     @property
     def payment_method_label(self):

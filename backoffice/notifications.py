@@ -16,7 +16,6 @@ from django.utils import timezone
 
 from .models import Notification
 
-
 logger = logging.getLogger(__name__)
 MAX_EMAIL_ATTEMPTS = 5
 SENDING_TIMEOUT = timedelta(minutes=10)
@@ -471,4 +470,56 @@ def notify_low_stock(stock, event_key, order=None, actor=None, reason=""):
         order=order,
         product=product,
         permission="inventory.view_stockitem",
+    )
+
+
+def notify_order_refunded(order, history, refund_label):
+    """Tell the customer and the team that a paid order was cancelled and refunded."""
+    event_key = f"order:{order.pk}:refunded:{history.pk}"
+    products = _order_product_summary(order)
+    reason = (history.note or "").strip() or "Motif non renseigné."
+    _notify_customer(
+        order=order,
+        event_key=event_key,
+        kind=Notification.Kind.ORDER_REFUNDED,
+        title=f"Commande annulée et remboursée · {order.number}",
+        message=(
+            f"La commande {order.number} ({products}) a été annulée. "
+            f"Remboursement de {_money(order.total_cents)} : {refund_label}"
+        ),
+        target_path=reverse("customer_portal:order_detail", kwargs={"number": order.number}),
+    )
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.ORDER_REFUNDED,
+        title=f"Commande remboursée · {order.number}",
+        message=f"La commande {order.number} a été annulée et remboursée ({refund_label}) Motif : {reason}",
+        target_path=reverse("backoffice:order_detail", kwargs={"number": order.number}),
+        order=order,
+    )
+
+
+def notify_payment_attention(*, event_key, title, message, order=None):
+    """Money moved without a matching order state: someone must reconcile it by hand."""
+    target = reverse("backoffice:order_detail", kwargs={"number": order.number}) if order else reverse("backoffice:notifications")
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.PAYMENT_ATTENTION,
+        title=title,
+        message=message,
+        target_path=target,
+        order=order,
+    )
+
+
+def notify_operations_alert(*, event_key, title, message, email_staff=True):
+    """Technical alert for the team (failed webhook, exhausted e-mail retries, stalled jobs)."""
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.OPERATIONS_ALERT,
+        title=title,
+        message=message,
+        target_path=reverse("backoffice:notifications"),
+        permission="orders.change_order",
+        email_staff=email_staff,
     )

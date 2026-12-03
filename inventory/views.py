@@ -3,8 +3,10 @@ from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.shortcuts import redirect, render
+
 from catalog.models import Product
 from core.permissions import staff_with
+
 from .models import StockItem, StockMovement
 from .services import adjust_stock
 

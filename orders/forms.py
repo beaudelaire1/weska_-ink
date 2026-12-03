@@ -1,6 +1,13 @@
-from django import forms
 import unicodedata
+
+from django import forms
+
 from .models import DeliveryZone, Order
+
+
+def normalize_commune(value):
+    """Compare commune names without case or accents ("Rémire" == "remire")."""
+    return "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(char)).strip()
 
 
 class CheckoutForm(forms.Form):
@@ -29,9 +36,8 @@ class CheckoutForm(forms.Form):
                     self.add_error(field, "Ce champ est requis pour une livraison.")
             zone, city = data.get("delivery_zone"), data.get("shipping_city", "")
             if zone and city:
-                normalize = lambda value: "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(char)).strip()
-                covered = {normalize(commune) for commune in zone.communes.split(",") if commune.strip()}
-                if normalize(city) not in covered:
+                covered = {normalize_commune(commune) for commune in zone.communes.split(",") if commune.strip()}
+                if normalize_commune(city) not in covered:
                     self.add_error("shipping_city", "Cette commune ne figure pas dans la zone sélectionnée.")
         return data
 

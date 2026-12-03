@@ -1,7 +1,8 @@
-from django.db.models import F, Q
 from decimal import Decimal, InvalidOperation
+
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404, render
-from inventory.models import StockItem
+
 from .models import Collection, Product
 
 

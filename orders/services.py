@@ -2,9 +2,9 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from inventory.models import StockItem
-from inventory.services import consume_order_reservations, reserve_order
-from .models import Customer, Order, OrderItem, OrderStatusHistory
+from inventory.services import reserve_order
 
+from .models import Customer, Order, OrderItem, OrderStatusHistory
 
 ALLOWED_TRANSITIONS = {
     # Pending checkout sessions are canceled by Stripe's expiry event or the cleanup command.
@@ -12,7 +12,7 @@ ALLOWED_TRANSITIONS = {
     Order.Status.PAID: {Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED},
     Order.Status.PROCESSING: {Order.Status.READY, Order.Status.COMPLETED},
     Order.Status.READY: {Order.Status.COMPLETED},
-    # Refunds and paid-order cancellations need a dedicated payment/refund flow.
+    # Paid orders are cancelled through cancel_and_refund_order (refund, restock, credit note).
     Order.Status.COMPLETED: set(),
     Order.Status.CANCELLED: set(),
     Order.Status.REFUNDED: set(),
@@ -150,4 +150,68 @@ def transition_order(order, new_status, actor=None, note=""):
         release_order_reservations(order)
     from backoffice.notifications import notify_order_status
     notify_order_status(order, history)
+    return order
+
+
+REFUNDABLE_STATUSES = {Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY}
+
+
+def cancel_and_refund_order(order, actor, reason, restock=True):
+    """Cancel a paid order that has not been handed over, refund it and credit its invoice.
+
+    Steps, in an order that keeps a crash recoverable:
+    1. validate, then refund the card payment through Stripe (idempotent per order), so no
+       database change happens if Stripe refuses;
+    2. in one transaction: put the items back in stock (optional, e.g. not for damaged goods),
+       issue a credit note for what remains of an issued invoice (or delete a draft), set the
+       order to REFUNDED and notify the customer and the team.
+    A till sale is refunded at the counter; the history records how.
+    """
+    from billing.models import Invoice
+    from billing.services import create_credit_note
+    from inventory.models import StockMovement
+    from inventory.services import adjust_stock
+    from payments.models import Payment
+    from payments.services import refund_order_payment
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("Indique le motif de l'annulation.")
+    order = Order.objects.get(pk=order.pk)
+    if order.status == Order.Status.REFUNDED:
+        return order
+    if order.status not in REFUNDABLE_STATUSES:
+        raise ValidationError(f"Une commande au statut « {order.get_status_display()} » ne peut pas être annulée et remboursée ici.")
+
+    paid_by_stripe = order.payments.filter(provider="stripe", status__in=[Payment.Status.PAID, Payment.Status.REFUNDED]).exists()
+    if paid_by_stripe:
+        refund_id = refund_order_payment(order, reason)
+        refund_label = f"remboursement par carte via Stripe ({refund_id}), visible sous 5 à 10 jours ouvrés."
+    else:
+        refund_label = f"remboursement au comptoir ({order.payment_method_label or 'moyen de paiement initial'})."
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status == Order.Status.REFUNDED:
+            return order
+        if order.status not in REFUNDABLE_STATUSES:
+            raise ValidationError("Le statut de la commande a changé entre-temps ; recharge la page.")
+        if restock:
+            for item in order.items.select_related("product").order_by("product_id"):
+                if item.product_id:
+                    adjust_stock(item.product, item.quantity, StockMovement.Type.CANCELLATION, reason=f"Annulation de la commande {order.number}", actor=actor, order=order)
+        invoice = Invoice.objects.select_for_update().filter(order=order).first()
+        if invoice and invoice.status == Invoice.Status.ISSUED:
+            remaining = invoice.remaining_creditable_cents
+            if remaining:
+                create_credit_note(invoice_id=invoice.pk, amount_cents=remaining, reason=f"Annulation de la commande {order.number} : {reason}"[:255], actor=actor)
+        elif invoice:
+            invoice.delete()
+        old_status = order.status
+        order.status = Order.Status.REFUNDED
+        order.save(update_fields=["status", "updated_at"])
+        note = f"Annulée et remboursée : {reason}"[:240]
+        history = OrderStatusHistory.objects.create(order=order, old_status=old_status, new_status=order.status, note=note, actor=actor)
+        from backoffice.notifications import notify_order_refunded
+        notify_order_refunded(order, history, refund_label)
     return order

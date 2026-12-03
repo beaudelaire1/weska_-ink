@@ -1,12 +1,16 @@
-from django.contrib import messages
-from django.conf import settings
-from django.core.exceptions import ValidationError
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
 import logging
+
 import stripe
+from django.conf import settings
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.http import HttpResponse, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from catalog.models import Product
+from inventory.models import StockReservation
+
 from .cart import Cart
 from .forms import CheckoutForm
 from .models import Customer, Order
@@ -85,24 +89,55 @@ def checkout(request):
         except ValidationError as error:
             form.add_error(None, error.message)
         else:
+            # The order now holds the stock reservation; payment can be resumed from the
+            # confirmation page, so the cart is emptied to avoid ordering the same items twice.
             cart.clear()
-            from payments.services import create_checkout_session
-            try:
-                checkout_url = create_checkout_session(order, request)
-            except stripe.StripeError:
-                logger.exception("Stripe Checkout could not be created for order %s", order.number)
-                checkout_url = None
-            if checkout_url:
-                from django.http import HttpResponseRedirect
-                return HttpResponseRedirect(checkout_url)
-            if settings.STRIPE_SECRET_KEY:
-                messages.error(request, "La commande est enregistrée mais la session de paiement n’a pas pu s’ouvrir. Le stock reste réservé temporairement.")
-            else:
-                messages.warning(request, "La commande est enregistrée et le stock réservé. Le paiement Stripe doit être configuré avant l’encaissement en ligne.")
-            return redirect("orders:confirmation", number=order.number)
+            return _start_payment(request, order)
     return render(request, "orders/checkout.html", {"form": form, "cart": cart})
+
+
+def _start_payment(request, order):
+    """Send the customer to Stripe Checkout, or back to the confirmation page with a reason."""
+    from payments.services import create_checkout_session
+
+    try:
+        checkout_url = create_checkout_session(order, request)
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect("orders:confirmation", number=order.number)
+    except stripe.StripeError:
+        logger.exception("Stripe Checkout could not be created for order %s", order.number)
+        messages.error(request, "La page de paiement n’a pas pu s’ouvrir. Ton stock reste réservé : réessaie dans un instant avec le bouton « Payer ma commande ».")
+        return redirect("orders:confirmation", number=order.number)
+    if checkout_url:
+        return HttpResponseRedirect(checkout_url)
+    messages.warning(request, "La commande est enregistrée et le stock réservé. Le paiement en ligne doit être configuré avant l’encaissement.")
+    return redirect("orders:confirmation", number=order.number)
+
+
+@require_POST
+def pay_order(request, number):
+    order = get_object_or_404(Order, number=number, channel=Order.Channel.WEB)
+    if order.status != Order.Status.PENDING:
+        messages.info(request, "Cette commande n’attend plus de paiement.")
+        return redirect("orders:confirmation", number=order.number)
+    return _start_payment(request, order)
 
 
 def order_confirmation(request, number):
     order = get_object_or_404(Order.objects.prefetch_related("items"), number=number, channel=Order.Channel.WEB)
-    return render(request, "orders/confirmation.html", {"order": order, "payment_configured": bool(settings.STRIPE_SECRET_KEY), "payment_started": order.payments.exists()})
+    payment_configured = bool(settings.STRIPE_SECRET_KEY)
+    returning_from_stripe = bool(request.GET.get("session_id"))
+    can_pay = (
+        payment_configured
+        and order.status == Order.Status.PENDING
+        and not returning_from_stripe
+        and order.reservations.filter(status=StockReservation.Status.ACTIVE).exists()
+    )
+    return render(request, "orders/confirmation.html", {
+        "order": order,
+        "payment_configured": payment_configured,
+        "payment_started": order.payments.exists(),
+        "returning_from_stripe": returning_from_stripe,
+        "can_pay": can_pay,
+    })

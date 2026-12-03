@@ -1,4 +1,5 @@
 from datetime import datetime, time, timedelta
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import user_passes_test
@@ -8,26 +9,31 @@ from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import slugify
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
-from catalog.models import Collection, Product
 from billing.models import Invoice
+from catalog.models import Collection, Product
 from core.permissions import staff_with
 from inventory.models import StockItem, StockMovement
 from inventory.services import adjust_stock
 from orders.models import Customer, DeliveryZone, Order
-from orders.services import ALLOWED_TRANSITIONS, transition_order
+from orders.services import ALLOWED_TRANSITIONS, REFUNDABLE_STATUSES, cancel_and_refund_order, transition_order
 
+from .forms import (
+    CollectionForm,
+    CustomerForm,
+    DeliveryZoneForm,
+    OrderOperationsForm,
+    OrderRefundForm,
+    OrderStatusForm,
+    ProductForm,
+    StaffAuthenticationForm,
+)
 from .models import Notification
 from .notifications import deliver_notification_email
-from .forms import (
-    CollectionForm, CustomerForm, DeliveryZoneForm, OrderOperationsForm,
-    OrderStatusForm, ProductForm, StaffAuthenticationForm,
-)
 
 
 def _can_view_backoffice(user):
@@ -327,6 +333,7 @@ def order_detail(request, number):
     ]
     status_form = OrderStatusForm(choices=status_choices, initial={"status": order.status})
     operations_form = OrderOperationsForm(instance=order)
+    refund_form = OrderRefundForm()
 
     if request.method == "POST":
         if not can_change:
@@ -345,6 +352,16 @@ def order_detail(request, number):
                     else:
                         messages.success(request, "Le statut de la commande a été mis à jour.")
                         return redirect("backoffice:order_detail", number=order.number)
+        elif request.POST.get("action") == "refund":
+            refund_form = OrderRefundForm(request.POST)
+            if refund_form.is_valid():
+                try:
+                    cancel_and_refund_order(order, request.user, refund_form.cleaned_data["reason"], restock=refund_form.cleaned_data["restock"])
+                except ValidationError as error:
+                    refund_form.add_error(None, error.messages[0] if error.messages else str(error))
+                else:
+                    messages.success(request, "La commande a été annulée et remboursée.")
+                    return redirect("backoffice:order_detail", number=order.number)
         elif request.POST.get("action") == "operations":
             operations_form = OrderOperationsForm(request.POST, instance=order)
             if operations_form.is_valid():
@@ -363,6 +380,8 @@ def order_detail(request, number):
         "order": order,
         "status_form": status_form,
         "operations_form": operations_form,
+        "refund_form": refund_form,
+        "can_refund": can_change and order.status in REFUNDABLE_STATUSES,
         "can_change": can_change,
         "invoice": invoice,
         "can_view_invoice": request.user.is_superuser or request.user.has_perm("billing.view_invoice"),

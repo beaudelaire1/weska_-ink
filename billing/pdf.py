@@ -1,4 +1,4 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -9,8 +9,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
+from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 INK = colors.HexColor("#293329")
 MUTED = colors.HexColor("#6d7168")
@@ -23,8 +22,9 @@ def _register_font():
     if "WeskaSans" in pdfmetrics.getRegisteredFontNames():
         return "WeskaSans"
     try:
-        import reportlab
         from pathlib import Path
+
+        import reportlab
 
         font = Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"
         pdfmetrics.registerFont(TTFont("WeskaSans", str(font)))
@@ -192,11 +192,9 @@ def _invoice_story(invoice, *, credit_note=None):
     if credit_note:
         breakdown = credit_note.tax_breakdown
         base_total = sum(row["base_cents"] for row in breakdown)
-        tax_total = sum(row["tax_cents"] for row in breakdown)
         gross_total = credit_note.amount_cents
     else:
         base_total = invoice.total_excl_tax_cents
-        tax_total = invoice.total_tax_cents
         gross_total = invoice.total_incl_tax_cents
         breakdown = invoice.tax_breakdown
     totals = [[_paragraph("Total HT", styles["body"]), _paragraph(_money(base_total), styles["right"])]]

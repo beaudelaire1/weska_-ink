@@ -8,8 +8,8 @@ from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 
 from catalog.models import Collection, Product
-from .forms import ContactForm
 
+from .forms import ContactForm
 
 logger = logging.getLogger(__name__)
 
