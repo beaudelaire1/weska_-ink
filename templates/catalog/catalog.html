@@ -6,6 +6,7 @@
 <div class="shop-page">
   {% if active_collection %}<nav class="breadcrumbs" aria-label="Fil d'Ariane"><a href="{% url 'catalog:list' %}">Boutique</a><span aria-hidden="true">/</span><span>{{ active_collection.name }}</span></nav>{% endif %}
   <header class="shop-page-head catalog-head">
+    <p class="kicker kicker-ornament">{% icon "sparkle" %}{% if active_collection %}Collection{% else %}Tatouages temporaires{% endif %}</p>
     <h1>{% if active_collection %}{{ active_collection.name }}{% else %}La boutique{% endif %}</h1>
     <p>{% if active_collection.description %}{{ active_collection.description }}{% else %}Tatouages temporaires à poser toi-même. Dimensions, tenue et notice sur chaque fiche.{% endif %}</p>
   </header>

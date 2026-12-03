@@ -2,3 +2,5 @@ arrow-left arrow-right check chevron-down circle-alert clock credit-card info lo
 map-pin menu minus package phone plus search shield-check shopping-bag sliders-horizontal store
 trash-2 truck user x
 sparkle
+moon
+sprout

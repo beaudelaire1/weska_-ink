@@ -21,6 +21,21 @@ Les couleurs ne sont écrites qu'à un seul endroit, `static/css/tokens.css`. To
 | 08 | Site : fond crème, navigation en noir chaud, titres en sérif | Respecté | Respecté |
 | 01 | Signature « Change de style, pas de peau. » | Présente dans le titre de l'accueil, la page À propos et les e-mails | Inchangé |
 
+## Deuxième passe : les éléments de la charte qui n'étaient pas utilisés
+
+| § | Règle de la charte | Avant | Maintenant |
+|---|---|---|---|
+| 05 | Alterner les fonds crème, noir chaud et nude | Presque tout le site était crème | Accueil : crème (motifs), noir chaud (collections), crème (étapes), nude (questions), noir chaud (pied de page) |
+| 05 | Motifs botaniques, célestes et ornementaux, secondaires | Absents | Une étoile, une lune ou une pousse au trait cuivre devant chaque sur-titre (Lucide, même épaisseur de trait que les icônes), suivie d'un filet. Un seul repère par titre |
+| 05 / 07 | Filets fins et cadres discrets | Peu présents | Filet sous chaque titre de section et de page, filets cuivre au-dessus des étapes |
+| 03 | Brun pour les titres secondaires et les accents de texte | Peu utilisé | Mot mis en avant des titres en brun italique (« Les *motifs* »), titres des étapes en brun |
+| 03 | Rose poudré : accent ponctuel | Jamais utilisé | Badge « Sélection » et pastille du compte, sans jamais servir de couleur de texte |
+| 04 | Accent manuscrit Caveat (facultatif) | Absent | Deux usages courts : « sans engagement, juste du style » et la signature dans le pied de page. Jamais pour une information essentielle |
+| 07 | Texture de papier ou grain léger en arrière-plan | Absent | Grain très léger (5 % d'opacité) derrière les pages, sans effet sur la lisibilité |
+| 01 | Signature « Change de style, pas de peau. » | Seulement dans le titre de l'accueil | Aussi dans le pied de page de toutes les pages et dans le titre de la page Notre histoire |
+
+Le site reste conforme à la règle « ne pas accumuler les ornements » (§ 09) : un seul repère par titre et deux phrases manuscrites sur tout le site. Le contrôle d'accessibilité axe-core ne relève aucune erreur sur 14 pages, sur ordinateur et sur mobile.
+
 ## Composition de l'accueil
 
 La composition (cartes en éventail, badge « 6 motifs disponibles ») et son animation sont restées identiques. Seuls les couleurs, le logo et les ombres ont changé.

@@ -475,7 +475,6 @@ body { position: relative; isolation: isolate; font-family: var(--sans); font-fe
 /* --------------------------------------------------------------------------
    Accueil et pages de contenu : mêmes rayons, mêmes couleurs de remplacement
    -------------------------------------------------------------------------- */
-.home-btn { border-radius: var(--radius-pill); padding: 15px 28px }
 .home-collection { border-radius: var(--radius-lg); overflow: hidden }
 .home-collection-media { position: relative }
 .home-collection:nth-child(3n+2) .visual-placeholder { background: var(--creme-fonce) }
@@ -543,6 +542,53 @@ body { position: relative; isolation: isolate; font-family: var(--sans); font-fe
 .footer-col a { display: inline-block; padding: 6px 0; color: var(--cream); font-size: 15px; text-decoration: none }
 .footer-col a:hover { text-decoration: underline; text-underline-offset: 4px }
 .footer-base { padding-top: 24px; color: rgb(249 246 239 / .62); font-size: 13px }
+
+/* --------------------------------------------------------------------------
+   Charte § 05 à § 07 : éléments de marque
+   -------------------------------------------------------------------------- */
+/* Grain de papier très léger, en arrière-plan uniquement (§ 07). */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .05; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .07 0 0 0 0 .07 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* Repère ornemental (étoile, lune, pousse) devant le sur-titre : un seul par titre (§ 05). */
+.kicker-ornament { display: inline-flex; align-items: center; gap: 10px }
+.kicker-ornament .icon { width: 15px; height: 15px; color: var(--cuivre); stroke-width: 1.5 }
+.kicker-ornament::after { content: ""; width: 40px; height: 1px; background: var(--cuivre) }
+
+/* Titres : la sérif porte l'expression, le mot mis en avant passe en brun (§ 03, § 04). */
+.home-section h2 em, .shop-page-head h1 em { color: var(--brun); font-style: italic }
+.home-section-head { padding-bottom: 22px; border-bottom: 1px solid var(--filet) }
+
+/* Alternance des fonds crème, noir chaud et nude (§ 05). */
+.home-section-dark { width: 100%; max-width: none; background: var(--noir); color: var(--creme) }
+.home-section-dark > * { width: min(calc(var(--page) - 2 * var(--pad)), 100%); margin-inline: auto }
+.home-section-dark .home-section-head { border-color: rgb(246 240 232 / .16) }
+.home-section-dark h2 { color: var(--creme) }
+.home-section-dark h2 em { color: var(--nude) }
+.home-section-dark .kicker { color: var(--nude) }
+.home-section-dark .home-collection { background: var(--creme); color: var(--noir) }
+.home-section-dark .home-collection-text strong { color: var(--noir) }
+
+.home-steps li { border-top-color: var(--cuivre) }
+#comment-ca-marche .home-section-head { padding-bottom: 0; border-bottom: 0 }
+.home-steps li::before { font-style: italic; font-size: 40px }
+.home-steps h3 { color: var(--brun); font: 500 26px/1.15 var(--serif) }
+
+.home-help { background: var(--nude); color: var(--noir) }
+.home-help h2 { color: var(--noir) }
+.home-help p { color: var(--noir-doux) }
+.home-help .home-link { color: var(--noir) }
+
+/* Accent manuscrit Caveat (§ 04, facultatif) : quelques mots, jamais d'information essentielle. */
+.script-note { margin: 0 0 6px; color: var(--brun); font: 500 clamp(24px, 2.4vw, 30px)/1.1 "Caveat", cursive; transform: rotate(-2deg) }
+.home-help .script-note { margin: 0 auto 4px; color: var(--brun); font: 500 clamp(26px, 2.6vw, 32px)/1.1 "Caveat", cursive; max-width: none }
+.footer-signature { margin-top: 18px !important; color: var(--nude) !important; font: 500 24px/1.1 "Caveat", cursive !important }
+
+/* Rose poudré : accent ponctuel, jamais en texte (§ 03). */
+.chip-rose { background: var(--rose) !important; color: var(--noir) !important; border-color: transparent !important }
+.header-dot { background: var(--rose) }
 
 /* --------------------------------------------------------------------------
    Responsive et préférences

@@ -41,7 +41,10 @@
 
 <section class="home-section" aria-labelledby="home-products-title">
   <header class="home-section-head">
-    <h2 id="home-products-title">Les motifs</h2>
+    <div>
+      <p class="kicker kicker-ornament">{% icon "sparkle" %}Le catalogue</p>
+      <h2 id="home-products-title">Les <em>motifs</em></h2>
+    </div>
     {% if product_total %}<a class="home-link" href="{% url 'catalog:list' %}">Tout le catalogue ({{ product_total }})</a>{% endif %}
   </header>
   {% if products %}
@@ -54,9 +57,12 @@
 </section>
 
 {% if collections %}
-<section class="home-section home-section-tinted" aria-labelledby="home-collections-title">
+<section class="home-section home-section-dark" aria-labelledby="home-collections-title">
   <header class="home-section-head">
-    <h2 id="home-collections-title">Par collection</h2>
+    <div>
+      <p class="kicker kicker-ornament">{% icon "moon" %}Botanique, céleste, ornemental</p>
+      <h2 id="home-collections-title">Par <em>collection</em></h2>
+    </div>
   </header>
   <div class="home-collections">
     {% for collection in collections %}
@@ -77,7 +83,10 @@
 
 <section class="home-section" id="comment-ca-marche" aria-labelledby="home-steps-title">
   <header class="home-section-head">
-    <h2 id="home-steps-title">Comment ça marche</h2>
+    <div>
+      <p class="kicker kicker-ornament">{% icon "sprout" %}En trois gestes</p>
+      <h2 id="home-steps-title">Comment ça <em>marche</em></h2>
+    </div>
   </header>
   <ol class="home-steps">
     <li>
@@ -96,11 +105,12 @@
 </section>
 
 <section class="home-help" aria-labelledby="home-help-title">
+  <p class="script-note">sans engagement, juste du style</p>
   <h2 id="home-help-title">Une question avant de commander ?</h2>
   <p>Tenue, pose, commande : les réponses sont dans la FAQ. Sinon, écris-nous.</p>
   <div class="home-actions">
-    <a class="home-btn home-btn-light" href="{% url 'faq' %}">Lire la FAQ</a>
-    <a class="home-link home-link-light" href="{% url 'contact' %}">Nous contacter</a>
+    <a class="button button-dark" href="{% url 'faq' %}">Lire la FAQ</a>
+    <a class="home-link" href="{% url 'contact' %}">Nous contacter</a>
   </div>
 </section>
 {% endblock %}

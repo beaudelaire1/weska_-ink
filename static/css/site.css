@@ -1294,19 +1294,6 @@ h1 em,h2 em {
   gap:14px 28px;
   margin-top:32px
 }
-.home-btn {
-  display:inline-block;
-  padding:15px 26px;
-  background:var(--ink);
-  color:var(--paper);
-  font-size:15px;
-  font-weight:600;
-  border:1px solid var(--ink);
-  transition:background .2s,color .2s
-}
-.home-btn:hover { background:transparent;color:var(--ink) }
-.home-btn-light { background:var(--paper);color:var(--ink);border-color:var(--paper) }
-.home-btn-light:hover { background:transparent;color:var(--paper) }
 .home-link {
   font-size:15px;
   font-weight:600;
