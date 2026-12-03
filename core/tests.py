@@ -179,7 +179,9 @@ class HomePageTests(TestCase):
 
         response = self.client.get(reverse("home"))
 
-        self.assertEqual(response.context["hero_product"], featured)
+        # No photo yet: the intro does not feature an empty frame, the featured product leads the grid.
+        self.assertIsNone(response.context["hero_product"])
+        self.assertEqual(response.context["products"][0], featured)
         self.assertContains(response, "À partir de 14,00")
         self.assertContains(response, "Tout le catalogue (2)")
         self.assertContains(response, "1 motif")
