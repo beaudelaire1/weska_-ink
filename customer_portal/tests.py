@@ -81,3 +81,35 @@ class RetentionTests(TestCase):
         self.assertEqual(guest.full_name, ERASED_NAME)
         self.assertEqual(recent.full_name, "Récent")
         self.assertFalse(User.objects.filter(pk=abandoned.pk).exists())
+
+
+@override_settings(STORAGES=TEST_STORAGES, DEBUG=True)
+class TestCustomerCommandTests(TestCase):
+    def run_command(self, *args):
+        import io
+
+        from django.core.management import call_command
+
+        out = io.StringIO()
+        call_command("create_test_customer", *args, stdout=out)
+        return out.getvalue()
+
+    def test_creates_a_confirmed_account_that_can_log_in_and_resets_it(self):
+        output = self.run_command("--password", "Tatouage-Test-2026")
+        self.assertIn("client.test@example.com", output)
+        response = self.client.post(reverse("customer_portal:login"), {"email": "client.test@example.com", "password": "Tatouage-Test-2026"})
+        self.assertRedirects(response, reverse("customer_portal:orders"))
+        self.run_command("--password", "Autre-Mot-2026!")
+        self.assertEqual(Customer.objects.filter(email="client.test@example.com").count(), 1)
+        self.assertTrue(get_user_model().objects.get(email="client.test@example.com").check_password("Autre-Mot-2026!"))
+
+    def test_refuses_staff_addresses_and_production(self):
+        from django.core.management.base import CommandError
+
+        staff = make_staff()
+        staff.email = "equipe@example.com"
+        staff.save()
+        with self.assertRaises(CommandError):
+            self.run_command("--email", "equipe@example.com")
+        with self.settings(DEBUG=False), self.assertRaises(CommandError):
+            self.run_command()
