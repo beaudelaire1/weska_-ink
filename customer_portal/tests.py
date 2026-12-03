@@ -48,7 +48,7 @@ class PrivacyTests(TestCase):
     def test_deletion_refused_while_order_open(self):
         Order.objects.filter(pk=self.order.pk).update(status=Order.Status.PROCESSING)
         response = self.client.post(reverse("customer_portal:privacy"), {"password": "client-password-123", "confirm": "on"})
-        self.assertContains(response, "commande est encore en cours")
+        self.assertContains(response, "Une commande est en cours")
         self.assertTrue(User.objects.filter(username="client").exists())
 
     def test_staff_can_erase_profile(self):
@@ -98,7 +98,7 @@ class TestCustomerCommandTests(TestCase):
         output = self.run_command("--password", "Tatouage-Test-2026")
         self.assertIn("client.test@example.com", output)
         response = self.client.post(reverse("customer_portal:login"), {"email": "client.test@example.com", "password": "Tatouage-Test-2026"})
-        self.assertRedirects(response, reverse("customer_portal:orders"))
+        self.assertRedirects(response, reverse("customer_portal:home"))
         self.run_command("--password", "Autre-Mot-2026!")
         self.assertEqual(Customer.objects.filter(email="client.test@example.com").count(), 1)
         self.assertTrue(get_user_model().objects.get(email="client.test@example.com").check_password("Autre-Mot-2026!"))

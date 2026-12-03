@@ -195,6 +195,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("change", (event) => {
     if (event.target.matches('input[name="fulfillment"], #id_delivery_zone')) updateCheckout();
   });
+  // Customer area on a phone: the account menu scrolls sideways, so bring the current section into view.
+  const accountCurrent = document.querySelector(".account-nav [aria-current=page]");
+  if (accountCurrent && accountCurrent.parentElement.scrollWidth > accountCurrent.parentElement.clientWidth) {
+    accountCurrent.parentElement.scrollLeft = accountCurrent.offsetLeft - 16;
+  }
+  // Irreversible actions (delete an address, delete the account) ask once before submitting.
+  document.querySelectorAll("form[data-confirm]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) { event.preventDefault(); event.stopImmediatePropagation(); }
+    });
+  });
   document.querySelectorAll("form[data-submit-once]").forEach((form) => {
     form.addEventListener("submit", () => {
       const button = form.querySelector("button[type=submit]");

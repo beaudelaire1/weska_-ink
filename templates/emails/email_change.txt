@@ -1,0 +1,8 @@
+Tu as demandé à utiliser {{ new_email }} pour ton espace client WESKA INK.
+
+Confirme cette nouvelle adresse :
+{{ confirm_url }}
+
+Ce lien est valable 24 heures. Si tu n'es pas à l'origine de cette demande, ignore cet e-mail : ton adresse actuelle reste en place.
+
+WESKA INK · Change de style, pas de peau.

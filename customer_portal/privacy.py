@@ -4,7 +4,7 @@ What is kept after an erasure request, and why:
 - issued invoices and credit notes keep their frozen buyer name and address: accounting
   documents must be kept for 10 years (Code de commerce, art. L123-22);
 - orders keep amounts and items (accounting), but lose contact details and delivery address.
-Everything else (account, profile contact details, notifications) is deleted.
+Everything else (account, profile contact details, saved addresses, preferences, notifications) is deleted.
 """
 from datetime import timedelta
 
@@ -39,7 +39,19 @@ def export_personal_data(user):
             "last_login": user.last_login.isoformat() if user.last_login else None,
         },
         "profiles": [
-            {"full_name": profile.full_name, "email": profile.email, "phone": profile.phone, "created_at": profile.created_at.isoformat()}
+            {
+                "full_name": profile.full_name, "email": profile.email, "phone": profile.phone, "created_at": profile.created_at.isoformat(),
+                "preferences": {
+                    "preferred_fulfillment": profile.get_preferred_fulfillment_display() or None,
+                    "marketing_opt_in": profile.marketing_opt_in,
+                    "marketing_opt_in_at": profile.marketing_opt_in_at.isoformat() if profile.marketing_opt_in_at else None,
+                },
+                "addresses": [
+                    {"label": address.label, "recipient_name": address.recipient_name, "phone": address.phone, "address": address.address,
+                     "postal_code": address.postal_code, "city": address.city, "is_default": address.is_default}
+                    for address in profile.addresses.all()
+                ],
+            }
             for profile in profiles
         ],
         "orders": [
@@ -75,11 +87,15 @@ def export_personal_data(user):
 def _anonymise_profile(customer):
     Order.objects.filter(customer=customer).update(shipping_address="", shipping_postal_code="", shipping_city="")
     Notification.objects.filter(Q(order__customer=customer, audience=Notification.Audience.CUSTOMER)).delete()
+    customer.addresses.all().delete()
     customer.full_name = ERASED_NAME
     customer.email = ""
     customer.phone = ""
     customer.user = None
-    customer.save(update_fields=["full_name", "email", "phone", "user"])
+    customer.preferred_fulfillment = ""
+    customer.marketing_opt_in = False
+    customer.marketing_opt_in_at = None
+    customer.save(update_fields=["full_name", "email", "phone", "user", "preferred_fulfillment", "marketing_opt_in", "marketing_opt_in_at"])
 
 
 @transaction.atomic

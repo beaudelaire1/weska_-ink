@@ -2,11 +2,12 @@ import hashlib
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
+from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from core.form_rendering import StorefrontFormMixin
+from orders.models import Customer, CustomerAddress, DeliveryZone
 
 
 class CustomerSignupForm(StorefrontFormMixin, forms.Form):
@@ -83,3 +84,84 @@ class AccountDeletionForm(StorefrontFormMixin, forms.Form):
         if not self.user.check_password(password):
             raise forms.ValidationError("Mot de passe incorrect.")
         return password
+
+
+class ProfileForm(StorefrontFormMixin, forms.ModelForm):
+    class Meta:
+        model = Customer
+        fields = ("full_name", "phone")
+        labels = {"full_name": "Nom complet", "phone": "Téléphone"}
+        widgets = {
+            "full_name": forms.TextInput(attrs={"autocomplete": "name"}),
+            "phone": forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}),
+        }
+        help_texts = {"phone": "Utile pour te prévenir quand ta commande est prête."}
+
+
+class EmailChangeForm(StorefrontFormMixin, forms.Form):
+    email = forms.EmailField(label="Nouvelle adresse e-mail", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+    password = forms.CharField(label="Mot de passe actuel", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if email == (self.user.email or "").lower():
+            raise ValidationError("C'est déjà ton adresse actuelle.")
+        if get_user_model().objects.filter(email__iexact=email).exclude(pk=self.user.pk).exists():
+            raise ValidationError("Cette adresse est déjà utilisée par un autre compte.")
+        return email
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise ValidationError("Mot de passe incorrect.")
+        return password
+
+
+class CustomerPasswordChangeForm(StorefrontFormMixin, PasswordChangeForm):
+    pass
+
+
+class AddressForm(StorefrontFormMixin, forms.ModelForm):
+    class Meta:
+        model = CustomerAddress
+        fields = ("label", "recipient_name", "phone", "address", "postal_code", "city", "delivery_zone", "is_default")
+        labels = {"is_default": "Utiliser cette adresse par défaut au paiement"}
+        widgets = {
+            "label": forms.TextInput(attrs={"placeholder": "Maison, Travail…"}),
+            "recipient_name": forms.TextInput(attrs={"autocomplete": "name"}),
+            "phone": forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}),
+            "address": forms.TextInput(attrs={"autocomplete": "street-address"}),
+            "postal_code": forms.TextInput(attrs={"autocomplete": "postal-code", "inputmode": "numeric"}),
+            "city": forms.TextInput(attrs={"autocomplete": "address-level2"}),
+        }
+        help_texts = {"label": ""}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        zones = DeliveryZone.objects.filter(is_active=True)
+        self.fields["delivery_zone"].queryset = zones
+        self.fields["delivery_zone"].empty_label = "Choisir la zone de livraison"
+        self.fields["delivery_zone"].help_text = "La zone détermine les frais de livraison au paiement."
+        if not zones.exists():
+            del self.fields["delivery_zone"]
+
+
+class PreferencesForm(StorefrontFormMixin, forms.ModelForm):
+    class Meta:
+        model = Customer
+        fields = ("preferred_fulfillment", "marketing_opt_in")
+        labels = {
+            "preferred_fulfillment": "Mode de remise proposé en premier",
+            "marketing_opt_in": "Recevoir les nouveaux motifs et les offres par e-mail",
+        }
+        help_texts = {"marketing_opt_in": "Au plus un e-mail par mois. Tu peux changer d'avis à tout moment ici."}
+        widgets = {"preferred_fulfillment": forms.RadioSelect}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["preferred_fulfillment"].choices = [("", "Aucun, je choisis à chaque fois"), ("PICKUP", "Retrait en Guyane"), ("DELIVERY", "Livraison à domicile")]
+        self.fields["preferred_fulfillment"].required = False

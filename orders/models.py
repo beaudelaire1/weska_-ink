@@ -12,6 +12,10 @@ class Customer(models.Model):
     email = models.EmailField("adresse e-mail", blank=True, db_index=True)
     phone = models.CharField("téléphone", max_length=40, blank=True)
     created_at = models.DateTimeField("créé le", auto_now_add=True)
+    # Preferences chosen in the customer area.
+    preferred_fulfillment = models.CharField("mode de remise préféré", max_length=12, blank=True, choices=[("PICKUP", "Retrait"), ("DELIVERY", "Livraison")])
+    marketing_opt_in = models.BooleanField("accepte les nouveautés par e-mail", default=False)
+    marketing_opt_in_at = models.DateTimeField("consentement aux nouveautés le", null=True, blank=True)
 
     class Meta:
         ordering = ["full_name"]
@@ -48,6 +52,35 @@ class DeliveryZone(models.Model):
     def __str__(self):
         fee = f"{self.fee_cents / 100:.2f} €".replace(".", ",")
         return f"{self.name} · {self.communes} · {fee}"
+
+
+class CustomerAddress(models.Model):
+    """Delivery address saved in the customer area and offered at checkout."""
+
+    MAX_PER_CUSTOMER = 8
+
+    customer = models.ForeignKey(Customer, verbose_name="client", on_delete=models.CASCADE, related_name="addresses")
+    label = models.CharField("nom de l'adresse", max_length=60, help_text="Ex. Maison, Travail")
+    recipient_name = models.CharField("destinataire", max_length=160)
+    phone = models.CharField("téléphone", max_length=40, blank=True)
+    address = models.CharField("adresse", max_length=200)
+    postal_code = models.CharField("code postal", max_length=20)
+    city = models.CharField("commune", max_length=100)
+    delivery_zone = models.ForeignKey(DeliveryZone, verbose_name="zone de livraison", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    is_default = models.BooleanField("adresse par défaut", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_default", "label", "pk"]
+        verbose_name = "adresse client"
+        verbose_name_plural = "adresses client"
+        constraints = [
+            models.UniqueConstraint(fields=["customer"], condition=models.Q(is_default=True), name="orders_address_one_default_per_customer"),
+        ]
+
+    def __str__(self):
+        return f"{self.label} · {self.city}"
 
 
 class PromoCode(models.Model):

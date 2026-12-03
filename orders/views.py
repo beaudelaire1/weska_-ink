@@ -108,6 +108,14 @@ def checkout(request):
         saved_customer = Customer.objects.filter(user=request.user).first()
         if saved_customer:
             initial = {"full_name": saved_customer.full_name, "email": request.user.email or saved_customer.email, "phone": saved_customer.phone}
+            if saved_customer.preferred_fulfillment:
+                initial["fulfillment"] = saved_customer.preferred_fulfillment
+            address = saved_customer.addresses.filter(is_default=True).first()
+            if address:
+                initial.update({
+                    "shipping_address": address.address, "shipping_postal_code": address.postal_code, "shipping_city": address.city,
+                    "delivery_zone": address.delivery_zone_id if address.delivery_zone and address.delivery_zone.is_active else None,
+                })
     form = CheckoutForm(request.POST or None, initial=initial, subtotal_cents=sum(row["line_total_cents"] for row in cart.items))
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data

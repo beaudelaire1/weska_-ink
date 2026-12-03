@@ -1,0 +1,6 @@
+{% load icons %}<header class="account-head">
+  {% if back_url %}<a class="account-back" href="{{ back_url }}">{% icon "arrow-left" %}<span>{{ back_label }}</span></a>{% endif %}
+  <p class="kicker kicker-ornament">{% icon ornament|default:"sparkle" %}<span>{{ kicker }}</span></p>
+  <h1>{{ title }}<em>.</em></h1>
+  {% if lede %}<p class="account-lede">{{ lede }}</p>{% endif %}
+</header>

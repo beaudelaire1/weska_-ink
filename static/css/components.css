@@ -664,3 +664,11 @@ body::after {
 .legal-placeholder > span { color: var(--brown) }
 /* WCAG 2.4.11 : un élément qui reçoit le focus ne doit pas passer sous l en-tête collant. */
 html { scroll-padding-top: 96px }
+/* Très petits écrans (320 px) : le logo et les quatre actions de l'en-tête tiennent sur une ligne. */
+@media (max-width: 359px) {
+  .masthead-inner { gap: 8px }
+  .masthead-actions { gap: 0 }
+  .header-icon, .menu-toggle { width: 36px; height: 36px }
+  .cart-button { width: 40px; height: 40px }
+  .wordmark { font-size: 18px }
+}

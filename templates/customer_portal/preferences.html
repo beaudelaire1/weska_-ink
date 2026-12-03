@@ -1,0 +1,24 @@
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}Préférences · WESKA INK{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Préférences" ornament="sliders-horizontal" lede="Quelques réglages pour que chaque commande te ressemble." %}
+<form method="post" class="settings-stack" data-submit-once novalidate>{% csrf_token %}
+  <section class="settings-section glass-panel" aria-labelledby="remise">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "package" %}</span><div><h2 id="remise">Mode de remise</h2><p>Celui qui sera sélectionné d'avance au paiement.</p></div></div>
+    <fieldset class="choice-cards choice-cards-3">
+      <legend class="visually-hidden">Mode de remise proposé en premier</legend>
+      {% for radio in form.preferred_fulfillment %}<label class="choice-card">{{ radio.tag }}
+        <span class="choice-card-icon">{% if radio.data.value == "PICKUP" %}{% icon "store" %}{% elif radio.data.value == "DELIVERY" %}{% icon "truck" %}{% else %}{% icon "sparkle" %}{% endif %}</span>
+        <span class="choice-card-text"><b>{{ radio.choice_label }}</b></span>
+      </label>{% endfor %}
+    </fieldset>
+  </section>
+  <section class="settings-section glass-panel" aria-labelledby="emails">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "mail" %}</span><div><h2 id="emails">E-mails</h2><p>Les e-mails liés à tes commandes (confirmation, suivi, facture) sont toujours envoyés.</p></div></div>
+    <div class="glass-form">{{ form.marketing_opt_in.as_field_group }}
+    {% if customer.marketing_opt_in_at %}<p class="account-muted">Accepté le {{ customer.marketing_opt_in_at|date:"j F Y à H:i" }}.</p>{% endif %}</div>
+  </section>
+  <div class="account-form-actions"><button class="button button-dark" type="submit">{% icon "check" %}<span>Enregistrer mes préférences</span></button></div>
+</form>
+{% endblock %}

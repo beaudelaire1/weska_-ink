@@ -1,0 +1,15 @@
+{% load money icons %}<article class="order-card glass-panel">
+  <div class="order-card-top">
+    {% include "customer_portal/partials/thumbs.html" %}
+    <div class="order-card-id">
+      <h2><a class="order-card-link" href="{% url 'customer_portal:order_detail' order.number %}"><span class="visually-hidden">Commande </span><span class="mono">{{ order.number }}</span></a></h2>
+      <small>{{ order.created_at|date:"j F Y" }} · {{ order.items.all|length }} article{{ order.items.all|length|pluralize }} · {{ order.get_fulfillment_display }}</small>
+    </div>
+    {% include "customer_portal/partials/status.html" %}
+  </div>
+  {% if order.steps %}{% include "customer_portal/partials/steps.html" with steps=order.steps compact=True %}{% endif %}
+  <div class="order-card-foot">
+    <strong>{{ order.total_cents|money }}</strong>
+    <span class="order-card-cta" aria-hidden="true">{% if order.status == "PENDING" %}Finaliser le paiement{% else %}Voir le détail{% endif %} {% icon "arrow-right" %}</span>
+  </div>
+</article>
