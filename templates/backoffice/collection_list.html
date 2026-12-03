@@ -1,11 +1,39 @@
 {% extends "backoffice/base.html" %}
-{% block title %}Collections · Espace de gestion{% endblock %}
+{% load icons %}
+{% block title %}Collections{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Collections</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page">
-  <div class="bo-page-heading"><span class="bo-eyebrow">ORGANISATION DU CATALOGUE</span><h1>Collections<em>.</em></h1><p>Rassemble les produits par univers pour aider les clients à trouver leur prochaine pièce.</p></div>
-  <div class="bo-dashboard-grid bo-collection-layout">
-    <section class="bo-card bo-collection-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">TES UNIVERS</span><h2>{{ collections|length }} collection{{ collections|length|pluralize }}</h2></div></div><div class="bo-collection-list">{% for collection in collections %}<div class="bo-collection-row">{% if collection.cover %}<img class="bo-collection-cover" src="{{ collection.cover.url }}" alt="" loading="lazy">{% else %}<span class="bo-collection-mark">{{ forloop.counter|stringformat:"02d" }}</span>{% endif %}<span><b>{{ collection.name }}</b><small>{{ collection.product_count }} produit{{ collection.product_count|pluralize }} · {% if collection.is_active %}Visible en boutique{% else %}Masquée{% endif %}</small></span><span class="bo-collection-state{% if not collection.is_active %} is-off{% endif %}">{% if collection.is_active %}Active{% else %}Inactive{% endif %}</span>{% if perms.catalog.change_collection %}<a class="bo-row-action" href="{% url 'backoffice:collection_update' collection.pk %}">Modifier ↗</a>{% endif %}</div>{% empty %}<div class="bo-empty"><span>▦</span><b>Pas encore de collection</b><small>Crée un premier univers pour organiser tes produits.</small></div>{% endfor %}</div></section>
-    {% if can_add %}<section class="bo-card bo-collection-form-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">NOUVEL UNIVERS</span><h2>Créer une collection</h2></div></div><form method="post" enctype="multipart/form-data" class="bo-simple-form">{% csrf_token %}{% for field in form %}<div class="bo-field{% if field.name == 'description' or field.name == 'cover' %} bo-field-wide{% endif %}{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}<button type="submit" class="bo-button bo-button-dark">Créer la collection <span>↗</span></button></form></section>{% endif %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "layers" %}<span>Catalogue</span></p>
+    <h1>Collections<em>.</em></h1>
+    <p class="bo-head-lead">Les univers qui regroupent tes produits dans la boutique.</p>
   </div>
-</section>
+</header>
+<div class="bo-grid-main">
+  <section class="bo-card" aria-labelledby="liste-collections">
+    <div class="bo-card-head"><h2 id="liste-collections">{{ collections|length }} collection{{ collections|length|pluralize }}</h2></div>
+    {% if collections %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+      <thead><tr><th scope="col">Collection</th><th scope="col" class="is-num">Produits</th><th scope="col">Visibilité</th><th scope="col" class="is-num">Ordre</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>{% for collection in collections %}<tr>
+        <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{% if collection.cover %}<img src="{{ collection.cover.url }}" alt="" loading="lazy" width="44" height="44">{% else %}{{ collection.name|slice:":1" }}{% endif %}</span><span>{% if perms.catalog.change_collection %}<a class="bo-row-link" href="{% url 'backoffice:collection_update' collection.pk %}">{{ collection.name }}</a>{% else %}<strong>{{ collection.name }}</strong>{% endif %}{% if collection.description %}<small>{{ collection.description|truncatechars:70 }}</small>{% endif %}</span></span></td>
+        <td data-label="Produits" class="is-num"><a class="bo-link" href="{% url 'backoffice:products' %}?collection={{ collection.pk }}">{{ collection.product_count }}</a></td>
+        <td data-label="Visibilité">{% if collection.is_active %}<span class="bo-badge tone-ready">Visible</span>{% else %}<span class="bo-badge tone-muted">Masquée</span>{% endif %}</td>
+        <td data-label="Ordre" class="is-num">{{ collection.display_order }}</td>
+        <td class="is-tight"><div class="bo-row-actions">{% if perms.catalog.change_collection %}<a class="bo-icon-button" href="{% url 'backoffice:collection_update' collection.pk %}" title="Modifier">{% icon "pencil" %}<span class="visually-hidden">Modifier {{ collection.name }}</span></a>{% endif %}{% if collection.is_active %}<a class="bo-icon-button" href="{{ collection.get_absolute_url }}" target="_blank" rel="noopener" title="Voir dans la boutique">{% icon "external-link" %}<span class="visually-hidden">Voir {{ collection.name }} dans la boutique</span></a>{% endif %}</div></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="layers" title="Pas encore de collection" text="Crée un premier univers pour organiser tes produits." %}{% endif %}
+  </section>
+  {% if can_add %}
+  <section class="bo-card" aria-labelledby="nouvelle-collection">
+    <div class="bo-card-head"><h2 id="nouvelle-collection">Nouvelle collection</h2></div>
+    <form method="post" enctype="multipart/form-data" class="bo-card-body bo-form" novalidate>{% csrf_token %}
+      {% include "backoffice/forms/non_field_errors.html" %}
+      <div class="bo-fields bo-fields-1">{% for field in form %}{{ field.as_field_group }}{% endfor %}</div>
+      <button class="bo-btn bo-btn-primary bo-btn-block" type="submit">{% icon "plus" %}<span>Créer la collection</span></button>
+    </form>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

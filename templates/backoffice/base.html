@@ -1,49 +1,92 @@
-{% load static assets %}
-<!doctype html>
+{% load static assets icons bo %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f0e8">
-  <title>{% block title %}Espace de gestion · WESKA INK{% endblock %}</title>
+  <meta name="theme-color" content="#171312">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Espace de gestion{% endblock %} · WESKA INK</title>
+  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
   <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
-  <link rel="stylesheet" href="{% asset 'css/site.css' %}">
   <link rel="stylesheet" href="{% asset 'css/backoffice.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="bo-body">
-  <div class="bo-shell">
-    <aside class="bo-sidebar">
-      <a class="bo-brand" href="{% url 'backoffice:dashboard' %}" aria-label="WESKA INK, espace de gestion">
-        <span class="bo-brand-mark">W</span><span>WESKA <b>INK</b><small>ESPACE DE GESTION</small></span>
-      </a>
-      <div class="bo-nav-label">PILOTAGE</div>
-      <nav class="bo-nav" aria-label="Navigation de gestion">
-        <a href="{% url 'backoffice:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"><span>◫</span>Vue d'ensemble</a>
-        {% if perms.catalog.view_product %}<a href="{% url 'backoffice:products' %}" class="{% if request.resolver_match.url_name == 'products' or request.resolver_match.url_name == 'product_create' or request.resolver_match.url_name == 'product_update' %}is-active{% endif %}"><span>◇</span>Produits</a>{% endif %}
-        {% if perms.catalog.view_collection %}<a href="{% url 'backoffice:collections' %}" class="{% if request.resolver_match.url_name == 'collections' or request.resolver_match.url_name == 'collection_update' %}is-active{% endif %}"><span>▦</span>Collections</a>{% endif %}
-        {% if perms.inventory.view_stockitem %}<a href="{% url 'inventory:list' %}" class="{% if request.resolver_match.app_name == 'inventory' %}is-active{% endif %}"><span>▤</span>Stocks</a>{% endif %}
-        {% if perms.orders.view_order %}<a href="{% url 'backoffice:orders' %}" class="{% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' or request.resolver_match.url_name == 'order_update' %}is-active{% endif %}"><span>↗</span>Commandes</a>{% endif %}
-        {% if perms.orders.view_order or perms.inventory.view_stockitem or perms.billing.view_invoice %}<a href="{% url 'backoffice:notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}is-active{% endif %}"><span>♢</span>Notifications{% if unread_notification_count %}<b class="bo-nav-badge">{{ unread_notification_count }}</b>{% endif %}</a>{% endif %}
-        {% if perms.orders.add_order %}<a href="{% url 'pos:sale' %}" class="{% if request.resolver_match.url_name == 'sale' %}is-active{% endif %}"><span>＋</span>Nouvelle vente</a>{% endif %}
-        {% if perms.orders.view_customer %}<a href="{% url 'backoffice:customers' %}" class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'customer_detail' %}is-active{% endif %}"><span>♧</span>Clients</a>{% endif %}
-        {% if perms.orders.view_deliveryzone %}<a href="{% url 'backoffice:delivery_zones' %}" class="{% if request.resolver_match.url_name == 'delivery_zones' or request.resolver_match.url_name == 'delivery_zone_create' or request.resolver_match.url_name == 'delivery_zone_update' %}is-active{% endif %}"><span>⌖</span>Livraisons</a>{% endif %}
-        {% if perms.billing.view_invoice %}<a href="{% url 'billing:list' %}" class="{% if request.resolver_match.namespace == 'billing' %}is-active{% endif %}"><span>▧</span>Facturation</a>{% endif %}
+  <a class="bo-skip" href="#contenu">Aller au contenu</a>
+  <div class="bo-shell" data-bo-shell>
+    <aside class="bo-sidebar" id="bo-sidebar" aria-label="Menu de l'espace de gestion">
+      <a class="bo-brand" href="{% url 'backoffice:dashboard' %}"><span class="bo-brand-name">WESKA INK</span><span class="bo-brand-sub">Espace de gestion</span></a>
+      <nav class="bo-nav" aria-label="Sections">
+        <div class="bo-nav-group">
+          <p class="bo-nav-title">Pilotage</p>
+          <a href="{% url 'backoffice:dashboard' %}" {% nav_state "backoffice:dashboard" %}>{% icon "layout-dashboard" %}<span>Vue d'ensemble</span></a>
+          {% if perms.orders.view_order %}<a href="{% url 'backoffice:statistics' %}" {% nav_state "backoffice:statistics" %}>{% icon "chart-column" %}<span>Statistiques</span></a>{% endif %}
+        </div>
+        {% if perms.orders.view_order or perms.orders.add_order or perms.orders.view_promocode %}<div class="bo-nav-group">
+          <p class="bo-nav-title">Ventes</p>
+          {% if perms.orders.view_order %}<a href="{% url 'backoffice:orders' %}" {% nav_state "backoffice:order" %}>{% icon "shopping-bag" %}<span>Commandes</span></a>
+          <a href="{% url 'backoffice:preparation' %}" {% nav_state "backoffice:preparation" "backoffice:packing_slip" %}>{% icon "clipboard-list" %}<span>À préparer</span>{% if preparation_count %}<b class="bo-nav-count">{{ preparation_count }}</b>{% endif %}</a>{% endif %}
+          {% if perms.orders.add_order %}<a href="{% url 'pos:sale' %}" {% nav_state "pos:" %}>{% icon "store" %}<span>Caisse</span></a>{% endif %}
+          {% if perms.orders.view_promocode %}<a href="{% url 'backoffice:promotions' %}" {% nav_state "backoffice:promotion" %}>{% icon "percent" %}<span>Codes promo</span></a>{% endif %}
+        </div>{% endif %}
+        {% if perms.catalog.view_product or perms.catalog.view_collection or perms.inventory.view_stockitem %}<div class="bo-nav-group">
+          <p class="bo-nav-title">Catalogue</p>
+          {% if perms.catalog.view_product %}<a href="{% url 'backoffice:products' %}" {% nav_state "backoffice:product" %}>{% icon "package" %}<span>Produits</span></a>{% endif %}
+          {% if perms.catalog.view_collection %}<a href="{% url 'backoffice:collections' %}" {% nav_state "backoffice:collection" %}>{% icon "layers" %}<span>Collections</span></a>{% endif %}
+          {% if perms.inventory.view_stockitem %}<a href="{% url 'inventory:list' %}" {% nav_state "inventory:" %}>{% icon "boxes" %}<span>Stocks</span>{% if low_stock_count %}<b class="bo-nav-count">{{ low_stock_count }}</b>{% endif %}</a>{% endif %}
+        </div>{% endif %}
+        {% if perms.orders.view_customer or perms.billing.view_invoice %}<div class="bo-nav-group">
+          <p class="bo-nav-title">Clients et factures</p>
+          {% if perms.orders.view_customer %}<a href="{% url 'backoffice:customers' %}" {% nav_state "backoffice:customer" %}>{% icon "users" %}<span>Clients</span></a>{% endif %}
+          {% if perms.billing.view_invoice %}<a href="{% url 'billing:list' %}" {% nav_state "billing:" "!billing:settings" %}>{% icon "receipt" %}<span>Factures et avoirs</span></a>{% endif %}
+        </div>{% endif %}
+        <div class="bo-nav-group">
+          <p class="bo-nav-title">Réglages</p>
+          <a href="{% url 'backoffice:settings' %}" {% nav_state "backoffice:settings" "backoffice:delivery_zone" "backoffice:team" "backoffice:content" "backoffice:faq" "billing:settings" %}>{% icon "settings" %}<span>Réglages</span></a>
+        </div>
       </nav>
-      <div class="bo-sidebar-bottom">
-        <div class="bo-user"><span class="bo-avatar">{{ request.user.get_short_name|default:request.user.username|slice:":1"|upper }}</span><span><b>{{ request.user.get_short_name|default:request.user.username }}</b><small>Équipe WESKA INK</small></span></div>
-        <a class="bo-public-link" href="{% url 'home' %}" target="_blank" rel="noreferrer">Voir la boutique <span>↗</span></a>
-        {% if request.user.is_superuser %}<a class="bo-tech-link" href="{% url 'admin:index' %}">Administration technique</a>{% endif %}
+      <div class="bo-sidebar-foot">
+        <a href="{% url 'home' %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir la boutique</span></a>
+        {% if request.user.is_superuser %}<a href="{% url 'admin:index' %}">{% icon "key-round" %}<span>Administration technique</span></a>{% endif %}
       </div>
     </aside>
-    <main class="bo-main">
-      <header class="bo-topbar"><span>ESPACE DE GESTION <i>·</i> WESKA INK</span><div class="bo-topbar-actions"><a href="{% url 'home' %}" target="_blank" rel="noreferrer">Ouvrir la boutique ↗</a><form method="post" action="{% url 'backoffice:logout' %}">{% csrf_token %}<button type="submit"><span aria-hidden="true">↗</span> Déconnexion</button></form></div></header>
-      {% if messages %}<div class="bo-messages" aria-live="polite">{% for message in messages %}<div class="bo-message bo-message-{{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
-      <div class="bo-content">{% block content %}{% endblock %}</div>
-      <footer class="bo-footer"><span>WESKA INK</span><span>Gestion de la boutique · {{ request.user.get_short_name|default:request.user.username }}</span></footer>
-    </main>
+
+    <div class="bo-main">
+      <header class="bo-topbar">
+        <button class="bo-icon-button bo-menu-button" type="button" aria-controls="bo-sidebar" aria-expanded="false" data-bo-menu>{% icon "menu" %}<span class="visually-hidden">Ouvrir le menu</span></button>
+        <nav aria-label="Fil d'Ariane"><ol class="bo-crumbs">
+          <li><a href="{% url 'backoffice:dashboard' %}">Gestion</a></li>
+          {% block crumbs %}{% endblock %}
+        </ol></nav>
+        <div class="bo-topbar-tools">
+          {% if perms.orders.view_order or perms.inventory.view_stockitem or perms.billing.view_invoice %}<a class="bo-icon-button" href="{% url 'backoffice:notifications' %}" {% nav_state "backoffice:notifications" %}>{% icon "bell" %}<span class="visually-hidden">Notifications{% if unread_notification_count %}, {{ unread_notification_count }} non lue{{ unread_notification_count|pluralize }}{% endif %}</span>{% if unread_notification_count %}<span class="bo-dot" aria-hidden="true">{{ unread_notification_count }}</span>{% endif %}</a>{% endif %}
+          <details class="bo-user-menu" data-bo-dismiss>
+            <summary><span class="bo-avatar" aria-hidden="true">{{ request.user.get_short_name|default:request.user.username|slice:":1"|upper }}</span><span class="bo-user-name">{{ request.user.get_short_name|default:request.user.username }}</span>{% icon "chevron-down" %}</summary>
+            <div class="bo-user-panel">
+              <p><strong>{{ request.user.get_full_name|default:request.user.username }}</strong>{{ request.user.email|default:"Équipe WESKA INK" }}</p>
+              <a href="{% url 'home' %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir la boutique</span></a>
+              <form method="post" action="{% url 'backoffice:logout' %}">{% csrf_token %}<button type="submit">{% icon "log-out" %}<span>Se déconnecter</span></button></form>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main class="bo-content" id="contenu" tabindex="-1">
+        {% if messages %}<div class="bo-messages" role="status">{% for message in messages %}<div class="bo-alert tone-{{ message.tags|default:'info' }}">{% if message.tags == "error" %}{% icon "circle-alert" %}{% elif message.tags == "warning" %}{% icon "triangle-alert" %}{% else %}{% icon "circle-check" %}{% endif %}<div><p>{{ message }}</p></div></div>{% endfor %}</div>{% endif %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="bo-footer">WESKA INK · espace de gestion</footer>
+    </div>
   </div>
+
+  <dialog class="bo-dialog" data-bo-confirm-dialog aria-labelledby="bo-confirm-title">
+    <form method="dialog">
+      <div class="bo-dialog-body"><h2 id="bo-confirm-title">Confirmer l'action</h2><p data-bo-confirm-text></p></div>
+      <div class="bo-dialog-actions"><button class="bo-btn bo-btn-secondary" value="cancel">Annuler</button><button class="bo-btn bo-btn-primary" value="confirm" data-bo-confirm-ok>Confirmer</button></div>
+    </form>
+  </dialog>
+  <script src="{% asset 'js/backoffice.js' %}" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -2,7 +2,7 @@ import unicodedata
 
 from django import forms
 
-from core.form_rendering import StorefrontFormMixin
+from core.form_rendering import BackofficeFormMixin, StorefrontFormMixin
 
 from .models import DeliveryZone, Order
 
@@ -21,14 +21,32 @@ class CheckoutForm(StorefrontFormMixin, forms.Form):
     shipping_address = forms.CharField(label="Adresse", max_length=200, required=False, widget=forms.TextInput(attrs={"autocomplete": "street-address"}))
     shipping_postal_code = forms.CharField(label="Code postal", max_length=20, required=False, widget=forms.TextInput(attrs={"autocomplete": "postal-code", "inputmode": "numeric"}))
     shipping_city = forms.CharField(label="Commune", max_length=100, required=False, widget=forms.TextInput(attrs={"autocomplete": "address-level2"}))
+    promo_code = forms.CharField(label="Code promo", max_length=32, required=False, widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "characters", "spellcheck": "false"}))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, subtotal_cents=0, **kwargs):
         super().__init__(*args, **kwargs)
+        self.subtotal_cents = subtotal_cents
+        self.promo = None
         self.fields["delivery_zone"].queryset = DeliveryZone.objects.filter(is_active=True)
         for name in ("delivery_zone", "shipping_address", "shipping_postal_code", "shipping_city"):
             self.fields[name].required_for_delivery = True  # not labelled "facultatif" (see forms/field.html)
         if not self.fields["delivery_zone"].queryset.exists():
             self.fields["fulfillment"].choices = [(Order.Fulfillment.PICKUP, "Retrait")]
+
+    def clean_promo_code(self):
+        from django.core.exceptions import ValidationError
+
+        from .services import find_promo_code
+
+        code = self.cleaned_data.get("promo_code", "").strip().upper()
+        if not code:
+            return ""
+        promo = find_promo_code(code)
+        if promo is None:
+            raise ValidationError("Ce code promo n'existe pas. Vérifie l'orthographe.")
+        promo.check_usable(self.subtotal_cents)
+        self.promo = promo
+        return code
 
     def clean(self):
         data = super().clean()
@@ -46,11 +64,11 @@ class CheckoutForm(StorefrontFormMixin, forms.Form):
         return data
 
 
-class POSCustomerForm(forms.Form):
-    full_name = forms.CharField(label="Nom du client (facultatif)", max_length=160, required=False)
-    email = forms.EmailField(label="E-mail (facultatif)", required=False)
-    phone = forms.CharField(label="Téléphone (facultatif)", max_length=40, required=False)
-    payment_method = forms.ChoiceField(label="Encaissement", choices=[])
+class POSCustomerForm(BackofficeFormMixin, forms.Form):
+    full_name = forms.CharField(label="Nom du client", max_length=160, required=False)
+    email = forms.EmailField(label="E-mail", required=False, help_text="Le client reçoit la confirmation d'achat par e-mail.")
+    phone = forms.CharField(label="Téléphone", max_length=40, required=False)
+    payment_method = forms.ChoiceField(label="Moyen de paiement", choices=[])
 
     def __init__(self, *args, choices=None, **kwargs):
         super().__init__(*args, **kwargs)

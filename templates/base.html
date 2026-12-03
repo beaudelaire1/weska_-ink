@@ -31,7 +31,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
-  <aside class="announcement" aria-label="Annonce"><span>Tatouages temporaires · Guyane française</span><span>Commande en ligne · retrait gratuit en Guyane</span></aside>
+  {% if site_content.announcement_left or site_content.announcement_right %}<aside class="announcement" aria-label="Annonce">{% if site_content.announcement_left %}<span>{{ site_content.announcement_left }}</span>{% endif %}{% if site_content.announcement_right %}<span>{{ site_content.announcement_right }}</span>{% endif %}</aside>{% endif %}
   <header class="masthead">
     <div class="masthead-inner">
       <a class="wordmark" href="{% url 'home' %}">WESKA INK<span class="visually-hidden"> – accueil</span></a>

@@ -1,4 +1,50 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Caisse · WESKA INK{% endblock %}
-{% block content %}<section class="staff-page pos-page"><div class="staff-top"><div><span class="eyebrow">ESPACE ÉQUIPE · VENTE PHYSIQUE</span><h1>La <em>caisse.</em></h1></div><div class="staff-links"><a href="{% url 'pos:dashboard' %}">Pilotage</a><a href="{% url 'inventory:list' %}">Stocks</a><a href="{% url 'pos:orders' %}">Commandes</a></div></div><form method="get" class="pos-search"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Rechercher un nom ou une référence…"><button class="button button-outline" type="submit">Rechercher</button></form><form method="post" class="pos-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<section class="staff-card pos-products"><div class="staff-card-heading"><div><span class="eyebrow">CATALOGUE DISPONIBLE</span><h2>Ajouter les pièces</h2></div><span>{{ products|length }} références</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Pièce</th><th>Réf.</th><th>Prix</th><th>En stock</th><th>Qté</th></tr></thead><tbody>{% for product in products %}<tr><td><strong>{{ product.name }}</strong></td><td>{{ product.sku }}</td><td>{{ product.price_cents|money }}</td><td>{{ product.stock.available }}</td><td><input class="pos-qty" data-pos-price="{{ product.price_cents }}" type="number" name="qty_{{ product.pk }}" min="0" max="{{ product.stock.available }}" value="0" aria-label="Quantité {{ product.name }}" {% if product.stock.available < 1 %}disabled{% endif %}></td></tr>{% empty %}<tr><td colspan="5">Aucun produit disponible. Publiez des produits et ajoutez leur stock.</td></tr>{% endfor %}</tbody></table></div></section><aside class="pos-checkout staff-card"><span class="eyebrow">ENCAISSEMENT</span><h2>Détails de la vente</h2><label>{{ form.payment_method.label }}{{ form.payment_method }}</label><div class="staff-form"><label>{{ form.full_name.label }}{{ form.full_name }}</label><label>{{ form.email.label }}{{ form.email }}</label><label>{{ form.phone.label }}{{ form.phone }}</label></div><div class="pos-running-total"><span>Total à encaisser</span><strong id="pos-total">0,00 €</strong></div><p class="inline-note">Le client reste facultatif. La vente est enregistrée et le stock débité en une seule opération.</p><button type="submit" class="button button-dark button-wide">Encaisser la vente <span>↗</span></button></aside></form></section>{% endblock %}
+{% load money icons %}
+{% block title %}Caisse{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Caisse</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "store" %}<span>Vente en boutique</span></p>
+    <h1>Caisse<em>.</em></h1>
+    <p class="bo-head-lead">Choisis les quantités, le moyen de paiement, puis encaisse. Le stock est débité au même moment.</p>
+  </div>
+</header>
+<form method="post" class="bo-pos" data-bo-pos novalidate>{% csrf_token %}
+  <section class="bo-card" aria-labelledby="pos-articles">
+    <div class="bo-card-head"><h2 id="pos-articles">Articles</h2><span class="bo-count">{{ products|length }} produit{{ products|length|pluralize }} en vente</span></div>
+    <div class="bo-toolbar">
+      <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Filtrer les articles</span><input type="search" name="q" value="{{ query }}" placeholder="Filtrer par nom ou référence" data-bo-pos-filter form="pos-search"></label>
+    </div>
+    {% if products %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+      <thead><tr><th scope="col">Article</th><th scope="col" class="is-num">Prix</th><th scope="col" class="is-num">Disponible</th><th scope="col" class="is-num">Quantité</th></tr></thead>
+      <tbody>{% for product in products %}{% with available=product.stock.available|default:0 %}<tr data-bo-pos-row data-search="{{ product.name|lower }} {{ product.sku|lower }}">
+        <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{% if product.image %}<img src="{{ product.image.url }}" alt="" loading="lazy" width="44" height="44">{% else %}{{ product.name|slice:":1" }}{% endif %}</span><span><strong>{{ product.name }}</strong><small class="bo-mono">{{ product.sku }}</small></span></span></td>
+        <td data-label="Prix" class="is-num">{{ product.price_cents|money }}</td>
+        <td data-label="Disponible" class="is-num">{% if available < 1 %}<span class="bo-badge tone-danger">Épuisé</span>{% else %}{{ available }}{% endif %}</td>
+        <td data-label="Quantité" class="is-num"><span class="bo-stepper">
+          <button type="button" data-step="-1"{% if available < 1 %} disabled{% endif %}>{% icon "minus" %}<span class="visually-hidden">Retirer un {{ product.name }}</span></button>
+          <input type="number" name="qty_{{ product.pk }}" value="{{ product.basket_quantity }}" min="0" max="{{ available }}" step="1" inputmode="numeric" data-price="{{ product.price_cents }}" aria-label="Quantité de {{ product.name }}"{% if available < 1 %} disabled{% endif %}>
+          <button type="button" data-step="1"{% if available < 1 %} disabled{% endif %}>{% icon "plus" %}<span class="visually-hidden">Ajouter un {{ product.name }}</span></button>
+        </span></td>
+      </tr>{% endwith %}{% endfor %}</tbody>
+    </table></div>
+    <p class="bo-empty-text bo-card-body" data-bo-pos-none hidden>Aucun article ne correspond à ce filtre.</p>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Aucun article en vente" text="Publie des produits et ajoute leur stock pour les vendre en caisse." %}{% endif %}
+  </section>
+  <aside class="bo-card bo-pos-summary" aria-labelledby="pos-encaissement">
+    <div class="bo-card-head"><h2 id="pos-encaissement">Encaissement</h2></div>
+    <div class="bo-card-body bo-form">
+      {% include "backoffice/forms/non_field_errors.html" %}
+      <div class="bo-fields bo-fields-1">{{ form.payment_method.as_field_group }}</div>
+      <details class="bo-disclosure"{% if form.full_name.value or form.email.value or form.phone.value or form.errors %} open{% endif %}>
+        <summary>{% icon "user-plus" %}<span>Ajouter le client (facultatif)</span></summary>
+        <div class="bo-fields bo-fields-1">{{ form.full_name.as_field_group }}{{ form.email.as_field_group }}{{ form.phone.as_field_group }}</div>
+      </details>
+      <div class="bo-pos-total" aria-live="polite"><span><span data-bo-pos-items>0 article</span> · total</span><strong data-bo-pos-total>0,00 €</strong></div>
+      <button class="bo-btn bo-btn-primary bo-btn-block" type="submit">{% icon "credit-card" %}<span>Encaisser la vente</span></button>
+    </div>
+  </aside>
+</form>
+<form id="pos-search" method="get" hidden></form>
+{% endblock %}

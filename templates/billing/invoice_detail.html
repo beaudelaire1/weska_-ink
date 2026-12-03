@@ -1,37 +1,99 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}{% if invoice.number %}{{ invoice.number }}{% else %}Brouillon de facture{% endif %} · WESKA INK{% endblock %}
+{% load money icons bo %}
+{% block title %}{% if invoice.number %}Facture {{ invoice.number }}{% else %}Brouillon de facture{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'billing:list' %}">Factures et avoirs</a></li><li><span aria-current="page">{{ invoice.number|default:"Brouillon" }}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-billing-page">
-  <a class="bo-back-link" href="{% url 'billing:list' %}">← Retour aux factures</a>
-  <div class="bo-page-heading bo-heading-with-action">
-    <div><span class="bo-eyebrow">COMMANDE {{ invoice.order.number }} · {{ invoice.order.get_channel_display|upper }}</span><h1>{% if invoice.number %}{{ invoice.number }}{% else %}Facture <em>brouillon.</em>{% endif %}</h1><p>{% if invoice.status == "ISSUED" %}Émise le {{ invoice.issue_date|date:"d/m/Y" }} · Document figé{% else %}Vérifie le client et les taux avant de valider l'émission.{% endif %}</p></div>
-    <div class="bo-heading-actions">{% if invoice.status == "ISSUED" %}<a class="bo-button bo-button-dark" href="{% url 'billing:pdf' invoice.pk %}">Télécharger le PDF ↗</a>{% if can_credit and invoice.remaining_creditable_cents %}<a class="bo-button bo-button-light" href="{% url 'billing:credit_note_create' invoice.pk %}">Créer un avoir</a>{% endif %}{% endif %}</div>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "receipt" %}<span>Commande <a class="bo-link" href="{% url 'backoffice:order_detail' invoice.order.number %}">{{ invoice.order.number }}</a> · {{ invoice.order.get_channel_display }}</span></p>
+    <h1>{% if invoice.number %}<span class="bo-mono-title">{{ invoice.number }}</span>{% else %}Brouillon de facture{% endif %}</h1>
+    <div class="bo-head-meta">{% badge invoice.status invoice.get_status_display %}<span>{% if invoice.status == "ISSUED" %}Émise le {{ invoice.issue_date|date:"j F Y" }}, document figé{% else %}Vérifie le client et les taux avant l'émission{% endif %}</span></div>
   </div>
+  {% if invoice.status == "ISSUED" %}<div class="bo-head-actions">
+    {% if can_credit and invoice.remaining_creditable_cents %}<a class="bo-btn bo-btn-secondary" href="{% url 'billing:credit_note_create' invoice.pk %}">{% icon "circle-x" %}<span>Créer un avoir</span></a>{% endif %}
+    <a class="bo-btn bo-btn-primary" href="{% url 'billing:pdf' invoice.pk %}">{% icon "download" %}<span>Télécharger le PDF</span></a>
+  </div>{% endif %}
+</header>
 
-  {% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}
-  {% if invoice.status == "DRAFT" and can_change %}
-    {% if not profile or profile.missing_for_issue %}<div class="bo-billing-alert bo-billing-alert-compact"><span class="bo-billing-alert-icon">!</span><div><b>Les paramètres légaux ne sont pas complets.</b><p>L'émission sera refusée tant que les informations de l'entreprise ne sont pas configurées.</p></div>{% if can_change_settings %}<a class="bo-row-action" href="{% url 'billing:settings' %}">Ouvrir les paramètres ↗</a>{% endif %}</div>{% endif %}
-    <form method="post" class="bo-card bo-invoice-editor">{% csrf_token %}
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">01 · CLIENT</span><h2>Informations de facturation</h2></div><span class="bo-card-note">Ces informations seront figées à l'émission</span></div>
-      <div class="bo-billing-form-grid">
-        {% for field in form %}{% if field.name != "shipping_tax_rate" %}<div class="bo-field{% if field.name == 'buyer_address' %} bo-field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endif %}{% endfor %}
+{% include "backoffice/forms/non_field_errors.html" %}
+
+{% if invoice.status == "DRAFT" and can_change %}
+  {% if not profile or profile.missing_for_issue %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Les informations de l'entreprise ne sont pas complètes.</strong><p>L'émission sera refusée tant qu'elles ne sont pas renseignées.</p></div>{% if can_change_settings %}<a class="bo-btn bo-btn-secondary bo-btn-sm bo-alert-action" href="{% url 'billing:settings' %}">Compléter</a>{% endif %}</div>{% endif %}
+  {% if invoice.discount_cents %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Commande avec réduction ({{ invoice.discount_cents|money }}).</strong><p>L'émission reste bloquée tant que le traitement de la TVA sur les remises n'a pas été validé avec l'expert-comptable.</p></div></div>{% endif %}
+  <form method="post" class="bo-card" novalidate>{% csrf_token %}
+    <section class="bo-form-section" aria-labelledby="sec-client">
+      <div class="bo-form-section-intro"><h2 id="sec-client">Client</h2><p>Ces informations seront figées à l'émission.</p></div>
+      <div class="bo-fields">{{ form.buyer_type.as_field_group }}{{ form.buyer_name.as_field_group }}{{ form.buyer_address.as_field_group }}{{ form.buyer_identifier.as_field_group }}</div>
+    </section>
+    <section class="bo-form-section" aria-labelledby="sec-lignes">
+      <div class="bo-form-section-intro"><h2 id="sec-lignes">Articles et TVA</h2><p>{% if profile and profile.vat_mode == "EXEMPT" %}Régime sans TVA : les taux sont mis à 0 %.{% else %}Les prix sont TTC. Saisis le taux validé pour chaque ligne, sans le deviner.{% endif %}</p></div>
+      <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+        <thead><tr><th scope="col">Désignation</th><th scope="col">Réf.</th><th scope="col" class="is-num">Qté</th><th scope="col" class="is-num">Prix TTC unitaire</th><th scope="col">TVA</th></tr></thead>
+        <tbody>
+        {% for line in invoice.lines.all %}<tr>
+          <td class="is-primary"><strong>{{ line.description }}</strong></td>
+          <td data-label="Réf."><span class="bo-mono">{{ line.sku|default:"—" }}</span></td>
+          <td data-label="Qté" class="is-num">{{ line.quantity }}</td>
+          <td data-label="Prix TTC" class="is-num">{{ line.unit_price_ttc_cents|money }}</td>
+          <td data-label="TVA">{% if profile and profile.vat_mode == "EXEMPT" %}0 %, exonération{% else %}<span class="bo-field bo-rate"><input type="number" name="line_tax_{{ line.pk }}" value="{{ line.tax_rate_input|default_if_none:'' }}" min="0" max="100" step="0.001" inputmode="decimal" aria-label="Taux de TVA en % pour {{ line.description }}"><span aria-hidden="true">%</span></span>{% if line.invoice_error %}<small class="bo-error">{% icon "circle-alert" %}<span>{{ line.invoice_error }}</span></small>{% endif %}{% endif %}</td>
+        </tr>{% endfor %}
+        {% if invoice.shipping_cents %}<tr>
+          <td class="is-primary"><strong>Frais de livraison</strong></td><td data-label="Réf.">—</td><td data-label="Qté" class="is-num">1</td><td data-label="Prix TTC" class="is-num">{{ invoice.shipping_cents|money }}</td>
+          <td data-label="TVA">{% if profile and profile.vat_mode == "EXEMPT" %}0 %, exonération{% else %}<span class="bo-field bo-rate"><input type="number" name="shipping_tax_rate" value="{{ form.shipping_tax_rate.value|default_if_none:'' }}" min="0" max="100" step="0.001" inputmode="decimal" aria-label="Taux de TVA en % pour les frais de livraison"><span aria-hidden="true">%</span></span>{% for error in form.shipping_tax_rate.errors %}<small class="bo-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}{% endif %}</td>
+        </tr>{% endif %}
+        </tbody>
+      </table></div>
+    </section>
+    <div class="bo-form-actions">
+      <span class="bo-count bo-form-actions-note">Commande : <strong>{{ invoice.order.total_cents|money }} TTC</strong></span>
+      <button class="bo-btn bo-btn-secondary" type="submit" name="action" value="save">Enregistrer le brouillon</button>
+      <button class="bo-btn bo-btn-primary" type="submit" name="action" value="issue" data-bo-confirm="La facture recevra son numéro définitif et ne pourra plus être modifiée. Toute correction passera par un avoir." data-bo-confirm-label="Émettre la facture"{% if not can_issue %} disabled{% endif %}>{% icon "lock" %}<span>Émettre et figer</span></button>
+    </div>
+  </form>
+  {% if can_delete %}<form method="post" action="{% url 'billing:delete_draft' invoice.pk %}" class="bo-section-gap" data-bo-confirm="Supprimer ce brouillon de facture ? La commande pourra être facturée à nouveau plus tard." data-bo-confirm-tone="danger" data-bo-confirm-label="Supprimer">{% csrf_token %}<button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "trash-2" %}<span>Supprimer ce brouillon</span></button></form>{% endif %}
+
+{% elif invoice.status == "DRAFT" %}
+  <section class="bo-card"><div class="bo-card-body"><dl class="bo-facts">
+    <div><dt>Montant de la commande</dt><dd>{{ invoice.order.total_cents|money }} TTC</dd></div>
+    <div><dt>Client</dt><dd>{{ invoice.buyer_name|default:"À renseigner" }}</dd></div>
+    <div><dt>À faire</dt><dd>Un gestionnaire doit compléter le client, vérifier les taux et émettre la facture.</dd></div>
+  </dl></div></section>
+
+{% else %}
+  <div class="bo-kpis">
+    <div class="bo-kpi is-dark"><span class="bo-kpi-label">Total TTC {% icon "receipt" %}</span><span class="bo-kpi-value">{{ invoice.total_incl_tax_cents|money }}</span><span class="bo-kpi-note">{{ invoice.total_excl_tax_cents|money }} HT · {{ invoice.total_tax_cents|money }} TVA</span></div>
+    <div class="bo-kpi"><span class="bo-kpi-label">Avoirs {% icon "circle-x" %}</span><span class="bo-kpi-value">{{ invoice.credited_cents|money }}</span><span class="bo-kpi-note">reste créditable : {{ invoice.remaining_creditable_cents|money }}</span></div>
+  </div>
+  <div class="bo-grid-main">
+    <section class="bo-card" aria-labelledby="lignes">
+      <div class="bo-card-head"><h2 id="lignes">Lignes et TVA</h2></div>
+      <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+        <thead><tr><th scope="col">Désignation</th><th scope="col" class="is-num">Qté</th><th scope="col" class="is-num">Prix HT unitaire</th><th scope="col" class="is-num">TVA</th><th scope="col" class="is-num">Total HT</th></tr></thead>
+        <tbody>{% for line in invoice.lines.all %}<tr><td class="is-primary"><strong>{{ line.description }}</strong><small class="bo-mono">{{ line.sku }}</small></td><td data-label="Qté" class="is-num">{{ line.quantity }}</td><td data-label="Prix HT" class="is-num">{{ line.unit_price_ht_cents|money }}</td><td data-label="TVA" class="is-num">{{ line.tax_rate }} %</td><td data-label="Total HT" class="is-num"><strong>{{ line.line_total_ht_cents|money }}</strong></td></tr>{% endfor %}
+        {% if invoice.shipping_cents %}<tr><td class="is-primary"><strong>Frais de livraison</strong></td><td data-label="Qté" class="is-num">1</td><td data-label="Prix HT" class="is-num">{{ invoice.shipping_excl_tax_cents|money }}</td><td data-label="TVA" class="is-num">{{ invoice.shipping_tax_rate }} %</td><td data-label="Total HT" class="is-num"><strong>{{ invoice.shipping_excl_tax_cents|money }}</strong></td></tr>{% endif %}</tbody>
+      </table></div>
+      <div class="bo-totals">
+        {% for tax in invoice.tax_breakdown %}<div><span>Base {{ tax.rate }} %</span><span>{{ tax.base_cents|money }}</span></div><div><span>TVA {{ tax.rate }} %</span><span>{{ tax.tax_cents|money }}</span></div>{% endfor %}
+        <div class="is-total"><span>Total TTC</span><span>{{ invoice.total_incl_tax_cents|money }}</span></div>
       </div>
-      <div class="bo-card-heading bo-invoice-lines-heading"><div><span class="bo-eyebrow">02 · TAXES</span><h2>Articles de la commande</h2></div><span class="bo-card-note">Les prix de vente sont TTC</span></div>
-      {% if profile and profile.vat_mode == "EXEMPT" %}<div class="bo-inline-note">Régime configuré sans TVA : les taux seront automatiquement mis à 0 %.</div>{% else %}<div class="bo-inline-note">Confirme le taux applicable à chaque ligne. Ne devine pas le taux : fais-le valider pour ton activité et chaque produit.</div>{% endif %}
-      <div class="bo-table-wrap"><table class="bo-table bo-invoice-lines"><thead><tr><th>DÉSIGNATION</th><th>RÉF.</th><th>QTÉ</th><th>PRIX TTC / UNITÉ</th><th>TVA %</th></tr></thead><tbody>
-        {% for line in invoice.lines.all %}<tr><td><b>{{ line.description }}</b></td><td>{{ line.sku|default:"—" }}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price_ttc_cents|money }}</td><td>{% if profile and profile.vat_mode == "EXEMPT" %}<span>0 % · exonération</span>{% else %}<label class="bo-tax-input"><input type="number" name="line_tax_{{ line.pk }}" value="{{ line.tax_rate_input|default_if_none:'' }}" min="0" max="100" step="0.001" aria-label="Taux de TVA pour {{ line.description }}"> %</label>{% if line.invoice_error %}<small class="bo-field-errors">{{ line.invoice_error }}</small>{% endif %}{% endif %}</td></tr>{% endfor %}
-        {% if invoice.shipping_cents %}<tr><td><b>Frais de livraison</b></td><td>—</td><td>1</td><td>{{ invoice.shipping_cents|money }}</td><td>{% if profile and profile.vat_mode == "EXEMPT" %}<span>0 % · exonération</span>{% else %}<label class="bo-tax-input"><input type="number" name="shipping_tax_rate" value="{{ form.shipping_tax_rate.value|default_if_none:'' }}" min="0" max="100" step="0.001" aria-label="Taux de TVA pour les frais de livraison"> %</label>{% if form.shipping_tax_rate.errors %}<small class="bo-field-errors">{{ form.shipping_tax_rate.errors }}</small>{% endif %}{% endif %}</td></tr>{% endif %}
-      </tbody></table></div>
-      <div class="bo-invoice-editor-footer"><span>Commande TTC : <b>{{ invoice.order.total_cents|money }}</b>{% if invoice.discount_cents %} · Remise détectée — l'émission est bloquée tant que son traitement fiscal n'est pas géré.{% endif %}</span><div><button class="bo-button bo-button-light" type="submit" name="action" value="save">Enregistrer le brouillon</button><button class="bo-button bo-button-dark" type="submit" name="action" value="issue" {% if not can_issue %}disabled{% endif %}>Émettre et figer la facture</button></div></div>
-    </form>
-    {% if can_delete %}<form method="post" action="{% url 'billing:delete_draft' invoice.pk %}" class="bo-delete-draft" onsubmit="return confirm('Supprimer ce brouillon ?');">{% csrf_token %}<button type="submit">Supprimer ce brouillon</button></form>{% endif %}
-  {% elif invoice.status == "DRAFT" %}
-    <section class="bo-card bo-issued-summary"><div><span class="bo-eyebrow">BROUILLON</span><strong>{{ invoice.order.total_cents|money }}</strong><small>Montant TTC de la commande</small></div><div><span class="bo-eyebrow">CLIENT</span><b>{{ invoice.buyer_name|default:"À renseigner" }}</b><small>{{ invoice.buyer_address|default:"Adresse à renseigner" }}</small></div><div><span class="bo-eyebrow">À FINALISER</span><small>Un gestionnaire doit compléter les coordonnées, vérifier les taux applicables et émettre le document.</small></div></section>
-  {% else %}
-    <section class="bo-card bo-issued-summary"><div><span class="bo-eyebrow">TOTAL FACTURE</span><strong>{{ invoice.total_incl_tax_cents|money }}</strong><small>{{ invoice.total_excl_tax_cents|money }} HT · {{ invoice.total_tax_cents|money }} TVA</small></div><div><span class="bo-eyebrow">CLIENT</span><b>{{ invoice.buyer_name }}</b><small>{{ invoice.buyer_address }}{% if invoice.buyer_identifier %}<br>{{ invoice.buyer_identifier }}{% endif %}</small></div><div><span class="bo-eyebrow">PAIEMENT</span><b>{{ invoice.order.payment_method_label|default:"—" }}</b><small>{{ invoice.payment_terms_snapshot }}</small></div></section>
-    <section class="bo-card bo-billing-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">DÉTAIL DU DOCUMENT FIGÉ</span><h2>Lignes et TVA</h2></div></div><div class="bo-table-wrap"><table class="bo-table bo-invoice-lines"><thead><tr><th>DÉSIGNATION</th><th>QTÉ</th><th>PRIX HT / UNITÉ</th><th>TVA</th><th>TOTAL HT</th></tr></thead><tbody>{% for line in invoice.lines.all %}<tr><td><b>{{ line.description }}</b><small>{{ line.sku }}</small></td><td>{{ line.quantity }}</td><td>{{ line.unit_price_ht_cents|money }}</td><td>{{ line.tax_rate }} %</td><td class="bo-price">{{ line.line_total_ht_cents|money }}</td></tr>{% endfor %}{% if invoice.shipping_cents %}<tr><td><b>Frais de livraison</b></td><td>1</td><td>{{ invoice.shipping_excl_tax_cents|money }}</td><td>{{ invoice.shipping_tax_rate }} %</td><td class="bo-price">{{ invoice.shipping_excl_tax_cents|money }}</td></tr>{% endif %}</tbody></table></div><div class="bo-tax-summary">{% for tax in invoice.tax_breakdown %}<div><span>Base {{ tax.rate }} %</span><b>{{ tax.base_cents|money }}</b><span>TVA</span><b>{{ tax.tax_cents|money }}</b></div>{% endfor %}<div class="bo-tax-grand-total"><span>Total TTC</span><b>{{ invoice.total_incl_tax_cents|money }}</b></div></div></section>
-    <section class="bo-card bo-billing-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">RECTIFICATIONS</span><h2>Avoirs émis</h2></div><span class="bo-card-note">Crédité : {{ invoice.credited_cents|money }} · Restant : {{ invoice.remaining_creditable_cents|money }}</span></div><div class="bo-table-wrap"><table class="bo-table bo-billing-table"><thead><tr><th>AVOIR</th><th>DATE</th><th>MOTIF</th><th>MONTANT TTC</th><th></th></tr></thead><tbody>{% for note in invoice.credit_notes.all %}<tr><td><b>{{ note.number }}</b></td><td>{{ note.created_at|date:"d/m/Y" }}</td><td>{{ note.reason }}</td><td class="bo-price">{{ note.amount_cents|money }}</td><td><a class="bo-row-action" href="{% url 'billing:credit_note_pdf' note.pk %}">PDF ↗</a></td></tr>{% empty %}<tr><td colspan="5">Aucun avoir émis sur cette facture.</td></tr>{% endfor %}</tbody></table></div></section>
-  {% endif %}
-</section>
+    </section>
+    <aside class="bo-stack">
+      <section class="bo-card" aria-labelledby="client-facture"><div class="bo-card-head"><h2 id="client-facture">Client</h2></div><div class="bo-card-body"><dl class="bo-facts">
+        <div><dt>Nom</dt><dd>{{ invoice.buyer_name }}</dd></div>
+        <div><dt>Adresse</dt><dd>{{ invoice.buyer_address|linebreaksbr }}</dd></div>
+        {% if invoice.buyer_identifier %}<div><dt>Identifiant</dt><dd>{{ invoice.buyer_identifier }}</dd></div>{% endif %}
+        <div><dt>Paiement</dt><dd>{{ invoice.order.payment_method_label|default:"—" }}</dd></div>
+      </dl></div></section>
+      <section class="bo-card" aria-labelledby="avoirs">
+        <div class="bo-card-head"><h2 id="avoirs">Avoirs</h2></div>
+        {% with notes=invoice.credit_notes.all %}{% if notes %}<ul class="bo-list">{% for note in notes %}<li><div class="bo-list-row">
+          <span class="bo-list-icon">{% icon "file-text" %}</span>
+          <span><strong class="bo-mono">{{ note.number }}</strong><span class="bo-sub">{{ note.created_at|date:"j M Y" }} · {{ note.reason }}</span></span>
+          <span class="bo-list-end"><strong>{{ note.amount_cents|money }}</strong><a class="bo-icon-button" href="{% url 'billing:credit_note_pdf' note.pk %}" title="Télécharger le PDF">{% icon "download" %}<span class="visually-hidden">PDF de l'avoir {{ note.number }}</span></a></span>
+        </div></li>{% endfor %}</ul>
+        {% else %}{% include "backoffice/partials/empty.html" with icon="file-text" title="Aucun avoir" %}{% endif %}{% endwith %}
+      </section>
+    </aside>
+  </div>
+{% endif %}
 {% endblock %}

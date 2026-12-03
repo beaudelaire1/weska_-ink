@@ -23,6 +23,7 @@ def payment_choices():
 def sale(request):
     products = Product.objects.filter(status=Product.Status.PUBLISHED).select_related("collection", "stock").order_by("name")
     form = POSCustomerForm(request.POST or None, choices=payment_choices())
+    quantities = {}
     if request.method == "POST":
         rows = []
         for product in products:
@@ -31,6 +32,7 @@ def sale(request):
             except ValueError:
                 quantity = 0
             if quantity:
+                quantities[product.pk] = quantity
                 rows.append({"product": product, "quantity": quantity})
         if not rows:
             form.add_error(None, "Sélectionnez au moins un article.")
@@ -48,7 +50,11 @@ def sale(request):
     query = request.GET.get("q", "").strip()
     if query:
         products = products.filter(Q(name__icontains=query) | Q(sku__icontains=query))
-    return render(request, "pos/sale.html", {"products": products, "form": form})
+    products = list(products)
+    for product in products:
+        # Keep the basket when the sale is refused (missing payment method, stock changed...).
+        product.basket_quantity = quantities.get(product.pk, 0)
+    return render(request, "pos/sale.html", {"products": products, "form": form, "query": query})
 
 
 @user_passes_test(staff_with("orders.view_order"))
@@ -67,5 +73,7 @@ update_order = backoffice_views.order_update
 
 @user_passes_test(staff_with("orders.view_order"))
 def receipt(request, number):
+    from billing.models import InvoiceSettings
+
     order = get_object_or_404(Order.objects.select_related("customer", "created_by").prefetch_related("items"), number=number, channel=Order.Channel.POS)
-    return render(request, "pos/receipt.html", {"order": order})
+    return render(request, "pos/receipt.html", {"order": order, "seller": InvoiceSettings.objects.order_by("pk").first()})

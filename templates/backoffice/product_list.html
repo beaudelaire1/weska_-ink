@@ -1,15 +1,76 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Produits · Espace de gestion{% endblock %}
+{% load money icons bo %}
+{% block title %}Produits{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Produits</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page">
-  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">CATALOGUE</span><h1>Produits<em>.</em></h1><p>Gère tes références, leurs prix et leur visibilité en boutique.</p></div>{% if can_add_product %}<a class="bo-button bo-button-dark" href="{% url 'backoffice:product_create' %}">＋ Ajouter un produit</a>{% endif %}</div>
-  <section class="bo-card bo-table-card">
-    <form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Nom du produit ou référence SKU"></label><label class="bo-select-label"><span>État</span><select name="status"><option value="">Tous les états</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="bo-button bo-button-light" type="submit">Filtrer</button>{% if query or selected_status %}<a class="bo-reset-link" href="{% url 'backoffice:products' %}">Effacer</a>{% endif %}<span class="bo-result-count">{{ page_obj.paginator.count }} référence{{ page_obj.paginator.count|pluralize }}</span></form>
-    <div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>PRODUIT</th><th>COLLECTION</th><th>PRIX TTC</th><th>STOCK DISPONIBLE</th><th>VISIBILITÉ</th><th></th></tr></thead><tbody>
-      {% for product in products %}<tr><td><div class="bo-product-cell">{% if product.image %}<img src="{{ product.image.url }}" alt="" loading="lazy">{% else %}<span class="bo-product-placeholder">◇</span>{% endif %}<span><b>{{ product.name }}</b><small>{{ product.sku }}</small></span></div></td><td>{{ product.collection.name|default:"Sans collection" }}</td><td class="bo-price">{{ product.price_cents|money }}</td><td><span class="bo-stock-badge{% if product.stock.available <= product.stock.alert_threshold %} is-low{% endif %}">{{ product.stock.available|default:0 }} unité{{ product.stock.available|default:0|pluralize }}</span></td><td><span class="bo-status bo-status-{{ product.status|lower }}">{{ product.get_status_display }}</span></td><td>{% if can_change_product %}<a class="bo-row-action" href="{% url 'backoffice:product_update' product.pk %}">Modifier <span>↗</span></a>{% endif %}</td></tr>{% empty %}<tr><td colspan="6"><div class="bo-empty"><span>◇</span><b>Aucun produit trouvé</b><small>{% if query %}Essaie un autre nom ou une autre référence.{% else %}Ajoute ton premier produit pour commencer à vendre.{% endif %}</small>{% if can_add_product %}<a class="bo-button bo-button-dark" href="{% url 'backoffice:product_create' %}">Ajouter un produit</a>{% endif %}</div></td></tr>{% endfor %}
-    </tbody></table></div>
-    {% if page_obj.has_other_pages %}<nav class="bo-pagination" aria-label="Pages produits">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% else %}<span></span>{% endif %}<small>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</small>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% else %}<span></span>{% endif %}</nav>{% endif %}
-  </section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "package" %}<span>Catalogue</span></p>
+    <h1>Produits<em>.</em></h1>
+    <p class="bo-head-lead">Fiches, photos, prix et visibilité dans la boutique.</p>
+  </div>
+  {% if can_add_product %}<div class="bo-head-actions"><a class="bo-btn bo-btn-primary" href="{% url 'backoffice:product_create' %}">{% icon "plus" %}<span>Ajouter un produit</span></a></div>{% endif %}
+</header>
+
+<section class="bo-card" aria-label="Liste des produits">
+  <nav class="bo-tabs" aria-label="Filtrer par visibilité">
+    <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if selected_collection %}collection={{ selected_collection }}{% endif %}"{% if not selected_status %} aria-current="page"{% endif %}>Tous<b>{{ total_count }}</b></a>
+    {% for value, label, count in status_tabs %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if selected_collection %}collection={{ selected_collection }}&amp;{% endif %}status={{ value }}"{% if selected_status == value %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+    <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if selected_collection %}collection={{ selected_collection }}&amp;{% endif %}status=low"{% if selected_status == "low" %} aria-current="page"{% endif %}>{% icon "triangle-alert" %}Stock bas</a>
+  </nav>
+  <form class="bo-toolbar" method="get" role="search" data-bo-autosubmit>
+    {% if selected_status %}<input type="hidden" name="status" value="{{ selected_status }}">{% endif %}
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher un produit</span><input type="search" name="q" value="{{ query }}" placeholder="Nom ou référence"></label>
+    <label class="bo-filter"><span class="visually-hidden">Collection</span><select name="collection"><option value="">Toutes les collections</option><option value="none"{% if selected_collection == "none" %} selected{% endif %}>Sans collection</option>{% for collection in collections %}<option value="{{ collection.pk }}"{% if selected_collection == collection.pk|stringformat:"s" %} selected{% endif %}>{{ collection.name }}</option>{% endfor %}</select>{% icon "chevron-down" %}</label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "funnel" %}<span>Filtrer</span></button>
+      {% if query or selected_collection or selected_status %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:products' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ page_obj.paginator.count }} produit{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+  </form>
+
+  {% if products %}
+  <form method="post" action="{% url 'backoffice:product_bulk' %}" data-bo-bulk>
+    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="bo-table-wrap">
+      <table class="bo-table bo-table-cards">
+        <thead><tr>
+          {% if can_change_product %}<th scope="col" class="is-check"><input class="bo-check-input" type="checkbox" data-bo-select-all aria-label="Sélectionner tous les produits de la page"></th>{% endif %}
+          {% sort_header "Produit" "name" %}
+          <th scope="col">Collection</th>
+          <th scope="col">Visibilité</th>
+          {% sort_header "Disponible" "stock" True %}
+          {% sort_header "Prix TTC" "price" True %}
+          {% sort_header "Modifié" "updated" %}
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr></thead>
+        <tbody>
+        {% for product in products %}<tr>
+          {% if can_change_product %}<td class="is-check"><input class="bo-check-input" type="checkbox" name="selected" value="{{ product.pk }}" data-bo-select aria-label="Sélectionner {{ product.name }}"></td>{% endif %}
+          <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{% if product.image %}<img src="{{ product.image.url }}" alt="" loading="lazy" width="44" height="44">{% else %}{{ product.name|slice:":1" }}{% endif %}</span><span>{% if can_change_product %}<a class="bo-row-link" href="{% url 'backoffice:product_update' product.pk %}">{{ product.name }}</a>{% else %}<strong>{{ product.name }}</strong>{% endif %}<small><span class="bo-mono">{{ product.sku }}</span>{% if product.gallery_count %} · {{ product.gallery_count }} photo{{ product.gallery_count|pluralize }}{% endif %}{% if product.is_featured %} · mis en avant{% endif %}</small></span></span></td>
+          <td data-label="Collection">{{ product.collection.name|default:"—" }}</td>
+          <td data-label="Visibilité">{% badge product.status product.get_status_display %}</td>
+          <td data-label="Disponible" class="is-num">{% if product.available_qty is None %}<span class="bo-sub">Non suivi</span>{% elif product.available_qty <= product.stock.alert_threshold %}<span class="bo-qty-out">{{ product.available_qty }}</span>{% else %}{{ product.available_qty }}{% endif %}</td>
+          <td data-label="Prix" class="is-num"><strong>{{ product.price_cents|money }}</strong></td>
+          <td data-label="Modifié">{{ product.updated_at|date:"j M Y" }}</td>
+          <td class="is-tight"><div class="bo-row-actions">{% if can_change_product %}<a class="bo-icon-button" href="{% url 'backoffice:product_update' product.pk %}" title="Modifier">{% icon "pencil" %}<span class="visually-hidden">Modifier {{ product.name }}</span></a>{% endif %}{% if product.status == "PUBLISHED" %}<a class="bo-icon-button" href="{{ product.get_absolute_url }}" target="_blank" rel="noopener" title="Voir dans la boutique">{% icon "external-link" %}<span class="visually-hidden">Voir {{ product.name }} dans la boutique</span></a>{% endif %}</div></td>
+        </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if can_change_product %}<div class="bo-bulkbar" data-bo-bulkbar hidden>
+      <strong data-bo-selected-count>0 sélectionné</strong>
+      <label class="visually-hidden" for="product-bulk-action">Action à appliquer</label>
+      <select id="product-bulk-action" name="action">{% for key, action in bulk_actions.items %}<option value="{{ key }}">{{ action.0 }}</option>{% endfor %}</select>
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit" data-bo-confirm="Appliquer cette action aux produits sélectionnés ?" data-bo-confirm-label="Appliquer">{% icon "check" %}<span>Appliquer</span></button>
+    </div>{% endif %}
+  </form>
+  {% include "backoffice/partials/pagination.html" %}
+  {% elif query or selected_collection or selected_status %}
+  {% include "backoffice/partials/empty.html" with icon="search" title="Aucun produit ne correspond" text="Essaie un autre nom, une autre référence ou efface les filtres." %}
+  {% else %}
+  {% url 'backoffice:product_create' as create_url %}
+  {% if can_add_product %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" text="Ajoute ton premier produit : il restera en brouillon tant que tu ne le publies pas." action_url=create_url action_label="Ajouter un produit" %}{% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" %}{% endif %}
+  {% endif %}
 </section>
 {% endblock %}

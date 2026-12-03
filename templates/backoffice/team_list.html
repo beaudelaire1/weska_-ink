@@ -1,0 +1,37 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}Équipe et rôles{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><span aria-current="page">Équipe</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "users" %}<span>Réglages</span></p>
+    <h1>Équipe et rôles<em>.</em></h1>
+    <p class="bo-head-lead">Qui peut se connecter à l'espace de gestion, et ce que chacun peut faire.</p>
+  </div>
+  {% if can_add and roles_ready %}<div class="bo-head-actions"><a class="bo-btn bo-btn-primary" href="{% url 'backoffice:team_create' %}">{% icon "user-plus" %}<span>Ajouter une personne</span></a></div>{% endif %}
+</header>
+{% if not roles_ready %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Les rôles ne sont pas encore créés.</strong><p>Lance une fois la commande <span class="bo-mono">python manage.py setup_roles</span> sur le serveur.</p></div></div>{% endif %}
+<div class="bo-grid-main">
+  <section class="bo-card" aria-label="Membres de l'équipe">
+    <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+      <thead><tr><th scope="col">Personne</th><th scope="col">Rôle</th><th scope="col">Accès</th><th scope="col">Dernière connexion</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>{% for member in members %}<tr>
+        <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{{ member.get_short_name|default:member.username|slice:":1"|upper }}</span><span>{% if can_change and not member.is_superuser or can_change and request.user.is_superuser %}<a class="bo-row-link" href="{% url 'backoffice:team_update' member.pk %}">{{ member.get_full_name|default:member.username }}</a>{% else %}<strong>{{ member.get_full_name|default:member.username }}</strong>{% endif %}<small>{{ member.email|default:member.username }}{% if member.pk == request.user.pk %} · toi{% endif %}</small></span></span></td>
+        <td data-label="Rôle">{% if member.is_superuser %}<span class="bo-tag">{% icon "key-round" %}Administration technique</span>{% elif member.role %}{{ member.role.name }}{% else %}<span class="bo-sub">Aucun rôle</span>{% endif %}</td>
+        <td data-label="Accès">{% if member.is_active %}<span class="bo-badge tone-ready">Autorisé</span>{% else %}<span class="bo-badge tone-muted">Retiré</span>{% endif %}</td>
+        <td data-label="Connexion">{% if member.last_login %}{{ member.last_login|date:"j M Y, H:i" }}{% else %}<span class="bo-sub">Jamais</span>{% endif %}</td>
+        <td class="is-tight">{% if can_change and not member.is_superuser or can_change and request.user.is_superuser %}<div class="bo-row-actions"><a class="bo-icon-button" href="{% url 'backoffice:team_update' member.pk %}" title="Modifier">{% icon "pencil" %}<span class="visually-hidden">Modifier {{ member.get_full_name|default:member.username }}</span></a></div>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <aside class="bo-card" aria-labelledby="roles">
+    <div class="bo-card-head"><h2 id="roles">Les rôles</h2></div>
+    <div class="bo-card-body"><dl class="bo-facts">
+      <div><dt>Administrateurs</dt><dd>Tout l'espace de gestion, y compris l'équipe et les réglages.</dd></div>
+      <div><dt>Gestionnaires</dt><dd>Catalogue, stocks, commandes, codes promo, clients, factures et contenus. Pas l'équipe.</dd></div>
+      <div><dt>Opérateurs de vente</dt><dd>Caisse, consultation des produits, des stocks, des commandes et des clients.</dd></div>
+    </dl></div>
+  </aside>
+</div>
+{% endblock %}

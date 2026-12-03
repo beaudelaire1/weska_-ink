@@ -1,11 +1,24 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Créer un avoir · WESKA INK{% endblock %}
+{% load money icons %}
+{% block title %}Créer un avoir{% endblock %}
+{% block crumbs %}<li><a href="{% url 'billing:list' %}">Factures et avoirs</a></li><li><a href="{% url 'billing:detail' invoice.pk %}">{{ invoice.number }}</a></li><li><span aria-current="page">Nouvel avoir</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-billing-page">
-  <a class="bo-back-link" href="{% url 'billing:detail' invoice.pk %}">← Retour à {{ invoice.number }}</a>
-  <div class="bo-page-heading"><span class="bo-eyebrow">RECTIFICATION · FACTURE {{ invoice.number }}</span><h1>Créer un <em>avoir.</em></h1><p>Un avoir est numéroté et conservé. Il ne modifie pas la facture d'origine.</p></div>
-  <div class="bo-issued-summary bo-credit-context"><div><span class="bo-eyebrow">FACTURE D'ORIGINE</span><strong>{{ invoice.total_incl_tax_cents|money }}</strong><small>{{ invoice.number }} · {{ invoice.buyer_name }}</small></div><div><span class="bo-eyebrow">SOLDE CRÉDITABLE</span><strong>{{ invoice.remaining_creditable_cents|money }}</strong><small>Déjà crédité : {{ invoice.credited_cents|money }}</small></div></div>
-  <form method="post" class="bo-card bo-credit-form">{% csrf_token %}{% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="bo-billing-form-grid">{% for field in form %}<div class="bo-field bo-field-wide"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}</div><div class="bo-inline-note">Le total de cet avoir ne peut pas dépasser le solde restant de {{ invoice.remaining_creditable_cents|money }}. La ventilation TVA est calculée au prorata des taux de la facture d'origine.</div><div class="bo-invoice-editor-footer"><span>Vérifie le motif et le montant avant de créer l'avoir.</span><button class="bo-button bo-button-dark" type="submit">Créer et télécharger le PDF</button></div></form>
-</section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "circle-x" %}<span>Facture {{ invoice.number }}</span></p>
+    <h1>Créer un avoir<em>.</em></h1>
+    <p class="bo-head-lead">L'avoir est numéroté et conservé. La facture d'origine ne change pas.</p>
+  </div>
+</header>
+<div class="bo-kpis">
+  <div class="bo-kpi"><span class="bo-kpi-label">Facture d'origine {% icon "receipt" %}</span><span class="bo-kpi-value">{{ invoice.total_incl_tax_cents|money }}</span><span class="bo-kpi-note">{{ invoice.buyer_name }}</span></div>
+  <div class="bo-kpi is-dark"><span class="bo-kpi-label">Reste créditable {% icon "wallet" %}</span><span class="bo-kpi-value">{{ invoice.remaining_creditable_cents|money }}</span><span class="bo-kpi-note">déjà crédité : {{ invoice.credited_cents|money }}</span></div>
+</div>
+<form method="post" class="bo-card" novalidate data-bo-confirm="L'avoir sera numéroté définitivement. Vérifie le montant et le motif." data-bo-confirm-label="Créer l'avoir">{% csrf_token %}
+  <section class="bo-form-section" aria-labelledby="sec-avoir">
+    <div class="bo-form-section-intro"><h2 id="sec-avoir">Avoir</h2><p>Le montant ne peut pas dépasser {{ invoice.remaining_creditable_cents|money }}. La TVA est répartie au prorata des taux de la facture d'origine.</p></div>
+    {{ form }}
+  </section>
+  <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'billing:detail' invoice.pk %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "download" %}<span>Créer et télécharger le PDF</span></button></div>
+</form>
 {% endblock %}

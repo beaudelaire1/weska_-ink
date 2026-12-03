@@ -1,0 +1,8 @@
+{% load bo icons %}{% if page_obj.has_other_pages %}<nav class="bo-pagination" aria-label="Pagination">
+  <span class="bo-pagination-count">{{ page_obj.start_index }}–{{ page_obj.end_index }} sur {{ page_obj.paginator.count }}</span>
+  <span class="bo-pagination-links">
+    {% if page_obj.has_previous %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% page_query page_obj.previous_page_number %}" rel="prev">{% icon "chevron-left" %}<span>Précédente</span></a>{% endif %}
+    <span>Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% page_query page_obj.next_page_number %}" rel="next"><span>Suivante</span>{% icon "chevron-right" %}</a>{% endif %}
+  </span>
+</nav>{% endif %}

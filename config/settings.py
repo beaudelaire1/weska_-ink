@@ -75,6 +75,7 @@ TEMPLATES = [{
             "django.contrib.auth.context_processors.auth",
             "django.contrib.messages.context_processors.messages",
             "core.context_processors.store_context",
+            "backoffice.context_processors.management_counters",
         ],
     },
 }]

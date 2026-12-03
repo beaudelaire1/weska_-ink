@@ -91,8 +91,13 @@ def contact(request):
 
 
 def faq(request):
+    from .models import FaqEntry
+
     zones = DeliveryZone.objects.filter(is_active=True).order_by("display_order", "name")
-    return render(request, "core/faq.html", {"delivery_zones": zones})
+    return render(request, "core/faq.html", {
+        "delivery_zones": zones,
+        "extra_questions": FaqEntry.objects.filter(is_published=True),
+    })
 
 
 def legal(request):

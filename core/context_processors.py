@@ -8,6 +8,7 @@ from catalog.models import Collection, Product
 from orders.cart import Cart
 
 from . import seo
+from .models import SiteContent
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +21,11 @@ def store_context(request):
             .filter(product_count__gt=0)[:8]
         )
         rows = Cart(request).items
+        site_content = SiteContent.load()
     except DatabaseError:
         # Keep public pages rendering (e.g. before migrations); the error is still logged.
         logger.exception("Store context unavailable")
-        collections, rows = [], []
+        collections, rows, site_content = [], [], SiteContent()
     cart_count = sum(row["quantity"] for row in rows)
     cart_total = sum(row["line_total_cents"] for row in rows)
 
@@ -42,6 +44,7 @@ def store_context(request):
             logger.exception("Unread notification count unavailable")
     return {
         "nav_collections": collections,
+        "site_content": site_content,
         "canonical_url": seo.absolute_url(request.path),
         "indexable": seo.should_index(request),
         "cart_count": cart_count,

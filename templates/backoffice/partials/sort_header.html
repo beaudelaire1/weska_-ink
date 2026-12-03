@@ -1,0 +1,1 @@
+{% load icons %}<th scope="col"{% if direction %} aria-sort="{{ direction }}"{% endif %}{% if numeric %} class="is-num"{% endif %}><a class="bo-sort" href="?{{ query }}">{{ label }}{% if direction == "ascending" %}{% icon "arrow-up" %}{% elif direction == "descending" %}{% icon "arrow-down" %}{% else %}{% icon "chevrons-up-down" %}{% endif %}</a></th>

@@ -15,3 +15,14 @@ class StorefrontFormRenderer(TemplatesSetting):
 
 class StorefrontFormMixin:
     default_renderer = StorefrontFormRenderer
+
+
+class BackofficeFormRenderer(TemplatesSetting):
+    """Management area forms: same structure, styled by ``static/css/backoffice.css``."""
+
+    form_template_name = "backoffice/forms/form.html"
+    field_template_name = "backoffice/forms/field.html"
+
+
+class BackofficeFormMixin:
+    default_renderer = BackofficeFormRenderer

@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from inventory.models import StockItem
 from inventory.services import reserve_order
 
-from .models import Customer, Order, OrderItem, OrderStatusHistory
+from .models import Customer, Order, OrderItem, OrderStatusHistory, PromoCode
 
 ALLOWED_TRANSITIONS = {
     # Pending checkout sessions are canceled by Stripe's expiry event or the cleanup command.
@@ -76,20 +76,34 @@ def resolve_pos_customer(email="", full_name="", phone=""):
     return customer
 
 
+def find_promo_code(code):
+    """Return the ``PromoCode`` matching what the customer typed (case and spaces ignored), or ``None``."""
+    code = (code or "").strip().upper()
+    return PromoCode.objects.filter(code=code).first() if code else None
+
+
 @transaction.atomic
-def create_web_order(customer, cart_rows, fulfillment, delivery_zone=None, address=None, postal_code="", city=""):
+def create_web_order(customer, cart_rows, fulfillment, delivery_zone=None, address=None, postal_code="", city="", promo_code=None):
     if not cart_rows:
         raise ValidationError("Votre panier est vide.")
     subtotal = sum(row["product"].price_cents * row["quantity"] for row in cart_rows)
     shipping = delivery_zone.fee_cents if fulfillment == Order.Fulfillment.DELIVERY and delivery_zone else 0
     if fulfillment == Order.Fulfillment.DELIVERY and not delivery_zone:
         raise ValidationError("Choisissez une zone de livraison.")
+    discount = 0
+    if promo_code is not None:
+        # Lock the code row so two simultaneous orders cannot exceed its usage limit.
+        promo_code = PromoCode.objects.select_for_update().get(pk=promo_code.pk)
+        promo_code.check_usable(subtotal)
+        discount = promo_code.discount_for(subtotal)
     order = Order.objects.create(
         customer=customer, channel=Order.Channel.WEB, status=Order.Status.PENDING,
         fulfillment=fulfillment, delivery_zone=delivery_zone,
         delivery_zone_name=delivery_zone.name if delivery_zone else "",
         shipping_address=address or "", shipping_postal_code=postal_code or "", shipping_city=city or "",
-        subtotal_cents=subtotal, shipping_cents=shipping, total_cents=subtotal + shipping,
+        subtotal_cents=subtotal, shipping_cents=shipping, discount_cents=discount,
+        total_cents=subtotal - discount + shipping,
+        promo_code=promo_code, promo_code_label=promo_code.code if promo_code else "",
     )
     for row in cart_rows:
         product, quantity = row["product"], row["quantity"]

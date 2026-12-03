@@ -5,6 +5,7 @@ from . import views
 app_name = "billing"
 urlpatterns = [
     path("", views.invoice_list, name="list"),
+    path("export.csv", views.invoice_export, name="export"),
     path("parametres/", views.invoice_settings, name="settings"),
     path("commande/<str:number>/creer/", views.invoice_from_order, name="from_order"),
     path("<int:pk>/", views.invoice_detail, name="detail"),

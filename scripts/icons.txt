@@ -1,6 +1,53 @@
+archive
+arrow-down
 arrow-left arrow-right check chevron-down circle-alert clock credit-card info lock log-out mail
+arrow-up
+bell
+boxes
+calendar
+chart-column
+chevron-left
+chevron-right
+chevrons-up-down
+circle-check
+circle-help
+circle-x
+clipboard-list
+copy
+download
+ellipsis
+external-link
+eye
+eye-off
+file-text
+funnel
+hand-coins
+image
+image-plus
+inbox
+key-round
+layers
+layout-dashboard
 map-pin menu minus package phone plus search shield-check shopping-bag sliders-horizontal store
-trash-2 truck user x
-sparkle
+megaphone
 moon
+package
+pencil
+percent
+printer
+receipt
+refresh-cw
+send
+settings
+shopping-cart
+sparkle
 sprout
+tag
+trash-2 truck user x
+trending-up
+triangle-alert
+truck
+user-cog
+user-plus
+users
+wallet

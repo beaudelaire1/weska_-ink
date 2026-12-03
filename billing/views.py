@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -8,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from core.permissions import staff_with
 from orders.models import Order
@@ -29,7 +31,7 @@ def invoice_list(request):
         invoices = invoices.filter(status=status)
     page_obj = Paginator(invoices, 25).get_page(request.GET.get("page"))
     available_orders = Order.objects.filter(
-        status__in=[Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED],
+        status__in=Order.PAID_STATUSES,
     ).filter(invoice__isnull=True).select_related("customer")[:30]
     profile = InvoiceSettings.objects.order_by("pk").first()
     return render(request, "billing/invoice_list.html", {
@@ -44,7 +46,53 @@ def invoice_list(request):
         "profile": profile,
         "missing": profile.missing_for_issue() if profile else ["Paramètres de facturation"],
         "can_change_settings": request.user.is_superuser or request.user.has_perm("billing.change_invoicesettings"),
+        # Default export period: the previous calendar month, the usual handover to the accountant.
+        "export_start": (timezone.localdate().replace(day=1) - timedelta(days=1)).replace(day=1),
+        "export_end": timezone.localdate().replace(day=1) - timedelta(days=1),
     })
+
+
+@user_passes_test(staff_with("billing.view_invoice"))
+def invoice_export(request):
+    """Issued invoices and credit notes for the accountant, one row per document and VAT rate.
+
+    Amounts are the ones stored when each document was issued; nothing is recalculated here.
+    """
+    from backoffice.views_sales import _csv_response, _date_range, _local_day_start, euros
+
+    start, end = _date_range(request)
+    invoices = Invoice.objects.filter(status=Invoice.Status.ISSUED).select_related("order").order_by("issue_date", "number")
+    notes = CreditNote.objects.select_related("invoice", "invoice__order").order_by("created_at", "number")
+    if start:
+        invoices = invoices.filter(issue_date__gte=start)
+        notes = notes.filter(created_at__gte=_local_day_start(start))
+    if end:
+        invoices = invoices.filter(issue_date__lte=end)
+        notes = notes.filter(created_at__lt=_local_day_start(end + timedelta(days=1)))
+    rows = []
+    for invoice in invoices:
+        for tax in invoice.tax_breakdown or [{"rate": "", "base_cents": invoice.total_excl_tax_cents, "tax_cents": invoice.total_tax_cents, "gross_cents": invoice.total_incl_tax_cents}]:
+            rows.append((invoice.issue_date, "Facture", invoice.number, "", invoice.buyer_name, invoice.order.number, tax, 1))
+    for note in notes:
+        breakdown = note.tax_breakdown or [{"rate": "", "base_cents": "", "tax_cents": "", "gross_cents": note.amount_cents}]
+        for tax in breakdown:
+            rows.append((timezone.localtime(note.created_at).date(), "Avoir", note.number, note.invoice.number, note.invoice.buyer_name, note.invoice.order.number, tax, -1))
+    rows.sort(key=lambda row: (row[0], row[1] != "Facture", row[2]))
+
+    label = f"{start:%Y-%m-%d}-au-{end:%Y-%m-%d}" if start and end else f"{timezone.localdate():%Y-%m-%d}"
+    response, writer = _csv_response(f"factures-avoirs-weska-ink-{label}.csv")
+    writer.writerow(["Date", "Type", "Numéro", "Facture d'origine", "Client", "Commande", "Taux de TVA (%)", "Montant HT (€)", "TVA (€)", "Montant TTC (€)"])
+
+    def amount(value, sign):
+        return "" if value in ("", None) else euros(sign * int(value))
+
+    for day, kind, number, origin, buyer, order_number, tax, sign in rows:
+        rate = str(tax.get("rate", "")).rstrip("0").rstrip(".").replace(".", ",")
+        writer.writerow([
+            day.strftime("%d/%m/%Y"), kind, number, origin, buyer, order_number, rate,
+            amount(tax.get("base_cents"), sign), amount(tax.get("tax_cents"), sign), amount(tax.get("gross_cents"), sign),
+        ])
+    return response
 
 
 @user_passes_test(staff_with("billing.add_invoice"))

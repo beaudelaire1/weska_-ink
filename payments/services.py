@@ -67,7 +67,18 @@ def create_checkout_session(order, request):
     if order.shipping_cents:
         line_items.append({"price_data": {"currency": "eur", "product_data": {"name": "Livraison"}, "unit_amount": order.shipping_cents}, "quantity": 1})
     attempt = order.payments.filter(provider="stripe").count() + 1
+    discounts = []
+    if order.discount_cents:
+        # One-off coupon for exactly the discount stored on the order, so Stripe charges order.total_cents.
+        coupon = client.Coupon.create(
+            amount_off=order.discount_cents, currency="eur", duration="once",
+            name=f"Code {order.promo_code_label}" if order.promo_code_label else "Réduction",
+            idempotency_key=f"weska-coupon-{order.number}-{attempt}",
+        )
+        discounts = [{"coupon": coupon["id"]}]
+    extra = {"discounts": discounts} if discounts else {}
     checkout = client.checkout.Session.create(
+        **extra,
         mode="payment",
         line_items=line_items,
         customer_email=order.customer.email if order.customer_id and order.customer.email else None,

@@ -27,7 +27,7 @@ def stock_list(request):
         "stock_items": stock_items,
         "low_stock": low_stock,
         "movements": movements,
-        "products": Product.objects.filter(status__in=[Product.Status.PUBLISHED, Product.Status.UNAVAILABLE]),
+        "products": Product.objects.exclude(status=Product.Status.ARCHIVED).order_by("name"),
         "can_adjust_stock": request.user.is_superuser or request.user.has_perm("inventory.add_stockmovement"),
         "can_change_threshold": request.user.is_superuser or request.user.has_perm("inventory.change_stockitem"),
         "query": query,
@@ -50,8 +50,12 @@ def stock_movement(request):
             raise ValidationError("Saisissez un motif et une variation valide. Les ajustements peuvent être positifs ou négatifs.")
         adjust_stock(product, quantity, kind, reason, request.user)
         messages.success(request, f"Stock mis à jour pour {product.name}.")
-    except (Product.DoesNotExist, ValueError, ValidationError) as error:
-        messages.error(request, str(error) if not isinstance(error, Product.DoesNotExist) else "Produit introuvable.")
+    except Product.DoesNotExist:
+        messages.error(request, "Produit introuvable.")
+    except ValueError:
+        messages.error(request, "La variation doit être un nombre entier, par exemple 12 ou -1.")
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
     return redirect("inventory:list")
 
 

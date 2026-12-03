@@ -1,12 +1,38 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Clients · Espace de gestion{% endblock %}
+{% load money icons bo %}
+{% block title %}Clients{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Clients</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page">
-  <div class="bo-page-heading"><span class="bo-eyebrow">RELATION CLIENT</span><h1>Clients<em>.</em></h1><p>Retrouve les coordonnées et l'activité de tes clients.</p></div>
-  <section class="bo-card bo-table-card"><form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Nom, e-mail ou téléphone"></label><button class="bo-button bo-button-light" type="submit">Rechercher</button><span class="bo-result-count">{{ page_obj.paginator.count }} client{{ page_obj.paginator.count|pluralize }}</span></form>
-  <div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>CLIENT</th><th>CONTACT</th><th>COMMANDES</th><th>ACHATS ENCAISSÉS</th><th>CLIENT DEPUIS</th><th></th></tr></thead><tbody>{% for customer in customers %}<tr><td><a class="bo-customer-cell bo-table-link" href="{% url 'backoffice:customer_detail' customer.pk %}"><span class="bo-customer-avatar">{{ customer.full_name|slice:":1"|upper }}</span><b>{{ customer.full_name }}</b></a></td><td>{{ customer.email|default:"—" }}{% if customer.phone %}<small>{{ customer.phone }}</small>{% endif %}</td><td>{{ customer.order_count }}</td><td class="bo-price">{{ customer.lifetime_value|default:0|money }}</td><td>{{ customer.created_at|date:"d/m/Y" }}</td><td><a class="bo-row-action" href="{% url 'backoffice:customer_detail' customer.pk %}">Fiche ↗</a></td></tr>{% empty %}<tr><td colspan="6"><div class="bo-empty"><span>♧</span><b>Aucun client trouvé</b><small>Les clients ayant passé commande apparaîtront ici.</small></div></td></tr>{% endfor %}</tbody></table></div>
-  {% if page_obj.has_other_pages %}<nav class="bo-pagination">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% else %}<span></span>{% endif %}<small>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</small>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% else %}<span></span>{% endif %}</nav>{% endif %}
-  </section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "users" %}<span>Clients et factures</span></p>
+    <h1>Clients<em>.</em></h1>
+    <p class="bo-head-lead">Coordonnées et achats des personnes qui ont commandé.</p>
+  </div>
+  <div class="bo-head-actions"><a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:customer_export' %}{% if query %}?q={{ query|urlencode }}{% endif %}">{% icon "download" %}<span>Exporter en CSV</span></a></div>
+</header>
+<section class="bo-card" aria-label="Liste des clients">
+  <form class="bo-toolbar" method="get" role="search">
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher un client</span><input type="search" name="q" value="{{ query }}" placeholder="Nom, e-mail ou téléphone"></label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "search" %}<span>Rechercher</span></button>
+      {% if query %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:customers' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ total_count }} client{{ total_count|pluralize }}</span>
+    </div>
+  </form>
+  {% if customers %}
+  <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+    <thead><tr>{% sort_header "Client" "name" %}<th scope="col">Contact</th>{% sort_header "Commandes" "orders" True %}{% sort_header "Achats encaissés" "value" True %}{% sort_header "Client depuis" "since" %}</tr></thead>
+    <tbody>{% for customer in customers %}<tr>
+      <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{{ customer.full_name|slice:":1"|upper }}</span><span><a class="bo-row-link" href="{% url 'backoffice:customer_detail' customer.pk %}">{{ customer.full_name }}</a>{% if customer.user_id %}<small>Compte client</small>{% endif %}</span></span></td>
+      <td data-label="Contact">{{ customer.email|default:"—" }}{% if customer.phone %}<small>{{ customer.phone }}</small>{% endif %}</td>
+      <td data-label="Commandes" class="is-num">{{ customer.order_count }}</td>
+      <td data-label="Achats" class="is-num"><strong>{{ customer.lifetime_value|default:0|money }}</strong></td>
+      <td data-label="Depuis">{{ customer.created_at|date:"j M Y" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "backoffice/partials/pagination.html" %}
+  {% elif query %}{% include "backoffice/partials/empty.html" with icon="search" title="Aucun client ne correspond" text="Vérifie l'orthographe ou cherche par numéro de téléphone." %}
+  {% else %}{% include "backoffice/partials/empty.html" with icon="users" title="Pas encore de client" text="Les clients apparaîtront ici dès leur première commande." %}{% endif %}
 </section>
 {% endblock %}

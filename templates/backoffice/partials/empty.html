@@ -1,0 +1,6 @@
+{% load icons %}<div class="bo-empty">
+  <span class="bo-empty-icon">{% icon icon|default:"inbox" %}</span>
+  <p class="bo-empty-title">{{ title }}</p>
+  {% if text %}<p class="bo-empty-text">{{ text }}</p>{% endif %}
+  {% if action_url %}<a class="bo-btn bo-btn-primary" href="{{ action_url }}">{% icon action_icon|default:"plus" %}<span>{{ action_label }}</span></a>{% endif %}
+</div>

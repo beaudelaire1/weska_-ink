@@ -46,6 +46,10 @@
         </div>
         {% endif %}
       </fieldset>
+      {% if promo_codes_enabled or form.promo_code.value %}<fieldset class="form-section">
+        <legend>{% icon "tag" %} Code promo</legend>
+        {{ form.promo_code.as_field_group }}
+      </fieldset>{% endif %}
       <button class="button button-dark button-wide button-lg" type="submit">{% icon "lock" %} {% if card_payment %}Continuer vers le paiement{% else %}Enregistrer ma commande{% endif %}</button>
       <p class="secure-note">{% if card_payment %}Tu seras redirigé vers la page de paiement sécurisée Stripe. Ton stock est réservé dès cette étape.{% else %}Ton stock est réservé dès l'enregistrement de la commande.{% endif %}</p>
     </form>

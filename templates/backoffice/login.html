@@ -1,32 +1,37 @@
-{% load static assets %}
-<!doctype html>
+{% load static assets icons %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171312">
-  <title>Connexion équipe · WESKA INK</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>Connexion · Espace de gestion · WESKA INK</title>
+  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
   <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% asset 'css/backoffice.css' %}">
 </head>
-<body class="bo-body bo-login-body">
-  <main class="bo-login-shell">
-    <a class="bo-brand bo-login-brand" href="{% url 'home' %}"><span class="bo-brand-mark">W</span><span>WESKA <b>INK</b><small>ESPACE DE GESTION</small></span></a>
-    <section class="bo-card bo-login-card">
-      <span class="bo-eyebrow">ACCÈS RÉSERVÉ À L'ÉQUIPE</span>
-      <h1>Bon retour<em>.</em></h1>
-      <p>Connecte-toi pour gérer le catalogue, les commandes et les stocks.</p>
-      <form method="post" class="bo-simple-form" novalidate>
-        {% csrf_token %}
-        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
-        {% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}
-        {% for field in form %}<div class="bo-field"><label for="{{ field.id_for_label }}">{% if field.name == 'username' %}Nom d'utilisateur{% else %}{{ field.label }}{% endif %}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
-        <button class="bo-button bo-button-dark" type="submit">Ouvrir l'espace de gestion <span>↗</span></button>
-      </form>
-      <a class="bo-login-back" href="{% url 'home' %}">Retour à la boutique</a>
-    </section>
-    <small class="bo-login-foot">WESKA INK · Guyane française</small>
-  </main>
+<body class="bo-body">
+  <div class="bo-login">
+    <aside class="bo-login-art" aria-hidden="true">
+      <span class="bo-brand"><span class="bo-brand-name">WESKA INK</span><span class="bo-brand-sub">Espace de gestion</span></span>
+      <p class="bo-login-quote">Change de style,<br><em>pas de peau.</em></p>
+      <small>Temporary Tattoo · Guyane française</small>
+    </aside>
+    <main class="bo-login-panel">
+      <div class="bo-login-card">
+        <p class="bo-eyebrow">{% icon "lock" %}<span>Accès réservé à l'équipe</span></p>
+        <h1>Connexion</h1>
+        <p>Catalogue, commandes, stocks et factures.</p>
+        <form method="post" class="bo-form" novalidate>
+          {% csrf_token %}
+          {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+          {{ form }}
+          <button class="bo-btn bo-btn-primary" type="submit">{% icon "arrow-right" %}<span>Se connecter</span></button>
+        </form>
+        <a class="bo-login-back" href="{% url 'home' %}">{% icon "arrow-left" %}<span>Retour à la boutique</span></a>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

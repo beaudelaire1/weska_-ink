@@ -12,6 +12,7 @@
     <details><summary>Comment payer ?</summary><p>{% if card_payment %}Par carte bancaire, sur la page de paiement sécurisée de Stripe. WESKA INK ne voit ni ne stocke tes numéros de carte.{% else %}Le paiement en ligne sera bientôt disponible. En attendant, l'équipe te recontacte après ta commande.{% endif %}</p></details>
     <details><summary>Comment suivre ma commande ?</summary><p>Avec ton <a href="{% url 'customer_portal:home' %}">espace client</a>, créé avec la même adresse e-mail que ta commande. Tu y retrouves tes commandes, leur statut et tes factures.</p></details>
     <details><summary>Je veux annuler ou j'ai un souci avec ma commande.</summary><p><a href="{% url 'contact' %}">Écris-nous</a> en indiquant le numéro de commande (il commence par WI-). Une commande annulée est remboursée sur la carte utilisée.</p></details>
+    {% for entry in extra_questions %}<details><summary>{{ entry.question }}</summary>{{ entry.answer|linebreaks }}</details>{% endfor %}
   </div>
 </div>
 {% endblock %}

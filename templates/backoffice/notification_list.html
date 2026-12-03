@@ -1,15 +1,38 @@
 {% extends "backoffice/base.html" %}
-{% block title %}Notifications · Espace de gestion{% endblock %}
+{% load icons %}
+{% block title %}Notifications{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Notifications</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-notification-page">
-  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">ACTUALITÉS DE LA BOUTIQUE</span><h1>Notifications<em>.</em></h1><p>Commandes, paiements, stocks et documents administratifs.</p></div>{% if unread_count %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read_all"><button class="bo-button bo-button-light" type="submit">Tout marquer comme lu</button></form>{% endif %}</div>
-  <div class="bo-notification-list">
-    {% for notification in notifications %}<article class="bo-card bo-notification-card{% if not notification.read_at %} is-unread{% endif %}"><span class="bo-notification-mark">{% if notification.kind == 'LOW_STOCK' %}▤{% elif notification.kind == 'PAYMENT_CONFIRMED' %}€{% elif notification.kind == 'INVOICE_ISSUED' or notification.kind == 'CREDIT_NOTE_ISSUED' %}▧{% else %}↗{% endif %}</span><div class="bo-notification-content"><div class="bo-notification-meta"><span>{{ notification.get_kind_display }}</span><time>{{ notification.created_at|date:"d/m/Y · H:i" }}</time></div><h2>{{ notification.title }}</h2><p>{{ notification.message }}</p>{% if notification.order %}<small class="bo-notification-order">Commande {{ notification.order.number }}{% if notification.recipient_user is None %} · {{ notification.recipient_email }}{% endif %}</small>{% endif %}{% if notification.email_sent_at %}<small class="bo-email-state is-sent">E-mail envoyé · {{ notification.email_sent_at|date:"d/m · H:i" }}</small>{% elif notification.email_error %}<small class="bo-email-state is-failed">Échec e-mail · tentative {{ notification.email_attempts }}/5</small><small class="bo-email-error">{{ notification.email_error }}</small>{% elif not notification.recipient_email %}<small class="bo-email-state">Aucune adresse e-mail pour ce compte</small>{% endif %}<div class="bo-notification-actions">{% if notification.target_path %}<a class="bo-text-link" href="{{ notification.target_path }}">Ouvrir <span>↗</span></a>{% endif %}{% if not notification.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><input type="hidden" name="notification" value="{{ notification.pk }}"><button type="submit">Marquer comme lue</button></form>{% endif %}{% if notification.email_error and notification.recipient_email and notification.email_attempts < 5 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_email"><input type="hidden" name="notification" value="{{ notification.pk }}"><button type="submit">Réessayer l'e-mail</button></form>{% endif %}</div></div></article>{% empty %}<section class="bo-card bo-notification-empty"><span>✓</span><h2>Tout est à jour</h2><p>Les nouvelles commandes, paiements, alertes de stock et documents apparaîtront ici.</p></section>{% endfor %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "bell" %}<span>Suivi</span></p>
+    <h1>Notifications<em>.</em></h1>
+    <p class="bo-head-lead">{% if unread_count %}{{ unread_count }} non lue{{ unread_count|pluralize }}. {% endif %}Commandes, paiements, stocks et documents.</p>
   </div>
-  {% if page_obj.has_other_pages %}<nav class="bo-pagination" aria-label="Pages de notifications">
-    {% if page_obj.has_previous %}<a class="bo-button bo-button-light" href="?page={{ page_obj.previous_page_number }}">← Plus récentes</a>{% endif %}
-    <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a class="bo-button bo-button-light" href="?page={{ page_obj.next_page_number }}">Plus anciennes →</a>{% endif %}
-  </nav>{% endif %}
+  {% if unread_count %}<div class="bo-head-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="read_all"><button class="bo-btn bo-btn-secondary" type="submit">{% icon "check" %}<span>Tout marquer comme lu</span></button></form></div>{% endif %}
+</header>
+<section class="bo-card" aria-label="Notifications">
+  {% if notifications %}<ul class="bo-list">{% for notification in notifications %}<li class="bo-notice{% if not notification.read_at %} is-unread{% endif %}">
+    <span class="bo-list-icon">{% if notification.kind == "LOW_STOCK" %}{% icon "boxes" %}{% elif notification.kind == "PAYMENT_CONFIRMED" %}{% icon "wallet" %}{% elif notification.kind == "INVOICE_ISSUED" or notification.kind == "CREDIT_NOTE_ISSUED" %}{% icon "receipt" %}{% else %}{% icon "shopping-bag" %}{% endif %}</span>
+    <div class="bo-notice-body">
+      <p class="bo-notice-meta">{% if not notification.read_at %}<span class="bo-badge tone-attention">Nouveau</span>{% endif %}<span>{{ notification.get_kind_display }}</span><time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:"j M Y, H:i" }}</time></p>
+      <h2>{{ notification.title }}</h2>
+      <p>{{ notification.message }}</p>
+      <p class="bo-notice-meta">
+        {% if notification.order %}<span class="bo-mono">{{ notification.order.number }}</span>{% endif %}
+        {% if notification.email_sent_at %}<span class="bo-tag">{% icon "mail" %}E-mail envoyé {{ notification.email_sent_at|date:"j M, H:i" }}</span>
+        {% elif notification.email_error %}<span class="bo-badge tone-danger">Échec de l'e-mail, tentative {{ notification.email_attempts }}/5</span>
+        {% elif not notification.recipient_email %}<span class="bo-tag">{% icon "mail" %}Pas d'adresse e-mail sur ce compte</span>{% endif %}
+      </p>
+      {% if notification.email_error %}<p class="bo-help">{{ notification.email_error }}</p>{% endif %}
+      <div class="bo-notice-actions">
+        {% if notification.target_path %}<a class="bo-btn bo-btn-secondary bo-btn-sm" href="{{ notification.target_path }}">{% icon "arrow-right" %}<span>Ouvrir</span></a>{% endif %}
+        {% if not notification.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "check" %}<span>Marquer comme lue</span></button></form>{% endif %}
+        {% if notification.email_error and notification.recipient_email and notification.email_attempts < 5 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_email"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "refresh-cw" %}<span>Renvoyer l'e-mail</span></button></form>{% endif %}
+      </div>
+    </div>
+  </li>{% endfor %}</ul>
+  {% include "backoffice/partials/pagination.html" %}
+  {% else %}{% include "backoffice/partials/empty.html" with icon="bell" title="Tout est à jour" text="Les nouvelles commandes, paiements, alertes de stock et documents apparaîtront ici." %}{% endif %}
 </section>
 {% endblock %}

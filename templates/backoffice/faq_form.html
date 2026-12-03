@@ -1,0 +1,20 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}{% if is_new %}Nouvelle question{% else %}Modifier une question{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><a href="{% url 'backoffice:content' %}">Textes</a></li><li><span aria-current="page">{% if is_new %}Nouvelle question{% else %}Question{% endif %}</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "circle-help" %}<span>Questions fréquentes</span></p>
+    <h1>{% if is_new %}Nouvelle question<em>.</em>{% else %}{{ entry.question }}{% endif %}</h1>
+  </div>
+</header>
+<form method="post" class="bo-card" novalidate>{% csrf_token %}
+  <section class="bo-form-section" aria-labelledby="sec-faq">
+    <div class="bo-form-section-intro"><h2 id="sec-faq">Question et réponse</h2><p>Texte simple. Un saut de ligne crée un nouveau paragraphe.</p></div>
+    {{ form }}
+  </section>
+  <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:content' %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>{% if is_new %}Ajouter la question{% else %}Enregistrer{% endif %}</span></button></div>
+</form>
+{% if not is_new and can_delete %}<form method="post" action="{% url 'backoffice:faq_delete' entry.pk %}" class="bo-section-gap" data-bo-confirm="Retirer cette question de la FAQ ? Elle sera supprimée définitivement." data-bo-confirm-tone="danger" data-bo-confirm-label="Supprimer">{% csrf_token %}<button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "trash-2" %}<span>Supprimer cette question</span></button></form>{% endif %}
+{% endblock %}

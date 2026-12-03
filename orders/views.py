@@ -108,7 +108,7 @@ def checkout(request):
         saved_customer = Customer.objects.filter(user=request.user).first()
         if saved_customer:
             initial = {"full_name": saved_customer.full_name, "email": request.user.email or saved_customer.email, "phone": saved_customer.phone}
-    form = CheckoutForm(request.POST or None, initial=initial)
+    form = CheckoutForm(request.POST or None, initial=initial, subtotal_cents=sum(row["line_total_cents"] for row in cart.items))
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         email = data["email"].strip().lower()
@@ -118,7 +118,7 @@ def checkout(request):
         customer.full_name, customer.phone = data["full_name"], data["phone"]
         customer.save(update_fields=["full_name", "phone"])
         try:
-            order = create_web_order(customer, cart.items, data["fulfillment"], data.get("delivery_zone"), data.get("shipping_address"), data.get("shipping_postal_code"), data.get("shipping_city"))
+            order = create_web_order(customer, cart.items, data["fulfillment"], data.get("delivery_zone"), data.get("shipping_address"), data.get("shipping_postal_code"), data.get("shipping_city"), promo_code=form.promo)
         except ValidationError as error:
             form.add_error(None, error.message)
         else:
@@ -128,7 +128,9 @@ def checkout(request):
             return _start_payment(request, order)
     for notice in cart.notices:
         messages.warning(request, notice)
-    return render(request, "orders/checkout.html", {**_cart_context(cart), "form": form})
+    from .models import PromoCode
+
+    return render(request, "orders/checkout.html", {**_cart_context(cart), "form": form, "promo_codes_enabled": PromoCode.objects.filter(is_active=True).exists()})
 
 
 def _start_payment(request, order):

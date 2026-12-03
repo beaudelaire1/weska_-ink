@@ -1,14 +1,53 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}{{ customer.full_name }} · Clients{% endblock %}
+{% load money icons bo %}
+{% block title %}{{ customer.full_name }}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:customers' %}">Clients</a></li><li><span aria-current="page">{{ customer.full_name }}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-detail-page">
-  <a class="bo-back-link" href="{% url 'backoffice:customers' %}">← Retour aux clients</a>
-  <div class="bo-page-heading"><span class="bo-eyebrow">FICHE CLIENT · DEPUIS LE {{ customer.created_at|date:"d/m/Y" }}</span><h1>{{ customer.full_name }}<em>.</em></h1><p>Coordonnées et historique des achats du client.</p></div>
-  <div class="bo-kpis bo-customer-kpis"><article class="bo-kpi"><div class="bo-kpi-top"><span>COMMANDES</span><span class="bo-kpi-mark">↗</span></div><strong>{{ order_count|stringformat:"02d" }}</strong><small>sur le compte client</small></article><article class="bo-kpi"><div class="bo-kpi-top"><span>ACHATS ENCAISSÉS</span><span class="bo-kpi-mark">€</span></div><strong>{{ lifetime_value|money }}</strong><small>commandes payées et terminées</small></article><article class="bo-kpi"><div class="bo-kpi-top"><span>COMPTE EN LIGNE</span><span class="bo-kpi-mark">♧</span></div><strong class="bo-kpi-word">{% if customer.user and customer.user.is_active %}Actif{% elif customer.user %}Inactif{% else %}—{% endif %}</strong><small>{% if customer.user %}{{ customer.user.email }}{% else %}Pas de compte client lié{% endif %}</small></article></div>
-  <div class="bo-admin-detail-grid bo-customer-detail-grid">
-    <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">HISTORIQUE D'ACHAT</span><h2>Commandes</h2></div></div><div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>COMMANDE</th><th>DATE</th><th>ARTICLES</th><th>CANAL</th><th>STATUT</th><th>TOTAL</th><th></th></tr></thead><tbody>{% for order in orders %}<tr><td><b>{{ order.number }}</b></td><td>{{ order.created_at|date:"d/m/Y" }}</td><td>{{ order.items.count }}</td><td>{{ order.get_channel_display }}</td><td><span class="bo-status bo-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></td><td class="bo-price">{{ order.total_cents|money }}</td><td><a class="bo-row-action" href="{% url 'backoffice:order_detail' order.number %}">Détails ↗</a></td></tr>{% empty %}<tr><td colspan="7"><div class="bo-empty"><span>↗</span><b>Aucune commande</b><small>Les commandes de ce client apparaîtront ici.</small></div></td></tr>{% endfor %}</tbody></table></div></section>
-    <aside class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">COORDONNÉES</span><h2>Informations client</h2></div></div>{% if can_change %}<form method="post" class="bo-simple-form">{% csrf_token %}{% for field in form %}<div class="bo-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}<button class="bo-button bo-button-dark" type="submit">Enregistrer les coordonnées <span>↗</span></button></form>{% else %}<div class="bo-detail-facts"><p><span>Nom complet</span><b>{{ customer.full_name }}</b></p><p><span>E-mail</span><b>{{ customer.email|default:"Non renseigné" }}</b></p><p><span>Téléphone</span><b>{{ customer.phone|default:"Non renseigné" }}</b></p></div>{% endif %}{% if can_erase %}<form method="post" class="bo-simple-form bo-danger-zone">{% csrf_token %}<input type="hidden" name="action" value="erase"><small class="bo-help">Droit à l'effacement : supprime coordonnées, adresses de livraison, notifications et compte client. Les factures émises sont conservées (obligation légale de 10 ans).</small><button class="bo-button bo-button-light" type="submit">Effacer les données personnelles <span>↗</span></button></form>{% endif %}</aside>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "user" %}<span>Fiche client</span></p>
+    <h1>{{ customer.full_name }}</h1>
+    <div class="bo-head-meta"><span>Client depuis le {{ customer.created_at|date:"j F Y" }}</span>{% if customer.user %}<span class="bo-tag">{% icon "key-round" %}Compte client {% if customer.user.is_active %}actif{% else %}désactivé{% endif %}</span>{% endif %}</div>
   </div>
-</section>
+</header>
+<div class="bo-kpis">
+  <div class="bo-kpi"><span class="bo-kpi-label">Commandes {% icon "shopping-bag" %}</span><span class="bo-kpi-value">{{ order_count }}</span><span class="bo-kpi-note">tous canaux confondus</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Achats encaissés {% icon "wallet" %}</span><span class="bo-kpi-value">{{ lifetime_value|money }}</span><span class="bo-kpi-note">commandes payées</span></div>
+</div>
+<div class="bo-grid-main">
+  <section class="bo-card" aria-labelledby="commandes-client">
+    <div class="bo-card-head"><h2 id="commandes-client">Commandes</h2></div>
+    {% if orders %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+      <thead><tr><th scope="col">Commande</th><th scope="col">Date</th><th scope="col">Canal</th><th scope="col">Statut</th><th scope="col" class="is-num">Total</th></tr></thead>
+      <tbody>{% for order in orders %}<tr>
+        <td class="is-primary"><a class="bo-row-link bo-mono" href="{% url 'backoffice:order_detail' order.number %}">{{ order.number }}</a><small>{{ order.items.all|length }} article{{ order.items.all|length|pluralize }}</small></td>
+        <td data-label="Date">{{ order.created_at|date:"j M Y" }}</td>
+        <td data-label="Canal">{{ order.get_channel_display }}</td>
+        <td data-label="Statut">{% badge order.status order.get_status_display %}</td>
+        <td data-label="Total" class="is-num"><strong>{{ order.total_cents|money }}</strong></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="shopping-bag" title="Aucune commande" %}{% endif %}
+  </section>
+  <aside class="bo-stack">
+    <section class="bo-card" aria-labelledby="coordonnees">
+      <div class="bo-card-head"><h2 id="coordonnees">Coordonnées</h2></div>
+      {% if can_change %}<form method="post" class="bo-card-body bo-form" novalidate>{% csrf_token %}
+        {% include "backoffice/forms/non_field_errors.html" %}
+        <div class="bo-fields bo-fields-1">{% for field in form %}{{ field.as_field_group }}{% endfor %}</div>
+        <button class="bo-btn bo-btn-primary bo-btn-block" type="submit">{% icon "check" %}<span>Enregistrer</span></button>
+      </form>
+      {% else %}<div class="bo-card-body"><dl class="bo-facts"><div><dt>E-mail</dt><dd>{{ customer.email|default:"Non renseigné" }}</dd></div><div><dt>Téléphone</dt><dd>{{ customer.phone|default:"Non renseigné" }}</dd></div></dl></div>{% endif %}
+    </section>
+    {% if can_erase %}
+    <section class="bo-card" aria-labelledby="effacement">
+      <div class="bo-card-head"><h2 id="effacement">Données personnelles</h2></div>
+      <div class="bo-card-body">
+        <p class="bo-help">Droit à l'effacement : supprime les coordonnées, adresses, notifications et le compte client. Les factures émises sont conservées, comme la loi l'impose.</p>
+        <form method="post" class="bo-section-gap" data-bo-confirm="Les données personnelles de {{ customer.full_name }} seront effacées définitivement. Les factures émises restent conservées." data-bo-confirm-tone="danger" data-bo-confirm-label="Effacer les données">{% csrf_token %}<input type="hidden" name="action" value="erase"><button class="bo-btn bo-btn-danger-soft bo-btn-block" type="submit">{% icon "trash-2" %}<span>Effacer les données personnelles</span></button></form>
+      </div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

@@ -51,6 +51,7 @@
     </ul>
     <dl class="summary-totals">
       <div><dt>Sous-total</dt><dd>{{ order.subtotal_cents|money }}</dd></div>
+      {% if order.discount_cents %}<div><dt>Code {{ order.promo_code_label|default:"promo" }}</dt><dd>−{{ order.discount_cents|money }}</dd></div>{% endif %}
       <div><dt>{% if order.fulfillment == 'PICKUP' %}Retrait{% else %}Livraison{% endif %}</dt><dd>{% if order.shipping_cents %}{{ order.shipping_cents|money }}{% else %}Gratuit{% endif %}</dd></div>
       <div class="summary-grand"><dt>Total TTC</dt><dd>{{ order.total_cents|money }}</dd></div>
     </dl>

@@ -1,9 +1,20 @@
 {% extends "backoffice/base.html" %}
-{% block title %}{% if is_new %}Nouvelle zone de livraison{% else %}Modifier {{ zone.name }}{% endif %} · Espace de gestion{% endblock %}
+{% load icons %}
+{% block title %}{% if is_new %}Nouvelle zone{% else %}{{ zone.name }}{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><a href="{% url 'backoffice:delivery_zones' %}">Livraisons</a></li><li><span aria-current="page">{% if is_new %}Nouvelle zone{% else %}{{ zone.name }}{% endif %}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-form-page">
-  <a class="bo-back-link" href="{% url 'backoffice:delivery_zones' %}">← Retour aux livraisons</a>
-  <div class="bo-page-heading"><span class="bo-eyebrow">RÈGLES DE COMMANDE</span><h1>{% if is_new %}Nouvelle zone<em>.</em>{% else %}{{ zone.name }}<em>.</em>{% endif %}</h1><p>Les frais seront présentés au client lors du choix de la livraison.</p></div>
-  <form method="post" class="bo-card bo-product-form">{% csrf_token %}{% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}<div class="bo-form-section"><div class="bo-form-grid">{% for field in form %}<div class="bo-field{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div></div><div class="bo-form-actions"><a class="bo-button bo-button-light" href="{% url 'backoffice:delivery_zones' %}">Annuler</a><button class="bo-button bo-button-dark" type="submit">{% if is_new %}Créer la zone{% else %}Enregistrer les modifications{% endif %} <span>↗</span></button></div></form>
-</section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "truck" %}<span>Zone de livraison</span></p>
+    <h1>{% if is_new %}Nouvelle zone<em>.</em>{% else %}{{ zone.name }}{% endif %}</h1>
+    <p class="bo-head-lead">Les frais sont présentés au client quand il choisit la livraison.</p>
+  </div>
+</header>
+<form method="post" class="bo-card" novalidate>{% csrf_token %}
+  <section class="bo-form-section" aria-labelledby="sec-zone">
+    <div class="bo-form-section-intro"><h2 id="sec-zone">Zone</h2><p>Montant en euros, 0 pour une livraison offerte.</p></div>
+    {{ form }}
+  </section>
+  <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:delivery_zones' %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>{% if is_new %}Créer la zone{% else %}Enregistrer{% endif %}</span></button></div>
+</form>
 {% endblock %}
