@@ -1,0 +1,39 @@
+# Normes appliquées au site public
+
+Ce document résume les règles suivies par la vitrine et comment les vérifier. À relire avant toute
+modification de l'en-tête, du pied de page, des formulaires ou des fiches produit.
+
+## Architecture de l'information
+- Navigation principale courte : **Boutique** (sous-menu : tous les motifs + collections), Notre histoire, FAQ, Contact.
+  Les collections ne sont pas au même niveau que les pages : ce sont des filtres de la boutique.
+- Compte, recherche et panier sont des actions, à droite de l'en-tête, avec une icône et un nom accessible.
+- Pied de page en colonnes : Boutique, Aide, Compte. Fil d'Ariane sur les collections et les fiches produit.
+
+## Accessibilité (WCAG 2.2 niveau AA)
+- Sous-menu selon le motif « disclosure » WAI-ARIA : bouton avec `aria-expanded` et `aria-controls`,
+  fermeture par Échap avec retour du focus, ouverture au survol uniquement sur les appareils à pointeur.
+- Page courante signalée par `aria-current`. Lien d'évitement « Aller au contenu ».
+- Contraste du texte d'au moins 4,5:1 (`--muted: #625e56`). Le cuivre n'est jamais utilisé pour du texte courant.
+- Le focus ne passe pas sous l'en-tête collant (`scroll-padding-top`, critère 2.4.11).
+- Cibles tactiles d'au moins 44 px dans l'en-tête et sur les cartes produit (critère 2.5.8 : 24 px minimum).
+- Nom accessible qui contient le texte visible (critère 2.5.3) : logo, bouton panier.
+- Formulaires : un seul gabarit (`templates/forms/field.html`) avec libellé, aide, erreurs et `aria-invalid`.
+- Animations désactivées avec `prefers-reduced-motion`.
+
+## SEO technique
+- `<link rel="canonical">` sur chaque page, sans paramètres de filtre ou de tri.
+- `noindex` sur le compte client, le panier, la commande et le paiement (en plus de robots.txt).
+- Open Graph (type `product` sur les fiches, prix et devise), données structurées schema.org :
+  `OnlineStore` et `WebSite` (avec recherche) sur l'accueil, `Product` + `Offer` et `BreadcrumbList` sur les fiches,
+  `BreadcrumbList` sur les collections. Aucune note ni avis inventé (`core/seo.py`).
+- Sitemap : pages fixes, collections, produits.
+
+## Performance
+- Polices et scripts servis depuis le site (`static/vendor`), police principale préchargée, `font-display: swap`.
+- Fichiers statiques hachés et compressés par WhiteNoise : pas de paramètre `?v=` à maintenir.
+- Images produit en `loading="lazy"`, sauf la première de l'accueil (`fetchpriority="high"`).
+
+## Vérification
+Audit du 3 décembre 2026 sur 14 pages, en 1440 px et 390 px de large :
+- axe-core 4.14.1 (règles WCAG 2.0, 2.1, 2.2 A/AA et bonnes pratiques) : aucune violation ;
+- Lighthouse 13.6 : Performance 100, Accessibilité 100, SEO 100.

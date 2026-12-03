@@ -44,6 +44,32 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   toggle?.addEventListener("click", () => setMenu(toggle.getAttribute("aria-expanded") !== "true"));
 
+  /* Navigation submenus: WAI-ARIA disclosure pattern (button + aria-expanded + aria-controls).
+     On a pointer device the menu also opens on hover; keyboard and touch use the button. */
+  const disclosures = [...document.querySelectorAll("[data-disclosure]")].map((item) => {
+    const button = item.querySelector("[data-disclosure-toggle]");
+    const panel = item.querySelector("[data-disclosure-panel]");
+    const set = (open) => {
+      button.setAttribute("aria-expanded", String(open));
+      panel.classList.toggle("is-open", open);
+    };
+    button.addEventListener("click", () => set(button.getAttribute("aria-expanded") !== "true"));
+    const hover = window.matchMedia("(hover: hover) and (min-width: 901px)");
+    let timer;
+    item.addEventListener("mouseenter", () => { if (hover.matches) { window.clearTimeout(timer); set(true); } });
+    item.addEventListener("mouseleave", () => { if (hover.matches) timer = window.setTimeout(() => set(false), 160); });
+    item.addEventListener("focusout", (event) => { if (!item.contains(event.relatedTarget)) set(false); });
+    return { item, button, set };
+  });
+  const closeDisclosures = (returnFocus = false) => disclosures.forEach(({ item, button, set }) => {
+    if (button.getAttribute("aria-expanded") !== "true") return;
+    set(false);
+    if (returnFocus && item.contains(document.activeElement)) button.focus();
+  });
+  document.addEventListener("click", (event) => {
+    disclosures.forEach(({ item, set }) => { if (!item.contains(event.target)) set(false); });
+  });
+
   /* Cart drawer: opens after an item is added, closes on Escape, backdrop or close button. */
   const drawer = document.querySelector("[data-cart-drawer]");
   const panel = drawer?.querySelector(".cart-drawer-panel");
@@ -76,6 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    closeDisclosures(true);
     closeDrawer();
     setMenu(false);
   });

@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from catalog.models import Collection, Product
 from orders.models import DeliveryZone
 
+from . import seo
 from .forms import ContactForm
 
 logger = logging.getLogger(__name__)
@@ -44,14 +45,15 @@ def home(request):
     price_from = published.aggregate(value=Min("price"))["value"]
     zones = list(DeliveryZone.objects.filter(is_active=True).order_by("display_order", "name"))
     return render(request, "core/home.html", {
-        # The intro only features a product that has a real photo; otherwise the grid follows directly.
-        "hero_product": next((product for product in products if product.image), None),
+        # The intro shows real products, those with a photo first; never a stock or invented picture.
+        "hero_products": sorted(products, key=lambda product: not product.image)[:3],
         "products": products,
         "product_total": published.count(),
         "price_from_cents": int(price_from * 100) if price_from is not None else None,
         "collections": collections,
         "delivery_zones": zones,
         "card_payment": bool(settings.STRIPE_SECRET_KEY),
+        "structured_data": [seo.organization(), seo.website()],
     })
 
 

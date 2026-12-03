@@ -1,7 +1,15 @@
 {% extends "base.html" %}
-{% load money icons %}
+{% load money icons seo %}
 {% block title %}{{ product.name }} · WESKA INK{% endblock %}
 {% block meta_description %}{{ product.short_description|default:"Tatouage temporaire WESKA INK." }}{% endblock %}
+{% block social_meta %}
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="{{ product.name }} · WESKA INK">
+  <meta property="og:description" content="{{ product.short_description|default:'Tatouage temporaire WESKA INK.' }}">
+  {% if product.image %}<meta property="og:image" content="{{ product.image|absolute_media }}">{% endif %}
+  <meta property="product:price:amount" content="{{ product.price|stringformat:'.2f' }}">
+  <meta property="product:price:currency" content="EUR">
+{% endblock %}
 {% block content %}
 <div class="shop-page">
   <nav class="breadcrumbs" aria-label="Fil d'Ariane"><a href="{% url 'catalog:list' %}">Boutique</a>{% if product.collection %}<span aria-hidden="true">/</span><a href="{{ product.collection.get_absolute_url }}">{{ product.collection.name }}</a>{% endif %}<span aria-hidden="true">/</span><span>{{ product.name }}</span></nav>

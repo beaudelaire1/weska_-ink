@@ -1,4 +1,4 @@
-{% load static money icons %}
+{% load static money icons seo %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -7,32 +7,59 @@
   <meta name="theme-color" content="#f6f0e8">
   <meta name="description" content="{% block meta_description %}Tatouages temporaires dessinés pour durer le temps d'une histoire. Découvrez WESKA INK, boutique indépendante en Guyane.{% endblock %}">
   <title>{% block title %}Tatouages temporaires · WESKA INK{% endblock %}</title>
+  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
+  <link rel="canonical" href="{{ canonical_url }}">
+  {% if not indexable %}<meta name="robots" content="noindex, nofollow">{% endif %}
+  {% block social_meta %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="WESKA INK · Tatouages temporaires en Guyane">
+  <meta property="og:description" content="Tatouages temporaires à poser soi-même, commandés en ligne en Guyane.">
+  {% endblock %}
+  <meta property="og:site_name" content="WESKA INK">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta name="twitter:card" content="summary_large_image">
+  {% jsonld structured_data %}
   <link rel="preload" href="{% static 'vendor/fonts/files/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'vendor/fonts/fonts.css' %}">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-12-03-premium">
-  <link rel="stylesheet" href="{% static 'css/components.css' %}?v=2026-12-03-premium">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
-  <script src="{% static 'js/site.js' %}?v=2026-12-03-premium" defer></script>
+  <script src="{% static 'js/site.js' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
-  <div class="announcement"><span>Tatouages temporaires · Guyane française</span><span>Commande en ligne · retrait gratuit en Guyane</span></div>
-  <header class="site-header">
-    <a class="wordmark" href="{% url 'home' %}" aria-label="WESKA INK, accueil">WESKA<span>INK</span><i>®</i></a>
-    <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" data-menu-toggle><span></span><span></span></button>
-    <nav class="main-nav" data-main-nav>
-      <a href="{% url 'catalog:list' %}">La boutique</a>
-      {% for collection in nav_collections %}<a href="{{ collection.get_absolute_url }}">{{ collection.name }}</a>{% endfor %}
-      <a href="{% url 'about' %}">Notre histoire</a>
-      <a href="{% url 'customer_portal:home' %}">{% if request.user.is_authenticated %}Mon compte{% else %}Espace client{% endif %}</a>
-      {% if request.user.is_authenticated and not request.user.is_staff %}<a href="{% url 'customer_portal:notifications' %}">Notifications{% if unread_notification_count %}<span class="site-notification-badge">{{ unread_notification_count }}</span>{% endif %}</a>{% endif %}
-      {% if request.user.is_staff %}<a href="{% url 'backoffice:dashboard' %}">Administration</a>{% endif %}
-    </nav>
-    <div class="header-actions">
-      <a class="header-icon" href="{% url 'catalog:list' %}" aria-label="Rechercher un motif">{% icon "search" %}</a>
-      <a class="header-icon" href="{% url 'customer_portal:home' %}" aria-label="{% if request.user.is_authenticated %}Mon compte{% else %}Espace client{% endif %}">{% icon "user" %}</a>
-      {% include "orders/partials/mini_cart.html" with count=cart_count %}
+  <aside class="announcement" aria-label="Annonce"><span>Tatouages temporaires · Guyane française</span><span>Commande en ligne · retrait gratuit en Guyane</span></aside>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="{% url 'home' %}">WESKA <span>INK</span><i aria-hidden="true">®</i><span class="visually-hidden"> – accueil</span></a>
+      {% with ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
+      <nav class="primary-nav" id="navigation" aria-label="Navigation principale" data-main-nav>
+        <ul class="primary-nav-list">
+          <li class="primary-nav-item has-menu" data-disclosure>
+            <a class="primary-nav-link" href="{% url 'catalog:list' %}"{% if ns == "catalog" %} aria-current="{% if url_name == 'list' %}page{% else %}true{% endif %}"{% endif %}>Boutique</a>
+            <button class="primary-nav-toggle" type="button" aria-expanded="false" aria-controls="menu-collections" data-disclosure-toggle><span class="visually-hidden">Afficher les collections</span>{% icon "chevron-down" %}</button>
+            <div class="primary-nav-menu" id="menu-collections" data-disclosure-panel>
+              <ul>
+                <li><a href="{% url 'catalog:list' %}"><strong>Tous les motifs</strong><small>Le catalogue complet</small></a></li>
+                {% for collection in nav_collections %}<li><a href="{{ collection.get_absolute_url }}"{% if request.path == collection.get_absolute_url %} aria-current="page"{% endif %}><strong>{{ collection.name }}</strong><small>{{ collection.product_count }} motif{{ collection.product_count|pluralize }}</small></a></li>{% endfor %}
+              </ul>
+            </div>
+          </li>
+          <li class="primary-nav-item"><a class="primary-nav-link" href="{% url 'about' %}"{% if url_name == "about" %} aria-current="page"{% endif %}>Notre histoire</a></li>
+          <li class="primary-nav-item"><a class="primary-nav-link" href="{% url 'faq' %}"{% if url_name == "faq" %} aria-current="page"{% endif %}>FAQ</a></li>
+          <li class="primary-nav-item"><a class="primary-nav-link" href="{% url 'contact' %}"{% if url_name == "contact" %} aria-current="page"{% endif %}>Contact</a></li>
+          <li class="primary-nav-item primary-nav-mobile-only"><a class="primary-nav-link" href="{% url 'customer_portal:home' %}">{% if request.user.is_authenticated %}Mon compte{% else %}Espace client{% endif %}</a></li>
+        </ul>
+      </nav>
+      {% endwith %}
+      <div class="masthead-actions">
+        <a class="header-icon" href="{% url 'catalog:list' %}#catalog-search" aria-label="Rechercher un motif">{% icon "search" %}</a>
+        <a class="header-icon header-account" href="{% if request.user.is_authenticated and not request.user.is_staff and unread_notification_count %}{% url 'customer_portal:notifications' %}{% else %}{% url 'customer_portal:home' %}{% endif %}" aria-label="{% if request.user.is_authenticated %}Mon compte{% if unread_notification_count %}, {{ unread_notification_count }} notification{{ unread_notification_count|pluralize }} non lue{{ unread_notification_count|pluralize }}{% endif %}{% else %}Espace client{% endif %}">{% icon "user" %}{% if unread_notification_count %}<span class="header-dot" aria-hidden="true"></span>{% endif %}</a>
+        {% include "orders/partials/mini_cart.html" with count=cart_count %}
+        <button class="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="navigation" data-menu-toggle><span></span><span></span></button>
+      </div>
     </div>
   </header>
   {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<div class="toast toast-{{ message.tags }}" data-toast>{{ message }}<button type="button" aria-label="Fermer" data-dismiss>{% icon "x" %}</button></div>{% endfor %}</div>{% endif %}
@@ -43,9 +70,38 @@
       <div id="cart-drawer-body"></div>
     </aside>
   </div>
-  <footer class="site-footer">
-    <div class="footer-top"><a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA<span>INK</span><i>®</i></a><p>Tatouages temporaires,<br>vendus en ligne en Guyane.</p><a class="footer-cta" href="{% url 'catalog:list' %}">Voir la boutique <span aria-hidden="true">→</span></a></div>
-    <div class="footer-bottom"><span>© {% now "Y" %} WESKA INK · Guyane française</span><div><a href="{% url 'faq' %}">FAQ</a><a href="{% url 'contact' %}">Contact</a><a href="{% url 'legal' %}">Infos légales</a><a href="{% url 'customer_portal:home' %}">Espace client</a><a href="{% url 'backoffice:dashboard' %}">{% if request.user.is_staff %}Administration{% else %}Espace équipe{% endif %}</a></div></div>
+  <footer class="site-footer footer">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA <span>INK</span><i aria-hidden="true">®</i><span class="visually-hidden"> – accueil</span></a>
+        <p>Tatouages temporaires à poser soi-même, commandés en ligne en Guyane.</p>
+      </div>
+      <nav class="footer-col" aria-label="Boutique">
+        <h2>Boutique</h2>
+        <ul>
+          <li><a href="{% url 'catalog:list' %}">Tous les motifs</a></li>
+          {% for collection in nav_collections %}<li><a href="{{ collection.get_absolute_url }}">{{ collection.name }}</a></li>{% endfor %}
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-label="Aide">
+        <h2>Aide</h2>
+        <ul>
+          <li><a href="{% url 'faq' %}">Questions fréquentes</a></li>
+          <li><a href="{% url 'contact' %}">Contact</a></li>
+          <li><a href="{% url 'about' %}">Notre histoire</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-label="Compte et informations">
+        <h2>Compte</h2>
+        <ul>
+          <li><a href="{% url 'customer_portal:home' %}">{% if request.user.is_authenticated %}Mon compte{% else %}Espace client{% endif %}</a></li>
+          <li><a href="{% url 'orders:cart' %}">Panier</a></li>
+          <li><a href="{% url 'legal' %}">Informations légales</a></li>
+          <li><a href="{% url 'backoffice:dashboard' %}">{% if request.user.is_staff %}Administration{% else %}Espace équipe{% endif %}</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="footer-base"><span>© {% now "Y" %} WESKA INK · Guyane française</span></div>
   </footer>
   {% block extra_js %}{% endblock %}
 </body>

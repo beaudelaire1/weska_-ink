@@ -179,10 +179,11 @@ class HomePageTests(TestCase):
 
         response = self.client.get(reverse("home"))
 
-        # No photo yet: the intro does not feature an empty frame, the featured product leads the grid.
-        self.assertIsNone(response.context["hero_product"])
+        # The intro showcases real published products only, the featured one first.
+        self.assertEqual(response.context["hero_products"][0], featured)
+        self.assertNotIn("Brouillon", [product.name for product in response.context["hero_products"]])
         self.assertEqual(response.context["products"][0], featured)
-        self.assertContains(response, "À partir de 14,00")
+        self.assertContains(response, "Dès <strong>14,00")
         self.assertContains(response, "Tout le catalogue (2)")
         self.assertContains(response, "1 motif")
         self.assertNotContains(response, "Brouillon")
@@ -191,7 +192,7 @@ class HomePageTests(TestCase):
         self.assertNotContains(response, "images/flash-")
         # Without delivery zones nor Stripe, the page does not promise them.
         self.assertNotContains(response, "Livraison en Guyane")
-        self.assertNotContains(response, "Paiement par carte")
+        self.assertNotContains(response, "sécurisé</strong> par carte")
 
     @override_settings(STRIPE_SECRET_KEY="sk_test_x")
     def test_home_lists_delivery_communes_and_card_payment(self):
@@ -200,7 +201,7 @@ class HomePageTests(TestCase):
         DeliveryZone.objects.create(name="Île de Cayenne", communes="Cayenne, Matoury", fee_cents=500)
         response = self.client.get(reverse("home"))
         self.assertContains(response, "Cayenne, Matoury")
-        self.assertContains(response, "Paiement par carte")
+        self.assertContains(response, "sécurisé</strong> par carte")
 
     def test_home_without_products(self):
         response = self.client.get(reverse("home"))
@@ -247,3 +248,42 @@ class InterfaceComponentTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, 'class="cart-button"')
         self.assertContains(response, "data-cart-count hidden>0</b>")
+
+
+@override_settings(WESKA_SITE_URL="https://weska.example")
+class SeoTests(TestCase):
+    def _jsonld(self, response):
+        import json
+        import re
+
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', response.content.decode(), re.S)
+        return [json.loads(block) for block in blocks]
+
+    def test_product_page_publishes_product_and_breadcrumb_data(self):
+        product = make_product(name="Rose sauvage", price="18.00")
+        response = self.client.get(product.get_absolute_url())
+        types = {block["@type"]: block for block in self._jsonld(response)}
+        self.assertEqual(types["Product"]["offers"]["price"], "18.00")
+        self.assertEqual(types["Product"]["offers"]["priceCurrency"], "EUR")
+        self.assertEqual(types["Product"]["offers"]["availability"], "https://schema.org/InStock")
+        self.assertEqual(types["BreadcrumbList"]["itemListElement"][-1]["name"], "Rose sauvage")
+        self.assertContains(response, f'<link rel="canonical" href="https://weska.example{product.get_absolute_url()}">')
+        self.assertContains(response, '<meta property="og:type" content="product">')
+        self.assertNotContains(response, 'name="robots"')
+
+    def test_home_publishes_store_and_search_action(self):
+        types = {block["@type"] for block in self._jsonld(self.client.get(reverse("home")))}
+        self.assertEqual(types, {"OnlineStore", "WebSite"})
+
+    def test_filtered_catalogue_is_canonicalised_to_the_plain_url(self):
+        response = self.client.get(reverse("catalog:list"), {"q": "rose", "tri": "prix"})
+        self.assertContains(response, '<link rel="canonical" href="https://weska.example/boutique/">')
+
+    def test_private_pages_are_not_indexed(self):
+        for name in ("orders:cart", "customer_portal:login"):
+            self.assertContains(self.client.get(reverse(name)), '<meta name="robots" content="noindex, nofollow">', msg_prefix=name)
+
+    def test_sitemap_lists_static_pages(self):
+        response = self.client.get(reverse("sitemap"))
+        for path in ("/boutique/", "/faq/", "/contact/"):
+            self.assertContains(response, path)

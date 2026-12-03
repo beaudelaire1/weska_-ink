@@ -4,9 +4,9 @@ from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 
-from catalog.sitemaps import CollectionsSitemap, ProductsSitemap
+from catalog.sitemaps import CollectionsSitemap, ProductsSitemap, StaticPagesSitemap
 
-sitemaps = {"collections": CollectionsSitemap, "products": ProductsSitemap}
+sitemaps = {"pages": StaticPagesSitemap, "collections": CollectionsSitemap, "products": ProductsSitemap}
 
 admin.site.site_header = "WESKA INK · Administration"
 admin.site.site_title = "WESKA INK"

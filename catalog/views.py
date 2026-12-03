@@ -2,6 +2,9 @@ from decimal import Decimal, InvalidOperation
 
 from django.db.models import F, Q
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+
+from core import seo
 
 from .models import Collection, Product
 
@@ -57,10 +60,18 @@ def collection(request, slug):
     return render(request, "catalog/catalog.html", {
         "products": products, "collections": Collection.objects.filter(is_active=True), "active_collection": selected,
         "selected_collection": str(selected.id), "sorts": [(k, v[0]) for k, v in SORTS.items()], "sort": sort,
+        "structured_data": [seo.breadcrumbs([("Boutique", reverse("catalog:list")), (selected.name, selected.get_absolute_url())])],
     })
 
 
 def product_detail(request, slug):
     product = get_object_or_404(_products().prefetch_related("images"), slug=slug)
     related = _products().filter(collection=product.collection).exclude(pk=product.pk)[:4] if product.collection else []
-    return render(request, "catalog/product_detail.html", {"product": product, "related_products": related})
+    trail = [("Boutique", reverse("catalog:list"))]
+    if product.collection:
+        trail.append((product.collection.name, product.collection.get_absolute_url()))
+    trail.append((product.name, product.get_absolute_url()))
+    return render(request, "catalog/product_detail.html", {
+        "product": product, "related_products": related,
+        "structured_data": [seo.product(product), seo.breadcrumbs(trail)],
+    })

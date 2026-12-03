@@ -1,60 +1,42 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money icons %}
 {% block body_class %}page-home{% endblock %}
 {% block title %}WESKA INK · Tatouages temporaires en Guyane{% endblock %}
 {% block meta_description %}Tatouages temporaires WESKA INK : motifs à appliquer soi-même, commandés en ligne en Guyane.{% endblock %}
 {% block content %}
-<section class="home-intro{% if not hero_product %} home-intro-solo{% endif %}" aria-labelledby="home-title">
-  <div class="home-intro-copy">
-    <p class="home-eyebrow">Tatouages temporaires · Guyane</p>
-    <h1 id="home-title">Change de style, pas de peau.</h1>
-    <p class="home-lede">Des tatouages temporaires à appliquer toi-même. Dimensions, durée de tenue et notice de pose sont indiquées sur chaque fiche. Commande en ligne, {% if delivery_zones %}livraison ou retrait{% else %}retrait{% endif %} en Guyane.</p>
-    <div class="home-actions">
-      <a class="home-btn" href="{% url 'catalog:list' %}">Voir les motifs</a>
-      <a class="home-link" href="#comment-ca-marche">Comment ça marche</a>
+<section class="hero glass-stage" aria-labelledby="home-title">
+  <div class="hero-copy">
+    <p class="kicker">Tatouages temporaires · Guyane</p>
+    <h1 id="home-title">Change de style, <em>pas de peau.</em></h1>
+    <p class="hero-lede">Des motifs à poser toi-même en quelques minutes. Dimensions, durée de tenue et notice de pose sur chaque fiche.</p>
+    <div class="hero-actions">
+      <a class="button button-dark button-lg" href="{% url 'catalog:list' %}">{% if product_total %}Voir les {{ product_total }} motif{{ product_total|pluralize }}{% else %}Voir la boutique{% endif %} {% icon "arrow-right" %}</a>
+      <a class="hero-link" href="#comment-ca-marche">Comment ça marche</a>
     </div>
-    {% if price_from_cents %}<p class="home-price-from">À partir de {{ price_from_cents|money }} le motif</p>{% endif %}
+    <ul class="hero-trust" aria-label="Informations pratiques">
+      {% if price_from_cents %}<li>{% icon "sparkle" %}<span>Dès <strong>{{ price_from_cents|money }}</strong> le motif</span></li>{% endif %}
+      <li>{% icon "store" %}<span>Retrait <strong>gratuit</strong> en Guyane</span></li>
+      {% if delivery_zones %}<li>{% icon "truck" %}<span>Livraison : {% for zone in delivery_zones %}{{ zone.communes }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>{% endif %}
+      {% if card_payment %}<li>{% icon "lock" %}<span>Paiement <strong>sécurisé</strong> par carte</span></li>{% endif %}
+    </ul>
   </div>
 
-  {% if hero_product %}
-  <a class="home-feature" href="{{ hero_product.get_absolute_url }}">
-    <span class="home-feature-media">
-      <img src="{{ hero_product.image.url }}" alt="{{ hero_product.name }}" fetchpriority="high">
-    </span>
-    <span class="home-feature-caption">
-      <span>
-        <small>{% if hero_product.is_featured %}Sélection du moment{% else %}Nouveauté{% endif %}{% if hero_product.collection %} · {{ hero_product.collection.name }}{% endif %}</small>
-        <strong>{{ hero_product.name }}</strong>
+  {% if hero_products %}
+  <div class="hero-showcase" aria-label="Motifs à la une">
+    {% for product in hero_products %}
+    <a class="hero-card hero-card-{{ forloop.counter }}" href="{{ product.get_absolute_url }}">
+      <span class="hero-card-media">
+        {% if product.image %}<img src="{{ product.image.url }}" alt="" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">{% else %}<span class="visual-placeholder"><span class="visual-placeholder-name">{{ product.name }}</span></span>{% endif %}
       </span>
-      <b>{{ hero_product.price_cents|money }}</b>
-    </span>
-  </a>
+      <span class="hero-card-caption glass-chip">
+        <span>{% if product.image %}{{ product.name }}{% elif product.collection %}{{ product.collection.name }}{% else %}{{ product.dimensions|default:"Tatouage temporaire" }}{% endif %}</span>
+        <b>{{ product.price_cents|money }}</b>
+      </span>
+    </a>
+    {% endfor %}
+    <p class="hero-badge glass-panel"><strong>{{ product_total }}</strong><span>motif{{ product_total|pluralize }} disponible{{ product_total|pluralize }}</span></p>
+  </div>
   {% endif %}
-</section>
-
-<section class="home-facts" aria-label="Informations pratiques">
-  <dl>
-    {% if delivery_zones %}
-    <div>
-      <dt>Livraison en Guyane</dt>
-      <dd>{% for zone in delivery_zones %}{{ zone.communes }}{% if not forloop.last %}, {% endif %}{% endfor %}. Frais affichés au panier.</dd>
-    </div>
-    {% endif %}
-    <div>
-      <dt>Retrait</dt>
-      <dd>Gratuit. Les informations de retrait arrivent avec la confirmation de commande.</dd>
-    </div>
-    {% if card_payment %}
-    <div>
-      <dt>Paiement par carte</dt>
-      <dd>Paiement sécurisé par Stripe, confirmation envoyée par e-mail.</dd>
-    </div>
-    {% endif %}
-    <div>
-      <dt>Notice sur chaque fiche</dt>
-      <dd>Méthode de pose, durée de tenue et précautions avant d'acheter.</dd>
-    </div>
-  </dl>
 </section>
 
 <section class="home-section" aria-labelledby="home-products-title">

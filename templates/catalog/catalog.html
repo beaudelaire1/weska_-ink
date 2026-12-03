@@ -22,6 +22,7 @@
     </div>
   </form>
   <p class="catalog-count" id="catalog-count" aria-live="polite">{{ products|length }} motif{{ products|length|pluralize }}</p>
+  <h2 class="visually-hidden">Motifs</h2>
   <div id="product-grid" class="catalog-results">{% include "catalog/partials/product_grid.html" %}</div>
 </div>
 {% endblock %}
