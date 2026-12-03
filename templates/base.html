@@ -1,4 +1,4 @@
-{% load static money icons seo %}
+{% load static money icons seo assets %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -21,11 +21,12 @@
   <meta name="twitter:card" content="summary_large_image">
   {% jsonld structured_data %}
   <link rel="preload" href="{% static 'vendor/fonts/files/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{% static 'vendor/fonts/fonts.css' %}">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}">
-  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/site.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/components.css' %}">
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
-  <script src="{% static 'js/site.js' %}" defer></script>
+  <script src="{% asset 'js/site.js' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -33,7 +34,7 @@
   <aside class="announcement" aria-label="Annonce"><span>Tatouages temporaires · Guyane française</span><span>Commande en ligne · retrait gratuit en Guyane</span></aside>
   <header class="masthead">
     <div class="masthead-inner">
-      <a class="wordmark" href="{% url 'home' %}">WESKA <span>INK</span><i aria-hidden="true">®</i><span class="visually-hidden"> – accueil</span></a>
+      <a class="wordmark" href="{% url 'home' %}">WESKA INK<span class="visually-hidden"> – accueil</span></a>
       {% with ns=request.resolver_match.namespace url_name=request.resolver_match.url_name %}
       <nav class="primary-nav" id="navigation" aria-label="Navigation principale" data-main-nav>
         <ul class="primary-nav-list">
@@ -73,7 +74,8 @@
   <footer class="site-footer footer">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA <span>INK</span><i aria-hidden="true">®</i><span class="visually-hidden"> – accueil</span></a>
+        <a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA INK<span class="visually-hidden"> – accueil</span></a>
+        <p class="wordmark-tagline">Temporary Tattoo</p>
         <p>Tatouages temporaires à poser soi-même, commandés en ligne en Guyane.</p>
       </div>
       <nav class="footer-col" aria-label="Boutique">

@@ -8,8 +8,9 @@ from functools import cache
 
 from django import template
 from django.conf import settings
-from django.templatetags.static import static
 from django.utils.html import format_html
+
+from .assets import asset_url
 
 register = template.Library()
 SPRITE = "vendor/lucide/sprite.svg"
@@ -28,5 +29,5 @@ def icon(name, css_class="", label=""):
     accessibility = format_html('role="img" aria-label="{}"', label) if label else format_html('aria-hidden="true"')
     return format_html(
         '<svg class="icon{}" {} focusable="false"><use href="{}#{}"></use></svg>',
-        f" {css_class}" if css_class else "", accessibility, static(SPRITE), name,
+        f" {css_class}" if css_class else "", accessibility, asset_url(SPRITE), name,
     )
