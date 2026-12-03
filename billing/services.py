@@ -72,14 +72,15 @@ def issue_invoice(*, invoice_id):
     order = invoice.order
     if order.status not in {Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED}:
         raise ValidationError("La commande associée n'est pas payée.")
-    if invoice.discount_cents:
-        raise ValidationError("Cette commande contient une remise. Son traitement fiscal doit être configuré avant de pouvoir émettre la facture.")
     settings = InvoiceSettings.objects.order_by("pk").first()
     if settings is None:
         raise ValidationError("Renseigne d'abord les paramètres de facturation.")
     missing = settings.missing_for_issue()
     if missing:
         raise ValidationError("Paramètres de facturation incomplets : " + ", ".join(missing) + ".")
+    if invoice.discount_cents and settings.vat_mode != InvoiceSettings.VatMode.EXEMPT:
+        # With VAT, splitting a basket-wide discount across rates is a tax decision that has not been made.
+        raise ValidationError("Cette commande contient une remise. Avec TVA, sa répartition entre les taux doit être validée avant de pouvoir émettre la facture.")
     if not invoice.buyer_name.strip() or not invoice.buyer_address.strip():
         raise ValidationError("Le nom et l'adresse de facturation du client sont requis.")
     if invoice.buyer_type == Invoice.BuyerType.PROFESSIONAL and not invoice.buyer_identifier.strip():
@@ -135,6 +136,15 @@ def issue_invoice(*, invoice_id):
         bucket["base_cents"] += shipping_ht
         bucket["tax_cents"] += shipping_tax
         bucket["gross_cents"] += invoice.shipping_cents
+
+    if invoice.discount_cents:
+        # Without VAT the discount simply lowers the 0 % base: HT and TTC are the same amount.
+        key = str(Decimal("0.000"))
+        bucket = breakdown.setdefault(key, {"rate": key, "base_cents": 0, "tax_cents": 0, "gross_cents": 0})
+        bucket["base_cents"] -= invoice.discount_cents
+        bucket["gross_cents"] -= invoice.discount_cents
+        total_ht -= invoice.discount_cents
+        gross_total -= invoice.discount_cents
 
     if gross_total != order.total_cents:
         raise ValidationError("Le total de la facture ne correspond pas au total enregistré sur la commande.")

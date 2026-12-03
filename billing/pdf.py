@@ -186,6 +186,12 @@ def _invoice_story(invoice, *, credit_note=None):
             rate = invoice.shipping_tax_rate or Decimal("0")
             shipping_ht = int((Decimal(invoice.shipping_cents) * Decimal("100") / (Decimal("100") + rate)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
             rows.append([_paragraph("Frais de livraison", styles["table"]), _paragraph("1", styles["table"]), _paragraph(_money(shipping_ht), styles["table"]), _paragraph(f"{rate}%", styles["table"]), _paragraph(_money(shipping_ht), styles["table"])])
+        if invoice.discount_cents:
+            label = "Réduction"
+            if invoice.order.promo_code_label:
+                label += f" ({invoice.order.promo_code_label})"
+            discount = _money(-invoice.discount_cents)
+            rows.append([_paragraph(label, styles["table"]), _paragraph("1", styles["table"]), _paragraph(discount, styles["table"]), _paragraph("0%", styles["table"]), _paragraph(discount, styles["table"])])
     story.append(LongTable(rows, colWidths=[76 * mm, 15 * mm, 34 * mm, 20 * mm, 31 * mm], repeatRows=1, style=_table_style()))
     story.append(Spacer(1, 4 * mm))
 

@@ -432,6 +432,7 @@ def order_detail(request, number):
         "operations_form": operations_form,
         "refund_form": refund_form,
         "can_refund": can_change and order.status in REFUNDABLE_STATUSES,
+        "refund_locked": can_change and order.status in {Order.Status.PROCESSING, Order.Status.READY},
         "can_change": can_change,
         "invoice": invoice,
         "can_view_invoice": request.user.is_superuser or request.user.has_perm("billing.view_invoice"),

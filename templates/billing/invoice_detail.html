@@ -19,7 +19,7 @@
 
 {% if invoice.status == "DRAFT" and can_change %}
   {% if not profile or profile.missing_for_issue %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Les informations de l'entreprise ne sont pas complètes.</strong><p>L'émission sera refusée tant qu'elles ne sont pas renseignées.</p></div>{% if can_change_settings %}<a class="bo-btn bo-btn-secondary bo-btn-sm bo-alert-action" href="{% url 'billing:settings' %}">Compléter</a>{% endif %}</div>{% endif %}
-  {% if invoice.discount_cents %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Commande avec réduction ({{ invoice.discount_cents|money }}).</strong><p>L'émission reste bloquée tant que le traitement de la TVA sur les remises n'a pas été validé avec l'expert-comptable.</p></div></div>{% endif %}
+  {% if invoice.discount_cents and profile.vat_mode != "EXEMPT" %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>Commande avec réduction ({{ invoice.discount_cents|money }}).</strong><p>Avec TVA, la répartition de la réduction entre les taux doit être validée avant l'émission. Sans TVA (régime « TVA non applicable » dans les informations de facturation), la facture s'émet normalement.</p></div></div>{% endif %}
   <form method="post" class="bo-card" novalidate>{% csrf_token %}
     <section class="bo-form-section" aria-labelledby="sec-client">
       <div class="bo-form-section-intro"><h2 id="sec-client">Client</h2><p>Ces informations seront figées à l'émission.</p></div>
@@ -40,6 +40,10 @@
         {% if invoice.shipping_cents %}<tr>
           <td class="is-primary"><strong>Frais de livraison</strong></td><td data-label="Réf.">—</td><td data-label="Qté" class="is-num">1</td><td data-label="Prix TTC" class="is-num">{{ invoice.shipping_cents|money }}</td>
           <td data-label="TVA">{% if profile and profile.vat_mode == "EXEMPT" %}0 %, exonération{% else %}<span class="bo-field bo-rate"><input type="number" name="shipping_tax_rate" value="{{ form.shipping_tax_rate.value|default_if_none:'' }}" min="0" max="100" step="0.001" inputmode="decimal" aria-label="Taux de TVA en % pour les frais de livraison"><span aria-hidden="true">%</span></span>{% for error in form.shipping_tax_rate.errors %}<small class="bo-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}{% endif %}</td>
+        </tr>{% endif %}
+        {% if invoice.discount_cents %}<tr>
+          <td class="is-primary"><strong>Réduction{% if invoice.order.promo_code_label %} ({{ invoice.order.promo_code_label }}){% endif %}</strong></td><td data-label="Réf.">—</td><td data-label="Qté" class="is-num">1</td><td data-label="Prix TTC" class="is-num">−{{ invoice.discount_cents|money }}</td>
+          <td data-label="TVA">{% if profile and profile.vat_mode == "EXEMPT" %}0 %, exonération{% else %}—{% endif %}</td>
         </tr>{% endif %}
         </tbody>
       </table></div>
@@ -70,7 +74,8 @@
       <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
         <thead><tr><th scope="col">Désignation</th><th scope="col" class="is-num">Qté</th><th scope="col" class="is-num">Prix HT unitaire</th><th scope="col" class="is-num">TVA</th><th scope="col" class="is-num">Total HT</th></tr></thead>
         <tbody>{% for line in invoice.lines.all %}<tr><td class="is-primary"><strong>{{ line.description }}</strong><small class="bo-mono">{{ line.sku }}</small></td><td data-label="Qté" class="is-num">{{ line.quantity }}</td><td data-label="Prix HT" class="is-num">{{ line.unit_price_ht_cents|money }}</td><td data-label="TVA" class="is-num">{{ line.tax_rate }} %</td><td data-label="Total HT" class="is-num"><strong>{{ line.line_total_ht_cents|money }}</strong></td></tr>{% endfor %}
-        {% if invoice.shipping_cents %}<tr><td class="is-primary"><strong>Frais de livraison</strong></td><td data-label="Qté" class="is-num">1</td><td data-label="Prix HT" class="is-num">{{ invoice.shipping_excl_tax_cents|money }}</td><td data-label="TVA" class="is-num">{{ invoice.shipping_tax_rate }} %</td><td data-label="Total HT" class="is-num"><strong>{{ invoice.shipping_excl_tax_cents|money }}</strong></td></tr>{% endif %}</tbody>
+        {% if invoice.shipping_cents %}<tr><td class="is-primary"><strong>Frais de livraison</strong></td><td data-label="Qté" class="is-num">1</td><td data-label="Prix HT" class="is-num">{{ invoice.shipping_excl_tax_cents|money }}</td><td data-label="TVA" class="is-num">{{ invoice.shipping_tax_rate }} %</td><td data-label="Total HT" class="is-num"><strong>{{ invoice.shipping_excl_tax_cents|money }}</strong></td></tr>{% endif %}
+        {% if invoice.discount_cents %}<tr><td class="is-primary"><strong>Réduction{% if invoice.order.promo_code_label %} ({{ invoice.order.promo_code_label }}){% endif %}</strong></td><td data-label="Qté" class="is-num">1</td><td data-label="Prix HT" class="is-num">−{{ invoice.discount_cents|money }}</td><td data-label="TVA" class="is-num">0 %</td><td data-label="Total HT" class="is-num"><strong>−{{ invoice.discount_cents|money }}</strong></td></tr>{% endif %}</tbody>
       </table></div>
       <div class="bo-totals">
         {% for tax in invoice.tax_breakdown %}<div><span>Base {{ tax.rate }} %</span><span>{{ tax.base_cents|money }}</span></div><div><span>TVA {{ tax.rate }} %</span><span>{{ tax.tax_cents|money }}</span></div>{% endfor %}

@@ -165,6 +165,9 @@ class CancelAndRefundTests(TestCase):
         order = self.pos_order()
         with self.assertRaisesMessage(ValidationError, "motif"):
             cancel_and_refund_order(order, self.staff, " ")
+        transition_order(order, Order.Status.PROCESSING, self.staff)
+        with self.assertRaisesMessage(ValidationError, "la préparation a commencé"):
+            cancel_and_refund_order(order, self.staff, "En préparation")
         transition_order(order, Order.Status.COMPLETED, self.staff)
         with self.assertRaisesMessage(ValidationError, "ne peut pas"):
             cancel_and_refund_order(order, self.staff, "Trop tard")
@@ -181,6 +184,18 @@ class CancelAndRefundTests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.REFUNDED)
         self.assertNotContains(self.client.get(url), "Annuler et rembourser")
+
+    def test_backoffice_hides_refund_once_preparation_started(self):
+        order = self.pos_order()
+        transition_order(order, Order.Status.PROCESSING, self.staff)
+        self.client.force_login(self.staff)
+        url = reverse("backoffice:order_detail", kwargs={"number": order.number})
+        response = self.client.get(url)
+        self.assertContains(response, "La préparation a commencé")
+        self.assertNotContains(response, 'value="refund"')
+        self.client.post(url, {"action": "refund", "reason": "Demande client", "restock": "on", "confirm": "on"})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PROCESSING)
 
 
 @override_settings(STORAGES=TEST_STORAGES, STRIPE_SECRET_KEY="")

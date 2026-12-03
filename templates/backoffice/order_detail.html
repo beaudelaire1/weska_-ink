@@ -122,6 +122,11 @@
         <button class="bo-btn bo-btn-danger-soft bo-btn-block" type="submit">{% icon "circle-x" %}<span>Annuler et rembourser {{ order.total_cents|money }}</span></button>
       </form>
     </section>
+    {% elif refund_locked %}
+    <section class="bo-card" aria-labelledby="annulation">
+      <div class="bo-card-head"><h2 id="annulation">Annuler et rembourser</h2></div>
+      <div class="bo-card-body"><p class="bo-sub">La préparation a commencé : cette commande ne peut plus être annulée ni remboursée depuis l'espace de gestion.</p></div>
+    </section>
     {% endif %}
   </aside>
 </div>

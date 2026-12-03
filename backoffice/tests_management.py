@@ -293,7 +293,8 @@ class StatisticsTests(TestCase):
     def test_revenue_counts_paid_orders_of_the_period_only(self):
         self.client.force_login(make_staff(None, "orders.view_order"))
         product = make_product(name="Lotus")
-        paid_order(product, total=3000)
+        first = paid_order(product, total=3000)
+        first.items.update(unit_cost_cents=600)
         paid_order(product, total=1000, channel=Order.Channel.POS)
         paid_order(total=9999, status=Order.Status.CANCELLED)
         paid_order(total=9999, status=Order.Status.PENDING)
@@ -305,6 +306,7 @@ class StatisticsTests(TestCase):
         self.assertEqual(response.context["top_products"][0]["units"], 4)
         self.assertEqual({c["label"]: c["share"] for c in response.context["channels"]}, {"Boutique en ligne": 75, "Vente physique": 25})
         self.assertEqual(len(response.context["buckets"]), 30)
+        self.assertEqual(response.context["margin"], {"amount": 1800, "rate": 60, "coverage": 75})
 
 
 @override_settings(STORAGES=TEST_STORAGES)

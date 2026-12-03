@@ -61,6 +61,21 @@ class InvoiceIssueTests(TestCase):
         self.assertEqual(invoice.total_excl_tax_cents, 1200)
         self.assertEqual(invoice.vat_exemption_mention_snapshot, "Mention test")
 
+    def test_exempt_mode_issues_discounted_order_and_credits_it(self):
+        InvoiceSettings.objects.update(vat_mode=InvoiceSettings.VatMode.EXEMPT, vat_number="", vat_exemption_mention="Mention test")
+        order = paid_order((self.product_a, 2))
+        Order.objects.filter(pk=order.pk).update(discount_cents=400, total_cents=2000, promo_code_label="BIENVENUE")
+        invoice = issue_invoice(invoice_id=draft_invoice(order).pk)
+        self.assertEqual(invoice.total_incl_tax_cents, 2000)
+        self.assertEqual(invoice.total_excl_tax_cents, 2000)
+        self.assertEqual(invoice.total_tax_cents, 0)
+        self.assertEqual(invoice.tax_breakdown, [{"rate": "0.000", "base_cents": 2000, "tax_cents": 0, "gross_cents": 2000}])
+        from billing.pdf import render_invoice_pdf
+        self.assertTrue(render_invoice_pdf(invoice).startswith(b"%PDF"))
+        note = create_credit_note(invoice_id=invoice.pk, amount_cents=2000, reason="Annulation")
+        self.assertEqual(note.amount_cents, 2000)
+        self.assertEqual(invoice.remaining_creditable_cents, 0)
+
     def test_issue_refuses_incomplete_documents(self):
         order = paid_order((self.product_a, 1))
         invoice = draft_invoice(order)

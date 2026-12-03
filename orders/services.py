@@ -167,11 +167,12 @@ def transition_order(order, new_status, actor=None, note=""):
     return order
 
 
-REFUNDABLE_STATUSES = {Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY}
+# Full cancellation and refund only while the order has not entered preparation (decision of 2026-12-03).
+REFUNDABLE_STATUSES = {Order.Status.PAID}
 
 
 def cancel_and_refund_order(order, actor, reason, restock=True):
-    """Cancel a paid order that has not been handed over, refund it and credit its invoice.
+    """Cancel a paid order whose preparation has not started, refund it in full and credit its invoice.
 
     Steps, in an order that keeps a crash recoverable:
     1. validate, then refund the card payment through Stripe (idempotent per order), so no
@@ -195,7 +196,7 @@ def cancel_and_refund_order(order, actor, reason, restock=True):
     if order.status == Order.Status.REFUNDED:
         return order
     if order.status not in REFUNDABLE_STATUSES:
-        raise ValidationError(f"Une commande au statut « {order.get_status_display()} » ne peut pas être annulée et remboursée ici.")
+        raise ValidationError(f"Une commande au statut « {order.get_status_display()} » ne peut pas être annulée et remboursée : la préparation a commencé ou la commande est close.")
 
     paid_by_stripe = order.payments.filter(provider="stripe", status__in=[Payment.Status.PAID, Payment.Status.REFUNDED]).exists()
     if paid_by_stripe:

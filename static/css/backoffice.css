@@ -601,3 +601,4 @@ a.bo-list-row:hover { background: rgb(234 222 209 / .35) }
 @media (prefers-reduced-motion: reduce) {
   .bo-body * { transition: none !important; animation: none !important }
 }
+@media (max-width: 640px) { .bo-kpis > .bo-kpi:last-child:nth-child(odd) { grid-column: 1 / -1 } }

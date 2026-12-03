@@ -13,9 +13,10 @@
 </header>
 
 <div class="bo-kpis">
-  <div class="bo-kpi is-dark"><span class="bo-kpi-label">Chiffre d'affaires TTC {% icon "wallet" %}</span><span class="bo-kpi-value">{{ revenue|money }}</span><span class="bo-kpi-note">{% if trend is not None %}<span class="bo-trend {% if trend >= 0 %}is-up{% else %}is-down{% endif %}">{% if trend >= 0 %}+{% endif %}{{ trend }} %</span> par rapport à la période précédente{% else %}Pas de période précédente à comparer{% endif %}</span></div>
+  <div class="bo-kpi is-dark"><span class="bo-kpi-label">Chiffre d'affaires {% icon "wallet" %}</span><span class="bo-kpi-value">{{ revenue|money }}</span><span class="bo-kpi-note">{% if trend is not None %}<span class="bo-trend {% if trend >= 0 %}is-up{% else %}is-down{% endif %}">{% if trend >= 0 %}+{% endif %}{{ trend }} %</span> par rapport à la période précédente{% else %}Pas de période précédente à comparer{% endif %}</span></div>
   <div class="bo-kpi"><span class="bo-kpi-label">Commandes payées {% icon "shopping-bag" %}</span><span class="bo-kpi-value">{{ order_count }}</span><span class="bo-kpi-note">en ligne et en caisse</span></div>
   <div class="bo-kpi"><span class="bo-kpi-label">Panier moyen {% icon "shopping-cart" %}</span><span class="bo-kpi-value">{{ average_basket|money }}</span><span class="bo-kpi-note">par commande payée</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Marge brute {% icon "trending-up" %}</span><span class="bo-kpi-value">{% if margin.rate is not None %}{{ margin.amount|money }}{% else %}—{% endif %}</span><span class="bo-kpi-note">{% if margin.rate is not None %}{{ margin.rate }} % des ventes, avant réductions{% if margin.coverage < 100 %} · coût connu sur {{ margin.coverage }} % des ventes{% endif %}{% else %}Renseigne le coût d'achat des produits{% endif %}</span></div>
   <div class="bo-kpi"><span class="bo-kpi-label">Nouveaux clients {% icon "user-plus" %}</span><span class="bo-kpi-value">{{ new_customers }}</span><span class="bo-kpi-note">fiches créées sur la période</span></div>
 </div>
 
@@ -31,7 +32,7 @@
   <section class="bo-card" aria-labelledby="meilleures-ventes">
     <div class="bo-card-head"><h2 id="meilleures-ventes">Meilleures ventes</h2></div>
     {% if top_products %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
-      <thead><tr><th scope="col">#</th><th scope="col">Produit</th><th scope="col" class="is-num">Quantité</th><th scope="col" class="is-num">Ventes TTC</th></tr></thead>
+      <thead><tr><th scope="col">#</th><th scope="col">Produit</th><th scope="col" class="is-num">Quantité</th><th scope="col" class="is-num">Ventes</th></tr></thead>
       <tbody>{% for row in top_products %}<tr><td data-label="Rang">{{ forloop.counter }}</td><td class="is-primary"><strong>{{ row.product_name }}</strong><small class="bo-mono">{{ row.sku }}</small></td><td data-label="Quantité" class="is-num">{{ row.units }}</td><td data-label="Ventes" class="is-num"><strong>{{ row.revenue|money }}</strong></td></tr>{% endfor %}</tbody>
     </table></div>
     {% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Aucun article vendu" %}{% endif %}

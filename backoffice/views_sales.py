@@ -278,6 +278,17 @@ def statistics(request):
         .annotate(units=Sum("quantity"), revenue=Sum(F("quantity") * F("unit_price_cents")))
         .order_by("-units", "-revenue")[:10]
     )
+    # No VAT applies in French Guiana, so TTC prices are also the net prices the margin is computed on.
+    line_sales = F("quantity") * F("unit_price_cents")
+    sold_items = OrderItem.objects.filter(order__in=current)
+    all_sales = sold_items.aggregate(value=Sum(line_sales))["value"] or 0
+    costed = sold_items.filter(unit_cost_cents__isnull=False).aggregate(sales=Sum(line_sales), cost=Sum(F("quantity") * F("unit_cost_cents")))
+    costed_sales = costed["sales"] or 0
+    margin = {
+        "amount": costed_sales - (costed["cost"] or 0),
+        "rate": round((costed_sales - (costed["cost"] or 0)) / costed_sales * 100) if costed_sales else None,
+        "coverage": round(costed_sales / all_sales * 100) if all_sales else 0,
+    }
     promo_usage = (
         current.exclude(promo_code_label="")
         .values("promo_code_label")
@@ -299,6 +310,7 @@ def statistics(request):
         "bucket_step": step,
         "channels": channels,
         "top_products": top_products,
+        "margin": margin,
         "promo_usage": promo_usage,
         "new_customers": Customer.objects.filter(created_at__gte=start).count(),
     })
