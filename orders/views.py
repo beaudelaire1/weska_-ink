@@ -1,67 +1,100 @@
+import json
 import logging
 
 import stripe
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import HttpResponse, HttpResponseRedirect
+from django.db.models import F
+from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from catalog.models import Product
 from inventory.models import StockReservation
 
-from .cart import Cart
+from .cart import MAX_LINE_QUANTITY, Cart
 from .forms import CheckoutForm
-from .models import Customer, Order
+from .models import Customer, DeliveryZone, Order
 from .services import create_web_order, get_or_create_guest_customer
 
 logger = logging.getLogger(__name__)
 
 
+def _cart_context(cart):
+    zones = list(DeliveryZone.objects.filter(is_active=True).order_by("fee_cents"))
+    return {
+        "cart": cart,
+        "delivery_from_cents": zones[0].fee_cents if zones else None,
+        "card_payment": bool(settings.STRIPE_SECRET_KEY),
+    }
+
+
+def _hx_trigger(name, **detail):
+    return json.dumps({name: detail}, ensure_ascii=False)
+
+
 def cart_detail(request):
     cart = Cart(request)
-    return render(request, "orders/cart.html", {"cart": cart})
-
-
-def cart_fragment(request):
-    return render(request, "orders/partials/mini_cart.html", {"cart": Cart(request)})
+    context = _cart_context(cart)
+    if not cart.items:
+        # An empty cart still leads somewhere: a few real products to start from.
+        context["suggestions"] = Product.objects.filter(status=Product.Status.PUBLISHED, stock__quantity_on_hand__gt=F("stock__quantity_reserved")).select_related("collection", "stock")[:4]
+    for notice in cart.notices:
+        messages.warning(request, notice)
+    return render(request, "orders/cart.html", context)
 
 
 def cart_add(request, product_id):
-    product = get_object_or_404(Product, pk=product_id, status=Product.Status.PUBLISHED)
-    if request.method == "POST":
-        cart = Cart(request)
-        try:
-            quantity = int(request.POST.get("quantity", "1"))
-        except ValueError:
-            quantity = 1
-        cart.add(product, max(1, min(quantity, 99)))
-        if request.htmx:
-            return HttpResponse(cart_fragment(request).content, headers={"HX-Trigger": "cartUpdated"})
-        messages.success(request, f"{product.name} a été ajouté au panier.")
+    product = get_object_or_404(Product.objects.select_related("stock", "collection"), pk=product_id, status=Product.Status.PUBLISHED)
+    if request.method != "POST":
+        return redirect("orders:cart")
+    cart = Cart(request)
+    try:
+        quantity = int(request.POST.get("quantity", "1"))
+    except ValueError:
+        quantity = 1
+    added = cart.add(product, max(1, min(quantity, MAX_LINE_QUANTITY)))
+    if added:
+        text = f"{product.name} ajouté au panier." if added == 1 else f"{added} × {product.name} ajoutés au panier."
+        level = "success"
+    else:
+        text = f"Tu as déjà tout le stock disponible de « {product.name} » dans ton panier."
+        level = "warning"
+    if request.htmx:
+        response = render(request, "orders/partials/cart_added.html", {"cart": cart, "line": cart.line_for(product.pk), "added": added})
+        response["HX-Trigger"] = _hx_trigger("cartUpdated", added=added, message=text, level=level)
+        return response
+    (messages.success if added else messages.warning)(request, text)
     return redirect("orders:cart")
 
 
+def _cart_contents_response(request, cart):
+    response = render(request, "orders/partials/cart_contents.html", {**_cart_context(cart), "oob_indicator": True})
+    if cart.notices:
+        response["HX-Trigger"] = _hx_trigger("cartNotice", message=" ".join(cart.notices), level="warning")
+    return response
+
+
+@require_POST
 def cart_update(request, product_id):
-    if request.method == "POST":
-        try:
-            quantity = int(request.POST.get("quantity", "1"))
-        except ValueError:
-            quantity = 1
-        cart = Cart(request)
-        cart.set_quantity(product_id, max(0, quantity))
-        if request.htmx:
-            return render(request, "orders/partials/cart_contents.html", {"cart": cart})
+    try:
+        quantity = int(request.POST.get("quantity", "1"))
+    except ValueError:
+        quantity = 1
+    cart = Cart(request)
+    cart.set_quantity(product_id, max(0, quantity))
+    if request.htmx:
+        return _cart_contents_response(request, cart)
     return redirect("orders:cart")
 
 
+@require_POST
 def cart_remove(request, product_id):
-    if request.method == "POST":
-        cart = Cart(request)
-        cart.remove(product_id)
-        if request.htmx:
-            return render(request, "orders/partials/cart_contents.html", {"cart": cart})
+    cart = Cart(request)
+    cart.remove(product_id)
+    if request.htmx:
+        return _cart_contents_response(request, cart)
     return redirect("orders:cart")
 
 
@@ -93,7 +126,9 @@ def checkout(request):
             # confirmation page, so the cart is emptied to avoid ordering the same items twice.
             cart.clear()
             return _start_payment(request, order)
-    return render(request, "orders/checkout.html", {"form": form, "cart": cart})
+    for notice in cart.notices:
+        messages.warning(request, notice)
+    return render(request, "orders/checkout.html", {**_cart_context(cart), "form": form})
 
 
 def _start_payment(request, order):
@@ -111,7 +146,7 @@ def _start_payment(request, order):
         return redirect("orders:confirmation", number=order.number)
     if checkout_url:
         return HttpResponseRedirect(checkout_url)
-    messages.warning(request, "La commande est enregistrée et le stock réservé. Le paiement en ligne doit être configuré avant l’encaissement.")
+    # Online payment not configured: the confirmation page itself explains the next step.
     return redirect("orders:confirmation", number=order.number)
 
 

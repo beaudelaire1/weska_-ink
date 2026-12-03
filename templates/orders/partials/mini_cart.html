@@ -1,1 +1,1 @@
-<a class="cart-link" id="cart-indicator" href="{% url 'orders:cart' %}"><span>Panier</span><b>{{ cart.count }}</b></a>
+<a class="cart-link" id="cart-indicator" href="{% url 'orders:cart' %}"{% if oob %} hx-swap-oob="true"{% endif %} aria-label="Panier, {{ cart.count }} article{{ cart.count|pluralize }}"><span>Panier</span><b data-cart-count>{{ cart.count }}</b></a>

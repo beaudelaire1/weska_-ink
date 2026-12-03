@@ -1,4 +1,16 @@
 {% extends "base.html" %}
 {% load money %}
-{% block title %}Mon panier · WESKA INK{% endblock %}
-{% block content %}<section class="page-intro page-intro-small"><span class="eyebrow">WESKA INK · TA SÉLECTION</span><h1>Le <em>panier.</em></h1></section><section class="cart-layout"><div class="cart-items" id="cart-contents">{% include "orders/partials/cart_contents.html" %}</div></section>{% endblock %}
+{% block title %}Panier · WESKA INK{% endblock %}
+{% block content %}
+<div class="shop-page">
+  {% include "orders/partials/steps.html" with step=1 %}
+  <header class="shop-page-head"><h1>Ton panier</h1></header>
+  {% include "orders/partials/cart_contents.html" %}
+  {% if suggestions %}
+  <section class="cart-suggestions" aria-labelledby="cart-suggestions-title">
+    <h2 id="cart-suggestions-title">Pour commencer</h2>
+    <div class="product-grid">{% for product in suggestions %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

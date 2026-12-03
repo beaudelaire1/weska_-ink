@@ -1,4 +1,57 @@
 {% extends "base.html" %}
 {% load money %}
-{% block title %}Finaliser ma commande · WESKA INK{% endblock %}
-{% block content %}<div class="breadcrumbs"><a href="{% url 'orders:cart' %}">Panier</a><span>/</span><span>Coordonnées & remise</span></div><section class="checkout-layout"><div class="checkout-main"><span class="eyebrow">ON Y EST PRESQUE</span><h1>On prépare<br><em>ta commande.</em></h1><form method="post" class="checkout-form">{% csrf_token %}{% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}<fieldset><legend>01 <span>Tes coordonnées</span></legend><div class="field-grid"><div class="field field-wide"><label for="id_full_name">{{ form.full_name.label }}</label>{{ form.full_name }}{{ form.full_name.errors }}</div><div class="field"><label for="id_email">{{ form.email.label }}</label>{{ form.email }}{{ form.email.errors }}</div><div class="field"><label for="id_phone">{{ form.phone.label }}</label>{{ form.phone }}{{ form.phone.errors }}</div></div></fieldset><fieldset><legend>02 <span>Comment récupérer tes pièces ?</span></legend><div class="fulfillment-options">{% for radio in form.fulfillment %}<label class="fulfillment-option">{{ radio.tag }}<span><b>{% if radio.choice_value == 'PICKUP' %}Retrait{% else %}Livraison{% endif %}</b><small>{% if radio.choice_value == 'PICKUP' %}{{ pickup_instructions }}{% else %}Tarif selon la commune{% endif %}</small></span></label>{% endfor %}</div>{% if form.delivery_zone.field.queryset.exists %}<div class="field-grid delivery-fields"><div class="field field-wide"><label for="id_delivery_zone">Zone desservie</label><select name="delivery_zone" id="id_delivery_zone"><option value="">Choisir une zone</option>{% for zone in form.delivery_zone.field.queryset %}<option value="{{ zone.pk }}" data-fee="{{ zone.fee_cents }}" {% if form.delivery_zone.value|stringformat:'s' == zone.pk|stringformat:'s' %}selected{% endif %}>{{ zone.name }} · {{ zone.fee_cents|money }}</option>{% endfor %}</select>{{ form.delivery_zone.errors }}</div><div class="field field-wide"><label for="id_shipping_address">Adresse</label>{{ form.shipping_address }}{{ form.shipping_address.errors }}</div><div class="field"><label for="id_shipping_postal_code">Code postal</label>{{ form.shipping_postal_code }}{{ form.shipping_postal_code.errors }}</div><div class="field"><label for="id_shipping_city">Commune</label>{{ form.shipping_city }}{{ form.shipping_city.errors }}</div></div>{% else %}<p class="inline-note">La livraison sera disponible dès que les zones et tarifs auront été configurés. Le retrait reste ouvert.</p>{% endif %}</fieldset><button class="button button-dark button-wide" type="submit">Continuer vers le paiement <span>↗</span></button><p class="secure-note">Paiement sécurisé par Stripe lorsque la boutique est configurée.</p></form></div><aside class="checkout-summary"><span class="eyebrow">RÉCAPITULATIF</span><h2>Ta sélection <span>({{ cart.count }})</span></h2>{% for row in cart.items %}<div class="checkout-line"><div><strong>{{ row.product.name }}</strong><span>{{ row.quantity }} × {{ row.product.price_cents|money }}</span></div><b>{{ row.line_total_cents|money }}</b></div>{% endfor %}<div class="checkout-totals"><div><span>Sous-total</span><b>{{ cart.total|money }}</b></div><div><span>Livraison</span><span id="checkout-shipping">0,00 €</span></div><div class="total-line"><strong>Total TTC</strong><strong id="checkout-total" data-subtotal="{{ cart.total }}">{{ cart.total|money }}</strong></div></div></aside></section>{% endblock %}
+{% block title %}Coordonnées · Commande WESKA INK{% endblock %}
+{% block content %}
+<div class="shop-page">
+  {% include "orders/partials/steps.html" with step=2 %}
+  <header class="shop-page-head"><h1>Tes coordonnées</h1></header>
+  <div class="checkout-grid">
+    <details class="checkout-summary-mobile">
+      <summary><span>Récapitulatif · {{ cart.count }} article{{ cart.count|pluralize }}</span><strong data-checkout-total>{{ cart.total|money }}</strong></summary>
+      {% include "orders/partials/checkout_lines.html" %}
+    </details>
+    <form method="post" class="checkout-form" data-submit-once novalidate>
+      {% csrf_token %}
+      {% if form.errors %}<div class="form-errors" role="alert">{% if form.non_field_errors %}{{ form.non_field_errors|join:" " }}{% else %}Vérifie les champs signalés ci-dessous.{% endif %}</div>{% endif %}
+      <fieldset>
+        <legend>Contact</legend>
+        <div class="field-grid">
+          <div class="field field-wide"><label for="id_full_name">Nom complet</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
+          <div class="field"><label for="id_email">Adresse e-mail</label>{{ form.email }}<small class="field-help">Pour la confirmation et le suivi de commande.</small>{{ form.email.errors }}</div>
+          <div class="field"><label for="id_phone">Téléphone <span class="optional">facultatif</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Mode de remise</legend>
+        <div class="fulfillment-options">
+          {% for radio in form.fulfillment %}
+          <label class="fulfillment-option">
+            {{ radio.tag }}
+            <span class="fulfillment-text">
+              {% if radio.data.value == "PICKUP" %}<b>Retrait</b><small>{{ pickup_instructions }}</small>{% else %}<b>Livraison</b><small>Dans les communes desservies, tarif selon la zone.</small>{% endif %}
+            </span>
+            <span class="fulfillment-price">{% if radio.data.value == "PICKUP" %}Gratuit{% elif delivery_from_cents is not None %}dès {{ delivery_from_cents|money }}{% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {{ form.fulfillment.errors }}
+        {% if form.delivery_zone.field.queryset.exists %}
+        <div class="field-grid delivery-fields" hidden>
+          <div class="field field-wide"><label for="id_delivery_zone">Zone de livraison</label><select name="delivery_zone" id="id_delivery_zone"><option value="">Choisir une zone</option>{% for zone in form.delivery_zone.field.queryset %}<option value="{{ zone.pk }}" data-fee="{{ zone.fee_cents }}"{% if form.delivery_zone.value|stringformat:'s' == zone.pk|stringformat:'s' %} selected{% endif %}>{{ zone.name }} ({{ zone.communes }}) · {{ zone.fee_cents|money }}</option>{% endfor %}</select>{{ form.delivery_zone.errors }}</div>
+          <div class="field field-wide"><label for="id_shipping_address">Adresse</label>{{ form.shipping_address }}{{ form.shipping_address.errors }}</div>
+          <div class="field"><label for="id_shipping_postal_code">Code postal</label>{{ form.shipping_postal_code }}{{ form.shipping_postal_code.errors }}</div>
+          <div class="field"><label for="id_shipping_city">Commune</label>{{ form.shipping_city }}{{ form.shipping_city.errors }}</div>
+        </div>
+        {% endif %}
+      </fieldset>
+      <button class="button button-dark button-wide button-lg" type="submit">{% if card_payment %}Continuer vers le paiement{% else %}Enregistrer ma commande{% endif %}</button>
+      <p class="secure-note">{% if card_payment %}Tu seras redirigé vers la page de paiement sécurisée Stripe. Ton stock est réservé dès cette étape.{% else %}Ton stock est réservé dès l'enregistrement de la commande.{% endif %}</p>
+    </form>
+    <aside class="checkout-summary" aria-labelledby="checkout-summary-title">
+      <h2 id="checkout-summary-title">Récapitulatif</h2>
+      {% include "orders/partials/checkout_lines.html" %}
+      <a class="continue-link" href="{% url 'orders:cart' %}">Modifier le panier</a>
+    </aside>
+  </div>
+</div>
+{% endblock %}

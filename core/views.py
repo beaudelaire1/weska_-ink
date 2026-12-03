@@ -89,7 +89,8 @@ def contact(request):
 
 
 def faq(request):
-    return render(request, "core/faq.html")
+    zones = DeliveryZone.objects.filter(is_active=True).order_by("display_order", "name")
+    return render(request, "core/faq.html", {"delivery_zones": zones})
 
 
 def legal(request):

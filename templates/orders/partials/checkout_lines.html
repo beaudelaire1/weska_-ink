@@ -1,0 +1,15 @@
+{% load money %}
+<ul class="summary-lines">
+  {% for line in cart.items %}
+  <li class="summary-line">
+    <span class="summary-thumb">{% include "orders/partials/thumb.html" with product=line.product %}<b>{{ line.quantity }}</b></span>
+    <span class="summary-name">{{ line.product.name }}<small>{{ line.unit_price_cents|money }} l'unité</small></span>
+    <span class="summary-price">{{ line.line_total_cents|money }}</span>
+  </li>
+  {% endfor %}
+</ul>
+<dl class="summary-totals">
+  <div><dt>Sous-total</dt><dd>{{ cart.total|money }}</dd></div>
+  <div><dt>Remise</dt><dd data-checkout-shipping>Gratuit</dd></div>
+  <div class="summary-grand"><dt>Total TTC</dt><dd data-checkout-total data-subtotal="{{ cart.total }}">{{ cart.total|money }}</dd></div>
+</dl>

@@ -11,14 +11,14 @@ def normalize_commune(value):
 
 
 class CheckoutForm(forms.Form):
-    full_name = forms.CharField(label="Nom complet", max_length=160)
-    email = forms.EmailField(label="Adresse e-mail")
-    phone = forms.CharField(label="Téléphone", max_length=40, required=False)
-    fulfillment = forms.ChoiceField(label="Mode de remise", choices=Order.Fulfillment.choices, widget=forms.RadioSelect)
+    full_name = forms.CharField(label="Nom complet", max_length=160, widget=forms.TextInput(attrs={"autocomplete": "name"}))
+    email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+    phone = forms.CharField(label="Téléphone", max_length=40, required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
+    fulfillment = forms.ChoiceField(label="Mode de remise", choices=Order.Fulfillment.choices, widget=forms.RadioSelect, initial=Order.Fulfillment.PICKUP)
     delivery_zone = forms.ModelChoiceField(label="Zone de livraison", queryset=DeliveryZone.objects.none(), required=False, empty_label="Choisir une zone")
-    shipping_address = forms.CharField(label="Adresse", max_length=200, required=False)
-    shipping_postal_code = forms.CharField(label="Code postal", max_length=20, required=False)
-    shipping_city = forms.CharField(label="Commune", max_length=100, required=False)
+    shipping_address = forms.CharField(label="Adresse", max_length=200, required=False, widget=forms.TextInput(attrs={"autocomplete": "street-address"}))
+    shipping_postal_code = forms.CharField(label="Code postal", max_length=20, required=False, widget=forms.TextInput(attrs={"autocomplete": "postal-code", "inputmode": "numeric"}))
+    shipping_city = forms.CharField(label="Commune", max_length=100, required=False, widget=forms.TextInput(attrs={"autocomplete": "address-level2"}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

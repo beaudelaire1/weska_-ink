@@ -207,3 +207,11 @@ class HomePageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Les premiers motifs arrivent bientôt.")
         self.assertNotContains(response, "Ajouter un produit")
+
+
+@override_settings(STORAGES=TEST_STORAGES, DEBUG=False)
+class ErrorPageTests(TestCase):
+    def test_custom_404(self):
+        response = self.client.get("/cette-page-n-existe-pas/")
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "Cette page n'existe pas.", status_code=404, html=False)

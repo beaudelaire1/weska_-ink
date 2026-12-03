@@ -38,5 +38,6 @@ def store_context(request):
         "cart_count": cart_count,
         "cart_total": cart_total,
         "pickup_instructions": settings.WESKA_PICKUP_INSTRUCTIONS,
+        "card_payment": bool(settings.STRIPE_SECRET_KEY),
         "unread_notification_count": unread_notification_count,
     }

@@ -1,2 +1,10 @@
-{% load money %}
-<div class="product-grid">{% for product in products %}{% include "catalog/partials/product_card.html" %}{% empty %}<div class="empty-state"><span>✳</span><h2>Aucun tattoo pour l'instant.</h2><p>Essaie d'autres filtres ou reviens nous voir bientôt.</p><a class="text-link" href="{% url 'catalog:list' %}">Effacer les filtres →</a></div>{% endfor %}</div>
+{% if request.htmx %}<p class="catalog-count" id="catalog-count" hx-swap-oob="true" aria-live="polite">{{ products|length }} motif{{ products|length|pluralize }}</p>{% endif %}
+{% if products %}
+<div class="product-grid">{% for product in products %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
+{% else %}
+<div class="empty-block">
+  <h2>Aucun motif ne correspond.</h2>
+  <p>Essaie une autre recherche ou retire un filtre.</p>
+  <a class="button button-outline" href="{% url 'catalog:list' %}">Effacer les filtres</a>
+</div>
+{% endif %}

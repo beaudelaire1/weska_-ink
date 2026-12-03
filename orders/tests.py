@@ -70,7 +70,7 @@ class CheckoutFlowTests(TestCase):
         confirmation = reverse("orders:confirmation", kwargs={"number": order.number})
         self.assertRedirects(response, confirmation)
         page = self.client.get(confirmation)
-        self.assertContains(page, "Payer ma commande")
+        self.assertContains(page, "Il reste le paiement")
 
         create.side_effect = None
         create.return_value = FakeSession(id="cs_2", url="https://checkout.stripe.test/cs_2")
@@ -82,8 +82,8 @@ class CheckoutFlowTests(TestCase):
         self.checkout()
         order = Order.objects.get()
         page = self.client.get(reverse("orders:confirmation", kwargs={"number": order.number}) + "?session_id=cs_1")
-        self.assertContains(page, "Nous vérifions")
-        self.assertNotContains(page, "Payer ma commande")
+        self.assertContains(page, "Paiement en cours de vérification")
+        self.assertNotContains(page, "Il reste le paiement")
         Order.objects.filter(pk=order.pk).update(status=Order.Status.PAID)
         response = self.client.post(reverse("orders:pay", kwargs={"number": order.number}))
         self.assertRedirects(response, reverse("orders:confirmation", kwargs={"number": order.number}))
@@ -181,3 +181,66 @@ class CancelAndRefundTests(TestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.REFUNDED)
         self.assertNotContains(self.client.get(url), "Annuler et rembourser")
+
+
+@override_settings(STORAGES=TEST_STORAGES, STRIPE_SECRET_KEY="")
+class CartTests(TestCase):
+    HX = {"HTTP_HX_REQUEST": "true"}
+
+    def setUp(self):
+        self.rose = make_product(name="Rose", price="18.00", on_hand=3)
+        self.lune = make_product(name="Lune", price="14.00", on_hand=10)
+
+    def add(self, product, quantity=1, **extra):
+        return self.client.post(reverse("orders:cart_add", kwargs={"product_id": product.pk}), {"quantity": str(quantity)}, **extra)
+
+    def test_add_over_stock_is_capped_and_reported(self):
+        response = self.add(self.rose, 2, **self.HX)
+        self.assertIn('"added": 2', response["HX-Trigger"])
+        self.assertContains(response, "Ajouté au panier")
+        response = self.add(self.rose, 5, **self.HX)
+        self.assertIn('"added": 1', response["HX-Trigger"])
+        response = self.add(self.rose, 1, **self.HX)
+        self.assertIn('"added": 0', response["HX-Trigger"])
+        self.assertIn('"level": "warning"', response["HX-Trigger"])
+        self.assertContains(response, "Stock maximum atteint")
+        self.assertEqual(self.client.session["weska_cart"], {str(self.rose.pk): 3})
+
+    def test_out_of_stock_product_is_not_stored(self):
+        empty = make_product(name="Épuisé", on_hand=0)
+        self.add(empty)
+        self.assertNotIn(str(empty.pk), self.client.session.get("weska_cart", {}))
+
+    def test_cart_keeps_insertion_order_and_updates_header_count(self):
+        self.add(self.lune)
+        self.add(self.rose)
+        page = self.client.get(reverse("orders:cart"))
+        self.assertEqual([line.product for line in page.context["cart"].items], [self.lune, self.rose])
+        response = self.client.post(reverse("orders:cart_update", kwargs={"product_id": self.lune.pk}), {"quantity": "3"}, **self.HX)
+        self.assertContains(response, 'id="cart-indicator" href="/commande/panier/" hx-swap-oob="true"')
+        self.assertContains(response, "<b data-cart-count>4</b>", html=False)
+
+    def test_sold_out_item_is_removed_with_a_notice(self):
+        self.add(self.rose, 2)
+        StockItem.objects.filter(product=self.rose).update(quantity_on_hand=1)
+        page = self.client.get(reverse("orders:cart"))
+        self.assertContains(page, "la quantité a été ajustée")
+        self.assertEqual(self.client.session["weska_cart"], {str(self.rose.pk): 1})
+        StockItem.objects.filter(product=self.rose).update(quantity_on_hand=0)
+        page = self.client.get(reverse("orders:cart"))
+        self.assertContains(page, "n&#x27;est plus disponible")
+        self.assertContains(page, "Ton panier est vide.")
+
+    def test_update_and_remove_require_post(self):
+        self.assertEqual(self.client.get(reverse("orders:cart_remove", kwargs={"product_id": self.rose.pk})).status_code, 405)
+
+    def test_checkout_offers_pickup_and_delivery_with_distinct_labels(self):
+        from orders.models import DeliveryZone
+
+        DeliveryZone.objects.create(name="Île de Cayenne", communes="Cayenne", fee_cents=500)
+        self.add(self.lune)
+        page = self.client.get(reverse("orders:checkout"))
+        self.assertContains(page, "<b>Retrait</b>", html=False)
+        self.assertContains(page, "<b>Livraison</b>", html=False)
+        self.assertContains(page, 'value="PICKUP"')
+        self.assertContains(page, "checked", count=1)
