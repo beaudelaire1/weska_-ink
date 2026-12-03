@@ -1,5 +1,6 @@
 """Django settings for WESKA INK. Secrets and deploy-specific values come from env."""
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -95,6 +96,13 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# Behind a reverse proxy every request comes from the proxy's address. Set the number of
+# trusted proxies in front of the app (1 for Caddy/Traefik, platform-specific otherwise) so
+# axes reads the client address from X-Forwarded-For instead of locking accounts globally.
+WESKA_TRUSTED_PROXY_COUNT = int(os.environ.get("WESKA_TRUSTED_PROXY_COUNT", "0"))
+if WESKA_TRUSTED_PROXY_COUNT:
+    AXES_IPWARE_PROXY_COUNT = WESKA_TRUSTED_PROXY_COUNT
+    AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]
 
 LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "America/Cayenne"
@@ -161,6 +169,18 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_CHARSET = "utf-8"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "boutique@weska-ink.fr")
 WESKA_SITE_URL = os.environ.get("WESKA_SITE_URL", "http://127.0.0.1:8000").rstrip("/")
+# "immediate": send right after the transaction commits (development, no worker).
+# "worker": leave e-mails to the background scheduler (production with the worker service).
+WESKA_EMAIL_DELIVERY = os.environ.get("WESKA_EMAIL_DELIVERY", "immediate").strip().lower()
+if WESKA_EMAIL_DELIVERY not in {"immediate", "worker"}:
+    raise ImproperlyConfigured("WESKA_EMAIL_DELIVERY doit valoir « immediate » ou « worker ».")
+WESKA_JOB_INTERVALS = {
+    "expire_reservations": int(os.environ.get("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", "300")),
+    "send_notification_emails": int(os.environ.get("WESKA_JOB_SEND_EMAILS_SECONDS", "60")),
+}
+WESKA_RELEASE = os.environ.get("WESKA_RELEASE", "dev")
+# Optional shared secret giving monitoring tools the detailed /sante/ report.
+WESKA_HEALTH_TOKEN = os.environ.get("WESKA_HEALTH_TOKEN", "")
 WESKA_ADMIN_EMAILS = [email.strip() for email in os.environ.get("WESKA_ADMIN_EMAILS", "").split(",") if email.strip()]
 
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
@@ -169,16 +189,44 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 WESKA_PICKUP_INSTRUCTIONS = os.environ.get("WESKA_PICKUP_INSTRUCTIONS", "Les informations de retrait seront communiquées après validation de la commande.")
 POS_PAYMENT_METHODS = [value.strip().upper() for value in os.environ.get("WESKA_POS_PAYMENT_METHODS", "CASH,CARD").split(",") if value.strip()]
 
+TESTING = sys.argv[1:2] == ["test"]
+LOG_FORMAT = os.environ.get("DJANGO_LOG_FORMAT", "text").strip().lower()
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"standard": {"format": "{levelname} {asctime} {name}: {message}", "style": "{"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
-    "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+    "formatters": {
+        "text": {"format": "{levelname} {asctime} {name}: {message}", "style": "{"},
+        "json": {"()": "core.logging.JsonFormatter"},
+    },
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json" if LOG_FORMAT == "json" else "text"}},
+    "root": {"handlers": ["console"], "level": "CRITICAL" if TESTING else os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
     "loggers": {"axes": {"level": os.environ.get("AXES_LOG_LEVEL", "WARNING")}},
 }
 
+# Error tracking (Sentry or a compatible service such as GlitchTip). Disabled without a DSN.
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN and not TESTING:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "production" if not DEBUG else "development"),
+        release=os.environ.get("WESKA_RELEASE") or None,
+        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0")),
+        send_default_pii=False,
+    )
 
 JAZZMIN_SETTINGS = {
-
+    "site_title": "WESKA INK",
+    "site_header": "WESKA INK",
+    "site_brand": "WESKA INK",
+    "welcome_sign": "Administration technique WESKA INK",
+    "copyright": "WESKA INK",
+    "search_model": ["orders.Order", "orders.Customer", "catalog.Product"],
+    "topmenu_links": [
+        {"name": "Espace de gestion", "url": "backoffice:dashboard"},
+        {"name": "Boutique", "url": "home", "new_window": True},
+    ],
+    "show_ui_builder": False,
+    "related_modal_active": True,
 }

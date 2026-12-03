@@ -1,0 +1,135 @@
+from datetime import timedelta
+from io import StringIO
+from unittest import mock
+
+from django.core import mail
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from backoffice.models import Notification
+from backoffice.notifications import MAX_EMAIL_ATTEMPTS, deliver_notification_email, notify_order_created
+from core.jobs import job_health, registered_jobs, run_due_jobs, run_job
+from core.models import ScheduledJobRun
+from core.testing import TEST_STORAGES, make_product, make_staff
+from inventory.models import StockReservation
+from orders.models import Customer, Order
+from orders.services import create_web_order
+
+
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class SchedulerTests(TestCase):
+    def test_once_runs_due_jobs_and_records_them(self):
+        out = StringIO()
+        call_command("run_scheduler", "--once", stdout=out)
+        self.assertIn("expire_reservations : ok", out.getvalue())
+        run = ScheduledJobRun.objects.get(name="expire_reservations")
+        self.assertIsNotNone(run.last_success_at)
+        self.assertEqual(run.run_count, 1)
+        # Not due again right away: a second scheduler cannot run it twice.
+        self.assertEqual(run_due_jobs(), {"expire_reservations": None, "send_notification_emails": None})
+        self.assertTrue(all(run_due_jobs(force=True).values()))
+
+    def test_scheduler_releases_expired_reservations(self):
+        product = make_product(on_hand=2)
+        customer = Customer.objects.create(full_name="C", email="c@example.test")
+        order = create_web_order(customer, [{"product": product, "quantity": 2}], Order.Fulfillment.PICKUP)
+        StockReservation.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+        run_due_jobs()
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+
+    def test_failures_are_recorded_and_alerted_after_three(self):
+        make_staff("ops", "orders.change_order")
+        job = registered_jobs()[0]
+        broken = type(job)(job.name, job.interval_seconds, mock.Mock(side_effect=RuntimeError("boom")), job.description)
+        for _ in range(3):
+            self.assertFalse(run_job(broken, force=True))
+        run = ScheduledJobRun.objects.get(name=job.name)
+        self.assertEqual(run.consecutive_failures, 3)
+        self.assertIn("boom", run.last_error)
+        self.assertTrue(Notification.objects.filter(kind=Notification.Kind.OPERATIONS_ALERT).exists())
+
+    def test_job_health_flags_stale_jobs(self):
+        self.assertTrue(all(job["stale"] for job in job_health().values()))
+        run_due_jobs()
+        self.assertFalse(any(job["stale"] for job in job_health().values()))
+        later = timezone.now() + timedelta(hours=2)
+        self.assertTrue(all(job["stale"] for job in job_health(now=later).values()))
+
+
+@override_settings(STORAGES=TEST_STORAGES, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", WESKA_ADMIN_EMAILS=[])
+class EmailDeliveryModeTests(TestCase):
+    def setUp(self):
+        customer = Customer.objects.create(full_name="C", email="client@example.test")
+        self.order = Order.objects.create(customer=customer, channel=Order.Channel.WEB, total_cents=100)
+
+    @override_settings(WESKA_EMAIL_DELIVERY="worker")
+    def test_worker_mode_defers_sending_to_scheduler(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            notify_order_created(self.order)
+        self.assertEqual(len(mail.outbox), 0)
+        run_due_jobs()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(Notification.objects.get(audience=Notification.Audience.CUSTOMER).email_status, Notification.EmailStatus.SENT)
+
+    def test_exhausted_email_alerts_team_in_app(self):
+        make_staff("ops", "orders.change_order", email="ops@example.test")
+        with override_settings(WESKA_EMAIL_DELIVERY="worker"):
+            notify_order_created(self.order)
+        notice = Notification.objects.get(audience=Notification.Audience.CUSTOMER)
+        with mock.patch("backoffice.notifications.InlineSiteVisualEmail.send", side_effect=OSError("smtp down")):
+            for _ in range(MAX_EMAIL_ATTEMPTS + 1):
+                deliver_notification_email(notice.pk)
+        notice.refresh_from_db()
+        self.assertEqual((notice.email_status, notice.email_attempts), (Notification.EmailStatus.FAILED, MAX_EMAIL_ATTEMPTS))
+        alert = Notification.objects.get(kind=Notification.Kind.OPERATIONS_ALERT)
+        self.assertEqual(alert.recipient_email, "")
+        self.assertIn("client@example.test", alert.message)
+
+    def test_retry_command(self):
+        out = StringIO()
+        call_command("retry_notification_emails", stdout=out)
+        self.assertIn("e-mail(s) envoyé(s)", out.getvalue())
+
+
+@override_settings(STORAGES=TEST_STORAGES, WESKA_HEALTH_TOKEN="secret-token")
+class HealthAndRobotsTests(TestCase):
+    def test_public_health_is_minimal(self):
+        response = self.client.get(reverse("health"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.json()), {"status"})
+        self.assertEqual(response.json()["status"], "degraded")  # jobs never ran
+        self.assertEqual(self.client.get(reverse("health") + "?strict=1").status_code, 503)
+
+    def test_token_gives_details_and_ok_after_jobs_ran(self):
+        run_due_jobs()
+        response = self.client.get(reverse("health") + "?strict=1", HTTP_X_HEALTH_TOKEN="secret-token")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertIn("expire_reservations", body["jobs"])
+        self.assertEqual(body["backlog"]["payment_events_unprocessed"], 0)
+        self.assertNotIn("jobs", self.client.get(reverse("health"), HTTP_X_HEALTH_TOKEN="wrong").json())
+
+    def test_database_down_answers_503(self):
+        with mock.patch("core.views.connection.cursor", side_effect=Exception("down")):
+            self.assertEqual(self.client.get(reverse("health")).status_code, 503)
+
+    def test_robots_declares_sitemap_and_hides_private_areas(self):
+        body = self.client.get(reverse("robots")).content.decode()
+        self.assertIn("Sitemap: http://testserver/sitemap.xml", body)
+        self.assertIn("Disallow: /gestion/", body)
+
+
+class JsonLogFormatTests(TestCase):
+    def test_json_formatter_emits_one_object_per_line(self):
+        import json
+        import logging
+
+        from core.logging import JsonFormatter
+
+        record = logging.LogRecord("weska", logging.ERROR, __file__, 1, "Paiement %s", ("refusé",), None)
+        payload = json.loads(JsonFormatter().format(record))
+        self.assertEqual((payload["level"], payload["message"]), ("ERROR", "Paiement refusé"))

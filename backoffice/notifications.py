@@ -85,7 +85,9 @@ def _create_notification(*, event_key, audience, kind, title, message, target_pa
             "recipient_email": recipient_email.strip(),
         },
     )
-    if created and notification.recipient_email:
+    if created and notification.recipient_email and settings.WESKA_EMAIL_DELIVERY == "immediate":
+        # In "worker" mode the background scheduler sends it within a minute, so requests
+        # (checkout, Stripe webhook) never wait on the mail server.
         transaction.on_commit(lambda notification_id=notification.pk: deliver_notification_email(notification_id))
     return notification
 
@@ -219,6 +221,16 @@ def deliver_notification_email(notification_id):
             email_status=Notification.EmailStatus.FAILED,
             email_error=str(error)[:4000],
         )
+        if notification.email_attempts >= MAX_EMAIL_ATTEMPTS and notification.kind != Notification.Kind.OPERATIONS_ALERT:
+            notify_operations_alert(
+                event_key=f"email-exhausted:{notification.pk}",
+                title="E-mail non distribué",
+                message=(
+                    f"L'e-mail « {notification.title} » destiné à {notification.recipient_email} a échoué "
+                    f"{MAX_EMAIL_ATTEMPTS} fois et ne sera plus relancé automatiquement. Dernière erreur : {str(error)[:300]}"
+                ),
+                email_staff=False,
+            )
         return False
 
     Notification.objects.filter(pk=notification.pk).update(

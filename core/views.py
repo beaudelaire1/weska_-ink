@@ -3,9 +3,13 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.core.mail import EmailMultiAlternatives
-from django.http import HttpResponse
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.cache import never_cache
 
 from catalog.models import Collection, Product
 
@@ -62,4 +66,63 @@ def legal(request):
 
 
 def robots(request):
-    return HttpResponse("User-agent: *\nAllow: /\n", content_type="text/plain")
+    lines = [
+        "User-agent: *",
+        "Disallow: /gestion/",
+        "Disallow: /gestion-technique/",
+        "Disallow: /equipe/",
+        "Disallow: /mon-compte/",
+        "Disallow: /commande/",
+        "Allow: /",
+        f"Sitemap: {request.build_absolute_uri(reverse('sitemap'))}",
+    ]
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+
+@never_cache
+def health(request):
+    """Liveness and readiness probe.
+
+    Public callers only get ``{"status": ...}``. Staff, or a monitor sending the
+    ``X-Health-Token`` header, also get the database, job and backlog details.
+    ``?strict=1`` answers 503 when the service is degraded, for external uptime monitors.
+    """
+    report = {"status": "ok"}
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        logger.exception("Health check: database unreachable")
+        return JsonResponse({"status": "down", "database": "unreachable"}, status=503)
+
+    from core.jobs import job_health
+
+    jobs = job_health()
+    alerts = _operational_backlog()
+    degraded = any(job["stale"] for job in jobs.values()) or any(alerts.values())
+    report["status"] = "degraded" if degraded else "ok"
+    token = settings.WESKA_HEALTH_TOKEN
+    authorised = (request.user.is_authenticated and request.user.is_staff) or (
+        token and constant_time_compare(request.headers.get("X-Health-Token", ""), token)
+    )
+    if authorised:
+        report.update({"database": "ok", "jobs": jobs, "backlog": alerts, "version": settings.WESKA_RELEASE})
+    status = 503 if degraded and request.GET.get("strict") == "1" else 200
+    return JsonResponse(report, status=status)
+
+
+def _operational_backlog():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from backoffice.models import Notification
+    from inventory.models import StockReservation
+    from payments.models import PaymentEvent
+
+    now = timezone.now()
+    return {
+        "emails_given_up": Notification.objects.filter(email_status=Notification.EmailStatus.FAILED, email_attempts__gte=5).exclude(recipient_email="").count(),
+        "reservations_overdue": StockReservation.objects.filter(status=StockReservation.Status.ACTIVE, expires_at__lt=now - timedelta(minutes=30), order__status="PENDING").count(),
+        "payment_events_unprocessed": PaymentEvent.objects.filter(processed_at__isnull=True, received_at__lt=now - timedelta(minutes=30)).count(),
+    }
