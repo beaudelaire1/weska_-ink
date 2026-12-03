@@ -162,3 +162,46 @@ class ExternalBackupMonitoringTests(TestCase):
         ScheduledJobRun.objects.create(name="backup", last_success_at=timezone.now() - timedelta(days=5), run_count=3)
         run_due_jobs()
         self.assertTrue(Notification.objects.filter(title__contains="en retard").exists())
+
+
+@override_settings(STORAGES=TEST_STORAGES, STRIPE_SECRET_KEY="")
+class HomePageTests(TestCase):
+    def test_home_shows_real_catalogue_data(self):
+        from catalog.models import Collection
+
+        collection = Collection.objects.create(name="Botanique", slug="botanique", description="Fleurs et fougères.")
+        featured = make_product(name="Rose sauvage", price="18.00")
+        featured.collection = collection
+        featured.is_featured = True
+        featured.save()
+        make_product(name="Lune libre", price="14.00")
+        make_product(name="Brouillon", status="DRAFT")
+
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.context["hero_product"], featured)
+        self.assertContains(response, "À partir de 14,00")
+        self.assertContains(response, "Tout le catalogue (2)")
+        self.assertContains(response, "1 motif")
+        self.assertNotContains(response, "Brouillon")
+        # No photo yet: an honest placeholder, never a drawing presented as the product.
+        self.assertContains(response, "Photo à venir")
+        self.assertNotContains(response, "images/flash-")
+        # Without delivery zones nor Stripe, the page does not promise them.
+        self.assertNotContains(response, "Livraison en Guyane")
+        self.assertNotContains(response, "Paiement par carte")
+
+    @override_settings(STRIPE_SECRET_KEY="sk_test_x")
+    def test_home_lists_delivery_communes_and_card_payment(self):
+        from orders.models import DeliveryZone
+
+        DeliveryZone.objects.create(name="Île de Cayenne", communes="Cayenne, Matoury", fee_cents=500)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Cayenne, Matoury")
+        self.assertContains(response, "Paiement par carte")
+
+    def test_home_without_products(self):
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Les premiers motifs arrivent bientôt.")
+        self.assertNotContains(response, "Ajouter un produit")

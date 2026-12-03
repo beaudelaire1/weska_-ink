@@ -37,15 +37,6 @@ def _customer_email(order):
     return order.customer.email or (order.customer.user.email if order.customer.user_id else "")
 
 
-def _site_visual_name(product):
-    """Use the same fallback illustration as the storefront product templates."""
-    if product.pk and product.pk % 3 == 0:
-        return "flash-sun"
-    if product.pk and product.pk % 2 == 0:
-        return "flash-moth"
-    return "flash-rose"
-
-
 def _attach_inline_site_visuals(email, context):
     attached = set()
     image_dir = Path(settings.BASE_DIR) / "static" / "images" / "email"
@@ -148,12 +139,7 @@ def _product_image_context(product, image_field=None, image_alt=None):
     image_cid = ""
     if image_url and not image_url.startswith(("http://", "https://")):
         image_url = urljoin(f"{settings.WESKA_SITE_URL.rstrip('/')}/", image_url.lstrip("/"))
-    if not image_url:
-        inline_image_name = _site_visual_name(product)
-        image_path = Path(settings.BASE_DIR) / "static" / "images" / "email" / f"{inline_image_name}.png"
-        if image_path.is_file():
-            image_cid = f"weska-{inline_image_name}"
-            image_url = f"cid:{image_cid}"
+    # No photo: the e-mail shows no picture rather than an illustration passed off as the product.
     return {
         "image_url": image_url,
         "image_alt": image_alt,

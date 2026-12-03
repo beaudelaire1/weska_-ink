@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-11-28-contact-ribbon">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-12-03-home">
   <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous" defer></script>
   <script src="{% static 'js/site.js' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-  <div class="announcement"><span>FAIT POUR TA PEAU, PENSÉ POUR TA VIE</span><span>Livraison et retrait en Guyane · détails au paiement</span></div>
+  <div class="announcement"><span>Tatouages temporaires · Guyane française</span><span>Frais de livraison et modalités de retrait affichés au panier</span></div>
   <header class="site-header">
     <a class="wordmark" href="{% url 'home' %}" aria-label="WESKA INK, accueil">WESKA<span>INK</span><i>®</i></a>
     <button class="mobile-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" data-menu-toggle><span></span><span></span></button>
@@ -36,7 +36,7 @@
   {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<div class="toast toast-{{ message.tags }}" data-toast>{{ message }}<button type="button" aria-label="Fermer" data-dismiss>×</button></div>{% endfor %}</div>{% endif %}
   <main>{% block content %}{% endblock %}</main>
   <footer class="site-footer">
-    <div class="footer-top"><a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA<span>INK</span><i>®</i></a><p>Ton corps. Ton rythme.<br>Ton encre temporaire.</p><a class="footer-cta" href="{% url 'catalog:list' %}">Trouver mon prochain tattoo <span>↗</span></a></div>
+    <div class="footer-top"><a class="wordmark wordmark-light" href="{% url 'home' %}">WESKA<span>INK</span><i>®</i></a><p>Tatouages temporaires,<br>vendus en ligne en Guyane.</p><a class="footer-cta" href="{% url 'catalog:list' %}">Voir la boutique <span>↗</span></a></div>
     <div class="footer-bottom"><span>© {% now "Y" %} WESKA INK · Guyane française</span><div><a href="{% url 'faq' %}">FAQ</a><a href="{% url 'contact' %}">Contact</a><a href="{% url 'legal' %}">Infos légales</a><a href="{% url 'customer_portal:home' %}">Espace client</a><a href="{% url 'backoffice:dashboard' %}">{% if request.user.is_staff %}Administration{% else %}Espace équipe{% endif %}</a></div></div>
   </footer>
   {% block extra_js %}{% endblock %}

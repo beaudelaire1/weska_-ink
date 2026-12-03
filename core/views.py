@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.mail import EmailMultiAlternatives
 from django.db import connection
+from django.db.models import Count, Min, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -12,16 +13,46 @@ from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
 
 from catalog.models import Collection, Product
+from orders.models import DeliveryZone
 
 from .forms import ContactForm
 
 logger = logging.getLogger(__name__)
 
 
+HOME_PRODUCT_COUNT = 8
+
+
 def home(request):
-    collections = Collection.objects.filter(is_active=True)[:3]
-    products = Product.objects.filter(status=Product.Status.PUBLISHED).select_related("collection")[:4]
-    return render(request, "core/home.html", {"collections": collections, "featured_products": products})
+    """Storefront home: real catalogue data and practical information, nothing invented."""
+    published = Product.objects.filter(status=Product.Status.PUBLISHED)
+    products = list(
+        published.filter(Q(collection__isnull=True) | Q(collection__is_active=True))
+        .select_related("collection", "stock")
+        .order_by("-is_featured", "-created_at")[:HOME_PRODUCT_COUNT]
+    )
+    collections = list(
+        Collection.objects.filter(is_active=True)
+        .annotate(product_count=Count("products", filter=Q(products__status=Product.Status.PUBLISHED)))
+        .filter(product_count__gt=0)[:3]
+    )
+    for collection in collections:
+        # Without a cover, show a real product photo of the collection rather than a stock picture.
+        collection.preview = collection.cover or next(
+            (p.image for p in published.filter(collection=collection).exclude(image="").order_by("-is_featured")[:1]), None
+        )
+    price_from = published.aggregate(value=Min("price"))["value"]
+    zones = list(DeliveryZone.objects.filter(is_active=True).order_by("display_order", "name"))
+    return render(request, "core/home.html", {
+        # The intro only features a product that has a real photo; otherwise the grid follows directly.
+        "hero_product": next((product for product in products if product.image), None),
+        "products": products,
+        "product_total": published.count(),
+        "price_from_cents": int(price_from * 100) if price_from is not None else None,
+        "collections": collections,
+        "delivery_zones": zones,
+        "card_payment": bool(settings.STRIPE_SECRET_KEY),
+    })
 
 
 def about(request):
