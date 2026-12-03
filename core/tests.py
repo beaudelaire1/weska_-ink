@@ -28,7 +28,7 @@ class SchedulerTests(TestCase):
         self.assertIsNotNone(run.last_success_at)
         self.assertEqual(run.run_count, 1)
         # Not due again right away: a second scheduler cannot run it twice.
-        self.assertEqual(run_due_jobs(), {"expire_reservations": None, "send_notification_emails": None})
+        self.assertTrue(all(result is None for result in run_due_jobs().values()))
         self.assertTrue(all(run_due_jobs(force=True).values()))
 
     def test_scheduler_releases_expired_reservations(self):
@@ -55,7 +55,7 @@ class SchedulerTests(TestCase):
         self.assertTrue(all(job["stale"] for job in job_health().values()))
         run_due_jobs()
         self.assertFalse(any(job["stale"] for job in job_health().values()))
-        later = timezone.now() + timedelta(hours=2)
+        later = timezone.now() + timedelta(days=4)
         self.assertTrue(all(job["stale"] for job in job_health(now=later).values()))
 
 

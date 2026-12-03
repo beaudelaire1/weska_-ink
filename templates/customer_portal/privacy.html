@@ -1,0 +1,39 @@
+{% extends "customer_portal/base.html" %}
+{% block title %}Mes données · WESKA INK{% endblock %}
+{% block content %}
+<section class="customer-dashboard">
+  <div class="customer-welcome">
+    <span class="eyebrow">ESPACE CLIENT</span>
+    <h1>Mes données<em>.</em></h1>
+    <p>Tu peux télécharger toutes les informations que WESKA INK conserve sur toi, ou supprimer ton compte.</p>
+  </div>
+  <div class="customer-layout">
+    <aside class="customer-menu">
+      <a href="{% url 'customer_portal:orders' %}">Mes commandes</a>
+      <a href="{% url 'customer_portal:notifications' %}">Notifications</a>
+      <a class="is-active" href="{% url 'customer_portal:privacy' %}">Mes données</a>
+      <form method="post" action="{% url 'customer_portal:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form>
+    </aside>
+    <div class="customer-orders">
+      <article class="customer-order">
+        <div class="customer-order-head"><div><span class="eyebrow">PORTABILITÉ</span><h2>Télécharger mes données</h2></div></div>
+        <p>Un fichier JSON avec ton compte, tes coordonnées, tes commandes, tes factures et tes notifications.</p>
+        <div class="customer-order-foot"><a href="{% url 'customer_portal:privacy_export' %}">Télécharger le fichier ↗</a></div>
+      </article>
+      <article class="customer-order">
+        <div class="customer-order-head"><div><span class="eyebrow">EFFACEMENT</span><h2>Supprimer mon compte</h2></div></div>
+        <p>Ton compte, tes coordonnées et tes notifications sont supprimés. Les factures déjà émises sont conservées dix ans, comme l'impose la loi, et les commandes restent dans la comptabilité sans tes coordonnées. La suppression est impossible tant qu'une commande est en cours.</p>
+        <form method="post" class="customer-form" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+          <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>{{ form.password }}
+          {% if form.password.errors %}<div class="form-errors">{{ form.password.errors }}</div>{% endif %}
+          <label class="checkbox-line">{{ form.confirm }} {{ form.confirm.label }}</label>
+          {% if form.confirm.errors %}<div class="form-errors">{{ form.confirm.errors }}</div>{% endif %}
+          <button class="button button-dark" type="submit">Supprimer définitivement mon compte</button>
+        </form>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

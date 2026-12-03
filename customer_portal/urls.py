@@ -33,4 +33,6 @@ urlpatterns = [
     path("factures/<int:pk>/pdf/", views.invoice_pdf, name="invoice_pdf"),
     path("avoirs/<int:pk>/pdf/", views.credit_note_pdf, name="credit_note_pdf"),
     path("notifications/", views.notification_list, name="notifications"),
+    path("mes-donnees/", views.privacy, name="privacy"),
+    path("mes-donnees/export/", views.privacy_export, name="privacy_export"),
 ]

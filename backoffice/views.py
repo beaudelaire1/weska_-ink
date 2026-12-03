@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from billing.models import Invoice
 from catalog.models import Collection, Product
 from core.permissions import staff_with
+from customer_portal.privacy import ERASED_NAME, erase_customer_profile
 from inventory.models import StockItem, StockMovement
 from inventory.services import adjust_stock
 from orders.models import Customer, DeliveryZone, Order
@@ -407,6 +408,17 @@ def customer_detail(request, pk):
     customer = get_object_or_404(Customer.objects.select_related("user"), pk=pk)
     can_change = request.user.is_superuser or request.user.has_perm("orders.change_customer")
     form = CustomerForm(instance=customer)
+    can_erase = request.user.is_superuser or request.user.has_perm("orders.delete_customer")
+    if request.method == "POST" and request.POST.get("action") == "erase":
+        if not can_erase:
+            raise PermissionDenied
+        try:
+            erase_customer_profile(customer)
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+        else:
+            messages.success(request, "Les données personnelles du client ont été effacées. Les factures émises restent conservées.")
+        return redirect("backoffice:customer_detail", pk=customer.pk)
     if request.method == "POST":
         if not can_change:
             raise PermissionDenied
@@ -425,6 +437,7 @@ def customer_detail(request, pk):
         "lifetime_value": orders.filter(status__in=paid_statuses).aggregate(value=Sum("total_cents"))["value"] or 0,
         "form": form,
         "can_change": can_change,
+        "can_erase": can_erase and customer.full_name != ERASED_NAME,
     })
 
 

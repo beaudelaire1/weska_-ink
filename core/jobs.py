@@ -51,12 +51,21 @@ def _send_notification_emails():
     return f"{sent} e-mail(s) envoyé(s) sur {checked}"
 
 
+def _purge_personal_data():
+    from customer_portal.privacy import purge_expired_personal_data
+
+    anonymised, deleted = purge_expired_personal_data()
+    return f"{anonymised} fiche(s) client anonymisée(s), {deleted} notification(s) supprimée(s)"
+
+
 def registered_jobs():
     return [
         Job("expire_reservations", settings.WESKA_JOB_INTERVALS["expire_reservations"], _expire_reservations,
             "Annule les commandes web impayées expirées et libère leur stock."),
         Job("send_notification_emails", settings.WESKA_JOB_INTERVALS["send_notification_emails"], _send_notification_emails,
             "Envoie les e-mails de notification en attente et relance ceux en échec."),
+        Job("purge_personal_data", settings.WESKA_JOB_INTERVALS["purge_personal_data"], _purge_personal_data,
+            "Applique les durées de conservation des données personnelles."),
     ]
 
 

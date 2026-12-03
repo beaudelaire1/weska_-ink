@@ -1,13 +1,16 @@
+import json
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -20,7 +23,8 @@ from billing.models import CreditNote, Invoice
 from billing.pdf import render_credit_note_pdf, render_invoice_pdf
 from orders.models import Customer, Order
 
-from .forms import CustomerLoginForm, CustomerSignupForm, EmailForm
+from .forms import AccountDeletionForm, CustomerLoginForm, CustomerSignupForm, EmailForm
+from .privacy import erase_customer_account, export_personal_data
 
 TOKEN_SALT = "weska-ink.customer-email-verification"
 TOKEN_MAX_AGE = 60 * 60 * 24
@@ -193,8 +197,6 @@ def invoice_pdf(request, pk):
         status=Invoice.Status.ISSUED,
         order__customer__user=request.user,
     )
-    from django.http import HttpResponse
-
     response = HttpResponse(render_invoice_pdf(invoice), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="{invoice.number}.pdf"'
     return response
@@ -235,8 +237,29 @@ def credit_note_pdf(request, pk):
         invoice__status=Invoice.Status.ISSUED,
         invoice__order__customer__user=request.user,
     )
-    from django.http import HttpResponse
-
     response = HttpResponse(render_credit_note_pdf(note), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="{note.number}.pdf"'
+    return response
+
+
+@login_required(login_url="customer_portal:login")
+def privacy(request):
+    form = AccountDeletionForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            erase_customer_account(request.user)
+        except ValidationError as error:
+            form.add_error(None, error.messages[0])
+        else:
+            logout(request)
+            messages.success(request, "Ton compte et tes données personnelles ont été supprimés. Les factures émises sont conservées anonymement le temps imposé par la loi.")
+            return redirect("home")
+    return render(request, "customer_portal/privacy.html", {"form": form})
+
+
+@login_required(login_url="customer_portal:login")
+def privacy_export(request):
+    payload = json.dumps(export_personal_data(request.user), ensure_ascii=False, indent=2)
+    response = HttpResponse(payload, content_type="application/json; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="weska-ink-mes-donnees-{timezone.localdate():%Y-%m-%d}.json"'
     return response

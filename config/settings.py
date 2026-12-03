@@ -177,6 +177,7 @@ if WESKA_EMAIL_DELIVERY not in {"immediate", "worker"}:
 WESKA_JOB_INTERVALS = {
     "expire_reservations": int(os.environ.get("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", "300")),
     "send_notification_emails": int(os.environ.get("WESKA_JOB_SEND_EMAILS_SECONDS", "60")),
+    "purge_personal_data": int(os.environ.get("WESKA_JOB_PURGE_SECONDS", str(24 * 3600))),
 }
 WESKA_RELEASE = os.environ.get("WESKA_RELEASE", "dev")
 # Optional shared secret giving monitoring tools the detailed /sante/ report.
@@ -198,7 +199,11 @@ LOGGING = {
         "text": {"format": "{levelname} {asctime} {name}: {message}", "style": "{"},
         "json": {"()": "core.logging.JsonFormatter"},
     },
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json" if LOG_FORMAT == "json" else "text"}},
+    "handlers": {"console": {
+        "class": "logging.StreamHandler",
+        "formatter": "json" if LOG_FORMAT == "json" else "text",
+        "level": "CRITICAL" if TESTING else "NOTSET",
+    }},
     "root": {"handlers": ["console"], "level": "CRITICAL" if TESTING else os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
     "loggers": {"axes": {"level": os.environ.get("AXES_LOG_LEVEL", "WARNING")}},
 }

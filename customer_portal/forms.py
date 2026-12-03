@@ -62,3 +62,18 @@ class CustomerPasswordResetForm(PasswordResetForm):
             customer_profiles__isnull=False,
         ).distinct()
         return (user for user in users if user.has_usable_password())
+
+
+class AccountDeletionForm(forms.Form):
+    password = forms.CharField(label="Mot de passe actuel", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+    confirm = forms.BooleanField(label="Je comprends que la suppression est définitive.")
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Mot de passe incorrect.")
+        return password
