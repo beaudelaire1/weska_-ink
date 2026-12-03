@@ -1,4 +1,4 @@
-{% load money %}
+{% load money icons %}
 <div id="cart-contents" class="cart-contents{% if not cart.items %} is-empty{% endif %}">
 {% if cart.items %}
   <div class="cart-lines" aria-label="Articles du panier">
@@ -12,16 +12,16 @@
         {% if line.at_max %}<p class="cart-line-note">Tout le stock disponible est dans ton panier.</p>{% elif line.available <= 3 %}<p class="cart-line-note">Plus que {{ line.available }} en stock.</p>{% endif %}
       </div>
       <div class="qty-stepper" role="group" aria-label="Quantité de {{ line.product.name }}">
-        <form method="post" action="{% url 'orders:cart_update' line.product.id %}" hx-post="{% url 'orders:cart_update' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML" hx-disabled-elt="find button">{% csrf_token %}<input type="hidden" name="quantity" value="{{ line.quantity|add:'-1' }}"><button type="submit" aria-label="Retirer un {{ line.product.name }}">−</button></form>
+        <form method="post" action="{% url 'orders:cart_update' line.product.id %}" hx-post="{% url 'orders:cart_update' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML" hx-disabled-elt="find button">{% csrf_token %}<input type="hidden" name="quantity" value="{{ line.quantity|add:'-1' }}"><button type="submit" aria-label="Retirer un {{ line.product.name }}">{% icon "minus" %}</button></form>
         <output aria-live="polite">{{ line.quantity }}</output>
-        <form method="post" action="{% url 'orders:cart_update' line.product.id %}" hx-post="{% url 'orders:cart_update' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML" hx-disabled-elt="find button">{% csrf_token %}<input type="hidden" name="quantity" value="{{ line.quantity|add:'1' }}"><button type="submit" aria-label="Ajouter un {{ line.product.name }}"{% if line.at_max %} disabled{% endif %}>+</button></form>
+        <form method="post" action="{% url 'orders:cart_update' line.product.id %}" hx-post="{% url 'orders:cart_update' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML" hx-disabled-elt="find button">{% csrf_token %}<input type="hidden" name="quantity" value="{{ line.quantity|add:'1' }}"><button type="submit" aria-label="Ajouter un {{ line.product.name }}"{% if line.at_max %} disabled{% endif %}>{% icon "plus" %}</button></form>
       </div>
       <strong class="cart-line-total">{{ line.line_total_cents|money }}</strong>
-      <form class="cart-line-remove" method="post" action="{% url 'orders:cart_remove' line.product.id %}" hx-post="{% url 'orders:cart_remove' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML">{% csrf_token %}<button type="submit" class="text-button">Retirer<span class="visually-hidden"> {{ line.product.name }}</span></button></form>
+      <form class="cart-line-remove" method="post" action="{% url 'orders:cart_remove' line.product.id %}" hx-post="{% url 'orders:cart_remove' line.product.id %}" hx-target="#cart-contents" hx-swap="outerHTML">{% csrf_token %}<button type="submit" class="text-button">{% icon "trash-2" %}Retirer<span class="visually-hidden"> {{ line.product.name }}</span></button></form>
     </article>
     {% endfor %}
   </div>
-  <aside class="cart-summary" aria-labelledby="cart-summary-title">
+  <aside class="cart-summary glass-panel" aria-labelledby="cart-summary-title">
     <h2 id="cart-summary-title">Récapitulatif</h2>
     <dl>
       <div><dt>Sous-total · {{ cart.count }} article{{ cart.count|pluralize }}</dt><dd>{{ cart.total|money }}</dd></div>
@@ -30,20 +30,21 @@
     </dl>
     <div class="cart-summary-total"><span>Total</span><strong>{{ cart.total|money }}</strong></div>
     <p class="cart-summary-note">{% if delivery_from_cents is not None %}Hors livraison : tu choisis le mode de remise à l'étape suivante.{% else %}Tu choisis le mode de remise à l'étape suivante.{% endif %}</p>
-    <a class="button button-dark button-wide" href="{% url 'orders:checkout' %}">Valider ma commande</a>
+    <a class="button button-dark button-wide button-lg" href="{% url 'orders:checkout' %}">Valider ma commande {% icon "arrow-right" %}</a>
     <ul class="cart-reassurance">
-      {% if card_payment %}<li>Paiement sécurisé par carte, via Stripe</li>{% endif %}
-      <li>Stock réservé pour toi dès la validation</li>
-      <li>Notice de pose et précautions sur chaque fiche</li>
+      {% if card_payment %}<li>{% icon "lock" %}Paiement sécurisé par carte, via Stripe</li>{% endif %}
+      <li>{% icon "shield-check" %}Stock réservé pour toi dès la validation</li>
+      <li>{% icon "info" %}Notice de pose et précautions sur chaque fiche</li>
     </ul>
     <a class="continue-link" href="{% url 'catalog:list' %}">Continuer mes achats</a>
   </aside>
 {% else %}
-  <div class="cart-empty">
+  <div class="cart-empty glass-panel">
+    <span class="glass-badge">{% icon "shopping-bag" %}</span>
     <h2>Ton panier est vide.</h2>
     <p>Ajoute un motif depuis la boutique pour commencer ta commande.</p>
     <a class="button button-dark" href="{% url 'catalog:list' %}">Voir les motifs</a>
   </div>
 {% endif %}
 </div>
-{% if oob_indicator %}{% include "orders/partials/mini_cart.html" with oob=True %}{% endif %}
+{% if oob_indicator %}{% include "orders/partials/mini_cart.html" with oob=True count=cart.count %}{% endif %}

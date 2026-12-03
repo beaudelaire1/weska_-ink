@@ -23,14 +23,10 @@
       <article class="customer-order">
         <div class="customer-order-head"><div><span class="eyebrow">EFFACEMENT</span><h2>Supprimer mon compte</h2></div></div>
         <p>Ton compte, tes coordonnées et tes notifications sont supprimés. Les factures déjà émises sont conservées dix ans, comme l'impose la loi, et les commandes restent dans la comptabilité sans tes coordonnées. La suppression est impossible tant qu'une commande est en cours.</p>
-        <form method="post" class="customer-form" novalidate>
+        <form method="post" class="glass-panel glass-form glass-form-inset" data-submit-once novalidate>
           {% csrf_token %}
-          {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
-          <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>{{ form.password }}
-          {% if form.password.errors %}<div class="form-errors">{{ form.password.errors }}</div>{% endif %}
-          <label class="checkbox-line">{{ form.confirm }} {{ form.confirm.label }}</label>
-          {% if form.confirm.errors %}<div class="form-errors">{{ form.confirm.errors }}</div>{% endif %}
-          <button class="button button-dark" type="submit">Supprimer définitivement mon compte</button>
+          {{ form }}
+          <button class="button button-dark button-wide" type="submit">Supprimer définitivement mon compte</button>
         </form>
       </article>
     </div>

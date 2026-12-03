@@ -1,4 +1,4 @@
-{% load static money %}
+{% load static money icons %}
 <!doctype html>
 <html lang="fr">
 <head>
@@ -7,12 +7,12 @@
   <meta name="theme-color" content="#f6f0e8">
   <meta name="description" content="{% block meta_description %}Tatouages temporaires dessinés pour durer le temps d'une histoire. Découvrez WESKA INK, boutique indépendante en Guyane.{% endblock %}">
   <title>{% block title %}Tatouages temporaires · WESKA INK{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-12-03-parcours">
+  <link rel="preload" href="{% static 'vendor/fonts/files/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'vendor/fonts/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=2026-12-03-premium">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}?v=2026-12-03-premium">
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
-  <script src="{% static 'js/site.js' %}?v=2026-12-03-parcours" defer></script>
+  <script src="{% static 'js/site.js' %}?v=2026-12-03-premium" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -30,11 +30,12 @@
       {% if request.user.is_staff %}<a href="{% url 'backoffice:dashboard' %}">Administration</a>{% endif %}
     </nav>
     <div class="header-actions">
-      <a class="icon-link" href="{% url 'catalog:list' %}" aria-label="Rechercher"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg></a>
-      <a class="cart-link" id="cart-indicator" href="{% url 'orders:cart' %}" aria-label="Panier, {{ cart_count }} article{{ cart_count|pluralize }}"><span>Panier</span><b data-cart-count>{{ cart_count }}</b></a>
+      <a class="header-icon" href="{% url 'catalog:list' %}" aria-label="Rechercher un motif">{% icon "search" %}</a>
+      <a class="header-icon" href="{% url 'customer_portal:home' %}" aria-label="{% if request.user.is_authenticated %}Mon compte{% else %}Espace client{% endif %}">{% icon "user" %}</a>
+      {% include "orders/partials/mini_cart.html" with count=cart_count %}
     </div>
   </header>
-  {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<div class="toast toast-{{ message.tags }}" data-toast>{{ message }}<button type="button" aria-label="Fermer" data-dismiss>×</button></div>{% endfor %}</div>{% endif %}
+  {% if messages %}<div class="toast-stack" aria-live="polite">{% for message in messages %}<div class="toast toast-{{ message.tags }}" data-toast>{{ message }}<button type="button" aria-label="Fermer" data-dismiss>{% icon "x" %}</button></div>{% endfor %}</div>{% endif %}
   <main id="contenu">{% block content %}{% endblock %}</main>
   <div class="cart-drawer" data-cart-drawer hidden>
     <div class="cart-drawer-backdrop" data-drawer-close></div>

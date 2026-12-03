@@ -1,0 +1,3 @@
+arrow-left arrow-right check chevron-down circle-alert clock credit-card info lock log-out mail
+map-pin menu minus package phone plus search shield-check shopping-bag sliders-horizontal store
+trash-2 truck user x

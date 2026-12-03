@@ -187,7 +187,7 @@ class HomePageTests(TestCase):
         self.assertContains(response, "1 motif")
         self.assertNotContains(response, "Brouillon")
         # No photo yet: an honest placeholder, never a drawing presented as the product.
-        self.assertContains(response, "Photo à venir")
+        self.assertContains(response, "Visuel à venir")
         self.assertNotContains(response, "images/flash-")
         # Without delivery zones nor Stripe, the page does not promise them.
         self.assertNotContains(response, "Livraison en Guyane")
@@ -215,3 +215,35 @@ class ErrorPageTests(TestCase):
         response = self.client.get("/cette-page-n-existe-pas/")
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "Cette page n'existe pas.", status_code=404, html=False)
+
+
+class InterfaceComponentTests(TestCase):
+    def test_icon_tag_uses_the_vendored_sprite(self):
+        from django.template import Context, Template
+
+        html = Template('{% load icons %}{% icon "shopping-bag" %}').render(Context())
+        self.assertIn('aria-hidden="true"', html)
+        self.assertIn("vendor/lucide/sprite.svg#shopping-bag", html)
+
+    @override_settings(DEBUG=True)
+    def test_unknown_icon_fails_loudly_in_debug(self):
+        from django.template import Context, Template, TemplateSyntaxError
+
+        with self.assertRaises(TemplateSyntaxError):
+            Template('{% load icons %}{% icon "does-not-exist" %}').render(Context())
+
+    def test_storefront_forms_share_the_glass_field_markup(self):
+        for name in ("contact", "customer_portal:login", "customer_portal:signup"):
+            response = self.client.get(reverse(name))
+            self.assertContains(response, 'class="glass-panel', msg_prefix=name)
+            self.assertContains(response, 'class="form-control"', msg_prefix=name)
+
+    def test_contact_errors_are_rendered_next_to_fields(self):
+        response = self.client.post(reverse("contact"), {"full_name": "", "email": "x"})
+        self.assertContains(response, 'class="form-field form-field-text has-error"')
+        self.assertContains(response, 'class="form-error"')
+
+    def test_empty_cart_badge_is_hidden(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'class="cart-button"')
+        self.assertContains(response, "data-cart-count hidden>0</b>")

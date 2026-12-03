@@ -2,6 +2,8 @@ import unicodedata
 
 from django import forms
 
+from core.form_rendering import StorefrontFormMixin
+
 from .models import DeliveryZone, Order
 
 
@@ -10,7 +12,7 @@ def normalize_commune(value):
     return "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(char)).strip()
 
 
-class CheckoutForm(forms.Form):
+class CheckoutForm(StorefrontFormMixin, forms.Form):
     full_name = forms.CharField(label="Nom complet", max_length=160, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     phone = forms.CharField(label="Téléphone", max_length=40, required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
@@ -23,6 +25,8 @@ class CheckoutForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["delivery_zone"].queryset = DeliveryZone.objects.filter(is_active=True)
+        for name in ("delivery_zone", "shipping_address", "shipping_postal_code", "shipping_city"):
+            self.fields[name].required_for_delivery = True  # not labelled "facultatif" (see forms/field.html)
         if not self.fields["delivery_zone"].queryset.exists():
             self.fields["fulfillment"].choices = [(Order.Fulfillment.PICKUP, "Retrait")]
 

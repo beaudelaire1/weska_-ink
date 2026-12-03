@@ -1,53 +1,55 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money icons %}
 {% block title %}Coordonnées · Commande WESKA INK{% endblock %}
 {% block content %}
 <div class="shop-page">
   {% include "orders/partials/steps.html" with step=2 %}
   <header class="shop-page-head"><h1>Tes coordonnées</h1></header>
   <div class="checkout-grid">
-    <details class="checkout-summary-mobile">
+    <details class="checkout-summary-mobile glass-panel">
       <summary><span>Récapitulatif · {{ cart.count }} article{{ cart.count|pluralize }}</span><strong data-checkout-total>{{ cart.total|money }}</strong></summary>
       {% include "orders/partials/checkout_lines.html" %}
     </details>
-    <form method="post" class="checkout-form" data-submit-once novalidate>
+    <form method="post" class="checkout-form glass-panel glass-form" data-submit-once novalidate>
       {% csrf_token %}
-      {% if form.errors %}<div class="form-errors" role="alert">{% if form.non_field_errors %}{{ form.non_field_errors|join:" " }}{% else %}Vérifie les champs signalés ci-dessous.{% endif %}</div>{% endif %}
-      <fieldset>
-        <legend>Contact</legend>
-        <div class="field-grid">
-          <div class="field field-wide"><label for="id_full_name">Nom complet</label>{{ form.full_name }}{{ form.full_name.errors }}</div>
-          <div class="field"><label for="id_email">Adresse e-mail</label>{{ form.email }}<small class="field-help">Pour la confirmation et le suivi de commande.</small>{{ form.email.errors }}</div>
-          <div class="field"><label for="id_phone">Téléphone <span class="optional">facultatif</span></label>{{ form.phone }}{{ form.phone.errors }}</div>
-        </div>
+      {% include "forms/non_field_errors.html" with summary="Vérifie les champs signalés ci-dessous." %}
+      <fieldset class="form-section">
+        <legend>{% icon "user" %} Contact</legend>
+        {{ form.full_name.as_field_group }}
+        <div class="form-row">{{ form.email.as_field_group }}{{ form.phone.as_field_group }}</div>
+        <p class="form-note">{% icon "mail" %}<span>La confirmation et le suivi de commande arrivent à cette adresse.</span></p>
       </fieldset>
-      <fieldset>
-        <legend>Mode de remise</legend>
-        <div class="fulfillment-options">
+      <fieldset class="form-section">
+        <legend>{% icon "package" %} Mode de remise</legend>
+        <div class="choice-cards">
           {% for radio in form.fulfillment %}
-          <label class="fulfillment-option">
+          <label class="choice-card">
             {{ radio.tag }}
-            <span class="fulfillment-text">
+            <span class="choice-card-icon">{% if radio.data.value == "PICKUP" %}{% icon "store" %}{% else %}{% icon "truck" %}{% endif %}</span>
+            <span class="choice-card-text">
               {% if radio.data.value == "PICKUP" %}<b>Retrait</b><small>{{ pickup_instructions }}</small>{% else %}<b>Livraison</b><small>Dans les communes desservies, tarif selon la zone.</small>{% endif %}
             </span>
-            <span class="fulfillment-price">{% if radio.data.value == "PICKUP" %}Gratuit{% elif delivery_from_cents is not None %}dès {{ delivery_from_cents|money }}{% endif %}</span>
+            <span class="choice-card-price">{% if radio.data.value == "PICKUP" %}Gratuit{% elif delivery_from_cents is not None %}dès {{ delivery_from_cents|money }}{% endif %}</span>
           </label>
           {% endfor %}
         </div>
-        {{ form.fulfillment.errors }}
+        {% for error in form.fulfillment.errors %}<small class="form-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}
         {% if form.delivery_zone.field.queryset.exists %}
-        <div class="field-grid delivery-fields" hidden>
-          <div class="field field-wide"><label for="id_delivery_zone">Zone de livraison</label><select name="delivery_zone" id="id_delivery_zone"><option value="">Choisir une zone</option>{% for zone in form.delivery_zone.field.queryset %}<option value="{{ zone.pk }}" data-fee="{{ zone.fee_cents }}"{% if form.delivery_zone.value|stringformat:'s' == zone.pk|stringformat:'s' %} selected{% endif %}>{{ zone.name }} ({{ zone.communes }}) · {{ zone.fee_cents|money }}</option>{% endfor %}</select>{{ form.delivery_zone.errors }}</div>
-          <div class="field field-wide"><label for="id_shipping_address">Adresse</label>{{ form.shipping_address }}{{ form.shipping_address.errors }}</div>
-          <div class="field"><label for="id_shipping_postal_code">Code postal</label>{{ form.shipping_postal_code }}{{ form.shipping_postal_code.errors }}</div>
-          <div class="field"><label for="id_shipping_city">Commune</label>{{ form.shipping_city }}{{ form.shipping_city.errors }}</div>
+        <div class="delivery-fields" hidden>
+          <div class="form-field form-field-select{% if form.delivery_zone.errors %} has-error{% endif %}">
+            <label class="form-label" for="id_delivery_zone">Zone de livraison</label>
+            <div class="form-control"><select name="delivery_zone" id="id_delivery_zone"{% if form.delivery_zone.errors %} aria-invalid="true"{% endif %}><option value="">Choisir une zone</option>{% for zone in form.delivery_zone.field.queryset %}<option value="{{ zone.pk }}" data-fee="{{ zone.fee_cents }}"{% if form.delivery_zone.value|stringformat:'s' == zone.pk|stringformat:'s' %} selected{% endif %}>{{ zone.name }} ({{ zone.communes }}) · {{ zone.fee_cents|money }}</option>{% endfor %}</select></div>
+            {% for error in form.delivery_zone.errors %}<small class="form-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}
+          </div>
+          {{ form.shipping_address.as_field_group }}
+          <div class="form-row">{{ form.shipping_postal_code.as_field_group }}{{ form.shipping_city.as_field_group }}</div>
         </div>
         {% endif %}
       </fieldset>
-      <button class="button button-dark button-wide button-lg" type="submit">{% if card_payment %}Continuer vers le paiement{% else %}Enregistrer ma commande{% endif %}</button>
+      <button class="button button-dark button-wide button-lg" type="submit">{% icon "lock" %} {% if card_payment %}Continuer vers le paiement{% else %}Enregistrer ma commande{% endif %}</button>
       <p class="secure-note">{% if card_payment %}Tu seras redirigé vers la page de paiement sécurisée Stripe. Ton stock est réservé dès cette étape.{% else %}Ton stock est réservé dès l'enregistrement de la commande.{% endif %}</p>
     </form>
-    <aside class="checkout-summary" aria-labelledby="checkout-summary-title">
+    <aside class="checkout-summary glass-panel" aria-labelledby="checkout-summary-title">
       <h2 id="checkout-summary-title">Récapitulatif</h2>
       {% include "orders/partials/checkout_lines.html" %}
       <a class="continue-link" href="{% url 'orders:cart' %}">Modifier le panier</a>

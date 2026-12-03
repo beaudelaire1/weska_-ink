@@ -1,7 +1,9 @@
 from django import forms
 
+from .form_rendering import StorefrontFormMixin
 
-class ContactForm(forms.Form):
+
+class ContactForm(StorefrontFormMixin, forms.Form):
     full_name = forms.CharField(
         label="Nom",
         max_length=160,
@@ -13,7 +15,7 @@ class ContactForm(forms.Form):
         widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "toi@exemple.fr"}),
     )
     phone = forms.CharField(
-        label="Téléphone (facultatif)",
+        label="Téléphone",
         max_length=40,
         required=False,
         widget=forms.TelInput(attrs={"autocomplete": "tel", "placeholder": "+594 …"}),

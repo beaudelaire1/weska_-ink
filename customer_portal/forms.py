@@ -2,17 +2,19 @@ import hashlib
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from core.form_rendering import StorefrontFormMixin
 
-class CustomerSignupForm(forms.Form):
-    full_name = forms.CharField(label="Nom complet", max_length=160)
-    email = forms.EmailField(label="Adresse e-mail", max_length=254)
-    phone = forms.CharField(label="Téléphone", max_length=40, required=False)
-    password1 = forms.CharField(label="Mot de passe", widget=forms.PasswordInput, strip=False)
-    password2 = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput, strip=False)
+
+class CustomerSignupForm(StorefrontFormMixin, forms.Form):
+    full_name = forms.CharField(label="Nom complet", max_length=160, widget=forms.TextInput(attrs={"autocomplete": "name"}))
+    email = forms.EmailField(label="Adresse e-mail", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+    phone = forms.CharField(label="Téléphone", max_length=40, required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
+    password1 = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}), strip=False)
+    password2 = forms.CharField(label="Confirmer le mot de passe", widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}), strip=False)
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -42,16 +44,16 @@ class CustomerSignupForm(forms.Form):
         return f"client-{digest}"
 
 
-class EmailForm(forms.Form):
-    email = forms.EmailField(label="Adresse e-mail")
+class EmailForm(StorefrontFormMixin, forms.Form):
+    email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
 
 
-class CustomerLoginForm(forms.Form):
-    email = forms.EmailField(label="Adresse e-mail")
-    password = forms.CharField(label="Mot de passe", widget=forms.PasswordInput, strip=False)
+class CustomerLoginForm(StorefrontFormMixin, forms.Form):
+    email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
+    password = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}), strip=False)
 
 
-class CustomerPasswordResetForm(PasswordResetForm):
+class CustomerPasswordResetForm(StorefrontFormMixin, PasswordResetForm):
     def get_users(self, email):
         user_model = get_user_model()
         users = user_model.objects.filter(
@@ -64,7 +66,11 @@ class CustomerPasswordResetForm(PasswordResetForm):
         return (user for user in users if user.has_usable_password())
 
 
-class AccountDeletionForm(forms.Form):
+class CustomerSetPasswordForm(StorefrontFormMixin, SetPasswordForm):
+    pass
+
+
+class AccountDeletionForm(StorefrontFormMixin, forms.Form):
     password = forms.CharField(label="Mot de passe actuel", strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
     confirm = forms.BooleanField(label="Je comprends que la suppression est définitive.")
 

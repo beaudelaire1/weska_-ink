@@ -1,2 +1,2 @@
-{# Product thumbnail: the real photo, or a neutral monogram when no photo has been uploaded. #}
-{% if product.image %}<img src="{{ product.image.url }}" alt="" loading="lazy">{% else %}<span class="thumb-monogram" aria-hidden="true">{{ product.name|first|upper }}</span>{% endif %}
+{# Product thumbnail: the real photo, or the brand colour field used everywhere a photo is still missing. #}
+{% if product.image %}<img src="{{ product.image.url }}" alt="" loading="lazy">{% else %}<span class="visual-placeholder" aria-hidden="true"></span>{% endif %}

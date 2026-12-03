@@ -1,6 +1,6 @@
 {% if request.htmx %}<p class="catalog-count" id="catalog-count" hx-swap-oob="true" aria-live="polite">{{ products|length }} motif{{ products|length|pluralize }}</p>{% endif %}
 {% if products %}
-<div class="product-grid">{% for product in products %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
+<div class="card-grid">{% for product in products %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
 {% else %}
 <div class="empty-block">
   <h2>Aucun motif ne correspond.</h2>

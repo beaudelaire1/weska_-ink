@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money icons %}
 {% block title %}{% if active_collection %}{{ active_collection.name }} · {% endif %}Boutique · WESKA INK{% endblock %}
 {% block meta_description %}{% if active_collection.description %}{{ active_collection.description }}{% else %}Tous les tatouages temporaires WESKA INK, à commander en ligne en Guyane.{% endif %}{% endblock %}
 {% block content %}
@@ -9,8 +9,8 @@
     <h1>{% if active_collection %}{{ active_collection.name }}{% else %}La boutique{% endif %}</h1>
     <p>{% if active_collection.description %}{{ active_collection.description }}{% else %}Tatouages temporaires à poser toi-même. Dimensions, tenue et notice sur chaque fiche.{% endif %}</p>
   </header>
-  <form class="catalog-filters" method="get" action="{% url 'catalog:list' %}" hx-get="{% url 'catalog:list' %}" hx-target="#product-grid" hx-push-url="true" hx-indicator="#product-grid" hx-trigger="change, keyup changed delay:350ms from:input[name=q]">
-    <div class="search-field"><label class="visually-hidden" for="catalog-search">Chercher un motif</label><input id="catalog-search" name="q" type="search" value="{{ query }}" placeholder="Chercher un motif" autocomplete="off"></div>
+  <form class="catalog-filters glass-panel" method="get" action="{% url 'catalog:list' %}" hx-get="{% url 'catalog:list' %}" hx-target="#product-grid" hx-push-url="true" hx-indicator="#product-grid" hx-trigger="change, keyup changed delay:350ms from:input[name=q]">
+    <div class="search-field">{% icon "search" %}<label class="visually-hidden" for="catalog-search">Chercher un motif</label><input id="catalog-search" name="q" type="search" value="{{ query }}" placeholder="Chercher un motif" autocomplete="off"></div>
     <div class="filter-chips" role="radiogroup" aria-label="Collection">
       <label class="chip"><input type="radio" name="collection" value="" {% if not selected_collection %}checked{% endif %}><span>Tout</span></label>
       {% for collection in collections %}<label class="chip"><input type="radio" name="collection" value="{{ collection.id }}" {% if selected_collection == collection.id|stringformat:'s' %}checked{% endif %}><span>{{ collection.name }}</span></label>{% endfor %}

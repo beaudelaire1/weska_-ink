@@ -1,64 +1,30 @@
 {% extends "base.html" %}
+{% load icons %}
 {% block title %}Contact · WESKA INK{% endblock %}
 {% block content %}
-<section class="contact-page" aria-labelledby="contact-title">
-  <header class="contact-intro">
-    <h1 id="contact-title">Contact</h1>
-    <p>Une question sur ta commande, un motif ou la pose de ton tattoo ? Raconte-nous. Une vraie personne de l’équipe te répondra à l’adresse indiquée.</p>
-    <div class="contact-reassurance">
-      <p><strong>Une question sur une commande ?</strong><br>Ajoute son numéro (il commence par WI-) à ton message.</p>
-    </div>
-  </header>
+<section class="glass-stage contact-page" aria-labelledby="contact-title">
+  <div class="auth-intro contact-intro">
+    <p class="kicker">Contact</p>
+    <h1 id="contact-title">Une question&nbsp;? Écris-nous.</h1>
+    <p class="auth-lede">Commande, motif, pose ou tenue : une personne de l'équipe te répond à l'adresse que tu indiques.</p>
+    <ul class="contact-points">
+      <li>{% icon "package" %}<span><strong>Une commande en cours&nbsp;?</strong> Ajoute son numéro (il commence par WI-) dans ton message.</span></li>
+      <li>{% icon "info" %}<span><strong>Pose et tenue</strong> : la <a href="{% url 'faq' %}">FAQ</a> répond aux questions les plus fréquentes.</span></li>
+    </ul>
+  </div>
 
-  <div class="contact-card">
-    <div class="contact-card-content">
-      <div class="contact-card-heading">
-        <h2 id="contact-form-title">Qu’est-ce qui t’amène&nbsp;?</h2>
-        <p>Les champs marqués d’un astérisque sont nécessaires.</p>
-      </div>
-
-      <form method="post" class="contact-form" aria-labelledby="contact-form-title">
-        {% csrf_token %}
-        {% if form.non_field_errors %}<div class="contact-form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-        {{ form.website }}
-
-        <div class="contact-form-grid">
-          <div class="contact-form-field{% if form.full_name.errors %} has-error{% endif %}">
-            <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span aria-hidden="true">*</span></label>
-            {{ form.full_name }}
-            {% for error in form.full_name.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
-          </div>
-          <div class="contact-form-field{% if form.email.errors %} has-error{% endif %}">
-            <label for="{{ form.email.id_for_label }}">{{ form.email.label }} <span aria-hidden="true">*</span></label>
-            {{ form.email }}
-            {% for error in form.email.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
-          </div>
-          <div class="contact-form-field{% if form.phone.errors %} has-error{% endif %}">
-            <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
-            {{ form.phone }}
-            {% for error in form.phone.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
-          </div>
-          <div class="contact-form-field{% if form.subject.errors %} has-error{% endif %}">
-            <label for="{{ form.subject.id_for_label }}">{{ form.subject.label }} <span aria-hidden="true">*</span></label>
-            {{ form.subject }}
-            {% for error in form.subject.errors %}<small class="contact-field-error">{{ error }}</small>{% endfor %}
-          </div>
-        </div>
-
-        <div class="contact-form-field contact-message-field{% if form.message.errors %} has-error{% endif %}">
-          <label for="{{ form.message.id_for_label }}">{{ form.message.label }} <span aria-hidden="true">*</span></label>
-          {{ form.message }}
-          <div class="contact-field-meta">
-            {% for error in form.message.errors %}<small class="contact-field-error">{{ error }}</small>{% empty %}<small>Quelques lignes nous aideront à te répondre au mieux.</small>{% endfor %}
-          </div>
-        </div>
-
-        <div class="contact-form-footer">
-          <p class="contact-form-note">Tes coordonnées servent uniquement à répondre à ta demande. Elles ne sont pas ajoutées à une liste promotionnelle.</p>
-          <button class="contact-submit" type="submit"><span>Envoyer mon message</span><b aria-hidden="true">→</b></button>
-        </div>
-      </form>
-    </div>
+  <div class="glass-panel contact-panel">
+    <h2 class="glass-title" id="contact-form-title">Ton message</h2>
+    <form method="post" class="glass-form" aria-labelledby="contact-form-title" data-submit-once novalidate>
+      {% csrf_token %}
+      {% include "forms/non_field_errors.html" %}
+      {{ form.website }}
+      <div class="form-row">{{ form.full_name.as_field_group }}{{ form.email.as_field_group }}</div>
+      <div class="form-row">{{ form.phone.as_field_group }}{{ form.subject.as_field_group }}</div>
+      {{ form.message.as_field_group }}
+      <p class="form-note">{% icon "lock" %}<span>Tes coordonnées servent uniquement à répondre à ta demande. Elles ne sont ajoutées à aucune liste promotionnelle.</span></p>
+      <button class="button button-dark button-wide button-lg" type="submit">Envoyer mon message {% icon "arrow-right" %}</button>
+    </form>
   </div>
 </section>
 {% endblock %}

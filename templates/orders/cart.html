@@ -9,7 +9,7 @@
   {% if suggestions %}
   <section class="cart-suggestions" aria-labelledby="cart-suggestions-title">
     <h2 id="cart-suggestions-title">Pour commencer</h2>
-    <div class="product-grid">{% for product in suggestions %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
+    <div class="card-grid">{% for product in suggestions %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
   </section>
   {% endif %}
 </div>

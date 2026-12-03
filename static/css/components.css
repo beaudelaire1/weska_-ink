@@ -1,0 +1,488 @@
+/* ==========================================================================
+   WESKA INK · composants partagés
+   Chargé après site.css. Un seul endroit pour : polices, icônes, surfaces
+   en verre (glassmorphism), formulaires, bouton panier, cartes produit.
+   Couleurs de la charte : crème #F6F0E8, noir chaud #171312, nude #D9C2AE,
+   brun #765344, cuivre #B77B61, rose poudré #C98F91.
+   ========================================================================== */
+
+:root {
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: var(--sans);
+  --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+
+  --copper: #b77b61;
+  --rose: #c98f91;
+  --danger: #a2402d;
+
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+
+  /* Verre : une surface translucide, floutée, bordée d'un liseré clair. */
+  --glass-bg: rgb(255 251 246 / .46);
+  --glass-bg-solid: rgb(255 251 246 / .9);
+  --glass-border: rgb(255 255 255 / .72);
+  --glass-edge: rgb(118 83 68 / .14);
+  --glass-blur: blur(24px) saturate(165%);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .85),
+    0 32px 64px -32px rgb(23 19 18 / .32),
+    0 10px 28px -14px rgb(118 83 68 / .22);
+
+  --field-bg: rgb(255 255 255 / .5);
+  --field-bg-focus: rgb(255 255 255 / .86);
+  --field-border: rgb(118 83 68 / .22);
+  --field-ring: 0 0 0 4px rgb(183 123 97 / .2);
+}
+
+/* Lumière d'ambiance derrière toutes les pages : les surfaces en verre ont quelque chose à flouter. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(40% 50% at 0% 10%, rgb(201 143 145 / .22), transparent 70%),
+    radial-gradient(36% 46% at 100% 30%, rgb(183 123 97 / .18), transparent 70%),
+    radial-gradient(50% 50% at 60% 100%, rgb(217 194 174 / .45), transparent 70%);
+}
+/* Mot-symbole : « INK » plus léger et légèrement détaché. */
+.wordmark { letter-spacing: -.05em }
+.wordmark span { margin-left: .14em; font-weight: 400 }
+
+body { position: relative; isolation: isolate; font-family: var(--sans); font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased }
+
+/* --------------------------------------------------------------------------
+   Icônes (sprite Lucide, {% icon %})
+   -------------------------------------------------------------------------- */
+.icon {
+  width: 1.25em; height: 1.25em; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+  vertical-align: -.25em;
+}
+
+/* --------------------------------------------------------------------------
+   Boutons : même rayon partout
+   -------------------------------------------------------------------------- */
+.button { border-radius: var(--radius-pill) }
+.button .icon { width: 18px; height: 18px }
+.button-wide { width: 100% }
+
+/* --------------------------------------------------------------------------
+   Scène et surfaces en verre
+   -------------------------------------------------------------------------- */
+.glass-stage {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--paper);
+}
+.glass-stage::before {
+  content: ""; position: absolute; inset: -15%; z-index: -1;
+  background:
+    radial-gradient(34% 40% at 8% 20%, rgb(201 143 145 / .8), transparent 70%),
+    radial-gradient(30% 38% at 94% 10%, rgb(183 123 97 / .7), transparent 70%),
+    radial-gradient(40% 46% at 70% 96%, rgb(217 194 174 / .95), transparent 70%),
+    radial-gradient(26% 32% at 24% 92%, rgb(118 83 68 / .38), transparent 70%),
+    radial-gradient(22% 26% at 58% 40%, rgb(201 143 145 / .35), transparent 70%);
+  filter: blur(30px);
+  animation: aurora 26s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  from { transform: translate3d(-2%, -1%, 0) scale(1) }
+  to   { transform: translate3d(2%, 2%, 0) scale(1.06) }
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel { background: var(--glass-bg-solid) }
+}
+
+.glass-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px; border-radius: var(--radius-pill);
+  font-size: 12px; font-weight: 600; letter-spacing: .01em; color: var(--ink);
+  background: rgb(255 251 246 / .62);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / .65);
+}
+.glass-chip-warm { color: #fff; background: rgb(118 83 68 / .72); border-color: rgb(255 255 255 / .25) }
+
+.glass-title { margin: 0 0 22px; font: 500 clamp(28px, 3vw, 34px)/1.1 var(--serif); letter-spacing: -.01em; color: var(--ink) }
+.glass-text { margin: 0 0 24px; color: var(--ink-soft); font-size: 15px; line-height: 1.6 }
+.glass-badge {
+  display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 20px;
+  border-radius: 16px; background: var(--ink); color: var(--paper);
+}
+.glass-badge .icon { width: 24px; height: 24px }
+.glass-foot {
+  display: grid; gap: 6px; margin-top: 26px; padding-top: 20px;
+  border-top: 1px solid var(--glass-edge); color: var(--muted); font-size: 14px;
+}
+.glass-foot p { margin: 0 }
+.glass-foot a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: rgb(183 123 97 / .6); text-underline-offset: 4px }
+.glass-foot a:hover { text-decoration-color: var(--ink) }
+
+.kicker { margin: 0 0 18px; color: var(--brown); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase }
+
+/* --------------------------------------------------------------------------
+   Formulaires (templates/forms/field.html)
+   -------------------------------------------------------------------------- */
+.glass-form { display: grid; gap: 18px; align-content: start }
+.glass-panel.glass-form { padding: clamp(22px, 3.4vw, 40px) }
+.glass-form-inset { margin-top: 20px; border-radius: var(--radius-lg); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8) }
+
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+.form-field { display: grid; gap: 8px; align-content: start; min-width: 0; margin: 0 }
+.form-label { color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: .01em }
+.form-optional { margin-left: 4px; color: var(--muted); font-size: 12px; font-weight: 400 }
+
+.form-control input:not([type=checkbox]):not([type=radio]),
+.form-control select,
+.form-control textarea,
+.search-field input,
+.price-range input,
+.sort-select select {
+  width: 100%; min-height: 52px; margin: 0; padding: 14px 16px;
+  font: inherit; font-size: 16px; line-height: 1.3; color: var(--ink);
+  background: var(--field-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 2px rgb(23 19 18 / .05), 0 1px 0 rgb(255 255 255 / .7);
+  appearance: none;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.form-control textarea { min-height: 160px; resize: vertical; line-height: 1.55 }
+.form-control select,
+.sort-select select {
+  padding-right: 44px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23765344' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 16px center;
+}
+.form-control :is(input, select, textarea)::placeholder,
+.search-field input::placeholder { color: rgb(23 19 18 / .38) }
+.form-control :is(input, select, textarea):hover,
+.search-field input:hover,
+.sort-select select:hover { border-color: rgb(118 83 68 / .42) }
+.form-control :is(input, select, textarea):focus,
+.search-field input:focus,
+.price-range input:focus,
+.sort-select select:focus {
+  outline: 0; border-color: var(--copper); background-color: var(--field-bg-focus); box-shadow: var(--field-ring);
+}
+.form-field.has-error :is(input, select, textarea) { border-color: var(--danger); box-shadow: 0 0 0 4px rgb(162 64 45 / .1) }
+
+.form-help { color: var(--muted); font-size: 13px; line-height: 1.5 }
+.form-help ul { margin: 4px 0 0; padding-left: 18px }
+.form-error { display: flex; gap: 6px; align-items: flex-start; color: var(--danger); font-size: 13px; font-weight: 500; line-height: 1.45 }
+.form-error .icon { width: 16px; height: 16px; margin-top: 1px }
+.form-alert {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
+  border-radius: var(--radius-md); background: rgb(162 64 45 / .08); border: 1px solid rgb(162 64 45 / .22);
+  color: #7d2f20; font-size: 14px; line-height: 1.5;
+}
+.form-alert p { margin: 0 }
+.form-note { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55 }
+.form-note .icon { width: 16px; height: 16px; margin-top: 2px; color: var(--brown) }
+.form-link { color: var(--brown); font-size: 13px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
+.form-link-end { justify-self: end; margin-top: -8px }
+
+/* Case à cocher */
+.form-check { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer }
+.form-check input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.form-check-box {
+  display: grid; place-items: center; flex: none; width: 22px; height: 22px;
+  border: 1px solid var(--field-border); border-radius: 7px; background: var(--field-bg);
+  transition: background-color .15s, border-color .15s;
+}
+.form-check-box .icon { width: 14px; height: 14px; stroke-width: 2.6; color: var(--paper); opacity: 0 }
+.form-check input:checked + .form-check-box { background: var(--ink); border-color: var(--ink) }
+.form-check input:checked + .form-check-box .icon { opacity: 1 }
+.form-check input:focus-visible + .form-check-box { box-shadow: var(--field-ring) }
+
+/* Sections et cartes de choix (commande) */
+.form-section { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0 }
+.form-section + .form-section { padding-top: 28px; border-top: 1px solid var(--glass-edge) }
+.form-section legend {
+  display: flex; gap: 10px; align-items: center; float: left; width: 100%; margin: 0 0 4px; padding: 0;
+  font: 500 26px/1.1 var(--serif); color: var(--ink);
+}
+.form-section legend + * { clear: both }
+.form-section legend .icon { width: 20px; height: 20px; color: var(--brown) }
+
+.choice-cards { display: grid; gap: 12px }
+.choice-card {
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+  padding: 16px 18px; border-radius: var(--radius-md); cursor: pointer;
+  background: var(--field-bg); border: 1px solid var(--field-border);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.choice-card input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.choice-card:hover { border-color: rgb(118 83 68 / .42) }
+.choice-card:has(input:checked) { background: var(--field-bg-focus); border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink), 0 14px 30px -20px rgb(23 19 18 / .5) }
+.choice-card:has(input:focus-visible) { box-shadow: var(--field-ring) }
+.choice-card-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: rgb(217 194 174 / .5); color: var(--brown); transition: background-color .2s, color .2s }
+.choice-card:has(input:checked) .choice-card-icon { background: var(--ink); color: var(--paper) }
+.choice-card-text b { display: block; font-size: 16px }
+.choice-card-text small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.45 }
+.choice-card-price { font-weight: 600; font-size: 15px; white-space: nowrap }
+.delivery-fields { display: grid; gap: 16px; margin-top: 4px; padding: 0; border: 0; background: none }
+.delivery-fields[hidden] { display: none }
+
+/* --------------------------------------------------------------------------
+   Pages de compte et contact
+   -------------------------------------------------------------------------- */
+.auth-page,
+.contact-page {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 500px); gap: clamp(32px, 6vw, 96px); align-items: center;
+  min-height: calc(100svh - 150px);
+  padding: clamp(44px, 7vw, 104px) max(var(--pad), calc((100% - 1180px) / 2));
+}
+.contact-page { grid-template-columns: minmax(0, .9fr) minmax(0, 620px); align-items: start }
+.auth-intro h1 { margin: 0 0 20px; font: 500 clamp(46px, 6vw, 80px)/.98 var(--serif); letter-spacing: -.02em; color: var(--ink); text-wrap: balance }
+.auth-lede { max-width: 440px; margin: 0; color: var(--ink-soft); font-size: 17px; line-height: 1.6 }
+.auth-panel, .contact-panel { padding: clamp(24px, 3.6vw, 44px) }
+.contact-points { display: grid; gap: 16px; max-width: 440px; margin: 36px 0 0; padding: 0; list-style: none }
+.contact-points li { display: flex; gap: 14px; align-items: flex-start; font-size: 15px; line-height: 1.55; color: var(--ink-soft) }
+.contact-points .icon { width: 22px; height: 22px; margin-top: 1px; color: var(--brown) }
+.contact-points strong { color: var(--ink) }
+.contact-points a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
+
+/* --------------------------------------------------------------------------
+   En-tête : verre dépoli, icônes, bouton panier
+   -------------------------------------------------------------------------- */
+.site-header { background: transparent; border-bottom: 1px solid rgb(118 83 68 / .12) }
+/* Le flou est porté par un pseudo-élément : un backdrop-filter sur l'en-tête lui-même
+   ferait du menu mobile (position fixed) un enfant positionné par rapport à l'en-tête. */
+.site-header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: rgb(246 240 232 / .74);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+}
+.header-actions { display: flex; align-items: center; gap: 4px }
+.header-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-pill);
+  color: var(--ink); transition: background-color .2s;
+}
+.header-icon:hover { background: rgb(23 19 18 / .06) }
+.header-icon .icon { width: 21px; height: 21px }
+
+.cart-button {
+  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  height: 44px; margin-left: 6px; padding: 0 18px 0 16px; border-radius: var(--radius-pill);
+  background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 600; text-decoration: none;
+  box-shadow: 0 10px 24px -14px rgb(23 19 18 / .7);
+  transition: background-color .2s, transform .15s;
+}
+.cart-button:hover { background: #2b2523 }
+.cart-button:active { transform: scale(.97) }
+.cart-button-icon { width: 20px; height: 20px }
+.cart-badge {
+  display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
+  background: var(--copper); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.cart-badge[hidden] { display: none }
+.cart-button.bump .cart-badge { animation: badge-pop .5s var(--ease) }
+@keyframes badge-pop { 0% { transform: scale(1) } 40% { transform: scale(1.35) } 100% { transform: scale(1) } }
+
+/* --------------------------------------------------------------------------
+   Cartes produit
+   -------------------------------------------------------------------------- */
+.card-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(32px, 3.4vw, 48px) clamp(14px, 1.8vw, 24px) }
+.pcard { position: relative; display: flex; flex-direction: column; min-width: 0 }
+.pcard-visual { position: relative }
+.pcard-media {
+  position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius-lg); background: var(--nude-soft);
+}
+.pcard-media::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(23 19 18 / .06); pointer-events: none }
+.pcard-media img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s var(--ease) }
+.pcard:hover .pcard-media img { transform: scale(1.045) }
+
+/* Pas encore de photo : une couverture typographique aux couleurs de la charte. */
+.visual-placeholder {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(16px, 2vw, 24px);
+  background:
+    radial-gradient(110% 75% at 100% 0%, rgb(201 143 145 / .55), transparent 62%),
+    radial-gradient(90% 70% at 0% 100%, rgb(183 123 97 / .42), transparent 60%),
+    linear-gradient(165deg, #f1e7dc, #dcc6b3);
+  transition: transform .9s var(--ease);
+}
+.pcard:nth-child(3n+2) .visual-placeholder,
+.summary-line:nth-child(3n+2) .visual-placeholder,
+.cart-line:nth-child(3n+2) .visual-placeholder {
+  background:
+    radial-gradient(100% 70% at 0% 0%, rgb(183 123 97 / .5), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, rgb(118 83 68 / .35), transparent 62%),
+    linear-gradient(200deg, #efe3d6, #d4bba6);
+}
+.pcard:nth-child(3n+3) .visual-placeholder,
+.summary-line:nth-child(3n+3) .visual-placeholder,
+.cart-line:nth-child(3n+3) .visual-placeholder {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(217 194 174 / .9), transparent 60%),
+    radial-gradient(80% 70% at 100% 100%, rgb(201 143 145 / .6), transparent 60%),
+    linear-gradient(180deg, #f4ebe2, #e2cdbd);
+}
+.pcard:hover .visual-placeholder { transform: scale(1.03) }
+.visual-placeholder-name { font: italic 500 clamp(26px, 2.5vw, 36px)/1 var(--serif); color: rgb(23 19 18 / .84); text-wrap: balance }
+.visual-placeholder-note { margin-top: 10px; color: rgb(23 19 18 / .5); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase }
+
+.pcard-badges { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px }
+.pcard-add { position: absolute; right: 12px; bottom: 12px; margin: 0 }
+.pcard-add-button {
+  display: inline-flex; align-items: center; gap: 0; height: 44px; min-width: 44px; padding: 0 12px;
+  border-radius: var(--radius-pill); border: 1px solid rgb(255 255 255 / .7);
+  background: rgb(255 251 246 / .64);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  color: var(--ink); font: 600 14px var(--sans); cursor: pointer;
+  box-shadow: 0 12px 26px -14px rgb(23 19 18 / .55);
+  transition: background-color .25s, color .25s, border-color .25s, gap .3s var(--ease), padding .3s var(--ease);
+}
+.pcard-add-button .icon { width: 20px; height: 20px; stroke-width: 1.8 }
+.pcard-add-button span { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .35s var(--ease) }
+.pcard:hover .pcard-add-button,
+.pcard-add-button:focus-visible { gap: 8px; padding: 0 18px 0 13px }
+.pcard:hover .pcard-add-button span,
+.pcard-add-button:focus-visible span { max-width: 90px }
+.pcard-add-button:hover { background: var(--ink); border-color: var(--ink); color: var(--paper) }
+.pcard-add-button[disabled] { opacity: .7; cursor: progress }
+.htmx-request .pcard-add-button .icon { animation: spin .8s linear infinite }
+
+.pcard-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 16px 2px 0 }
+.pcard-title { grid-column: 1; margin: 0; font: 500 23px/1.1 var(--serif); letter-spacing: -.005em }
+.pcard-title a { color: var(--ink); text-decoration: none }
+.pcard-title a::after { content: ""; position: absolute; inset: 0; z-index: 0 }
+.pcard-add { z-index: 1 }
+.pcard-title a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px }
+.pcard-price { grid-column: 2; grid-row: 1; margin: 0; padding-top: 4px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
+.pcard-meta { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px }
+.pcard-meta:empty { display: none }
+.pcard.is-sold-out .pcard-media img,
+.pcard.is-sold-out .visual-placeholder { filter: grayscale(.7); opacity: .7 }
+
+/* --------------------------------------------------------------------------
+   Filtres du catalogue
+   -------------------------------------------------------------------------- */
+.catalog-filters.glass-panel { gap: 16px; padding: 18px; border-radius: var(--radius-lg) }
+.catalog-filters .search-field { position: relative; max-width: none }
+.catalog-filters .search-field > .icon { position: absolute; z-index: 1; left: 16px; top: 50%; width: 19px; height: 19px; color: var(--brown); transform: translateY(-50%); pointer-events: none }
+.catalog-filters .search-field input { min-height: 52px; padding-left: 46px; background-image: none }
+.chip span, .price-filter summary {
+  background: var(--field-bg); border-color: var(--field-border);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.price-filter .price-range { border-radius: var(--radius-md); background: var(--glass-bg-solid); border-color: var(--glass-border); box-shadow: var(--glass-shadow) }
+.price-range input { width: 80px; min-height: 42px; padding: 8px 10px }
+.sort-select select { min-height: 42px; padding: 0 40px 0 16px; border-radius: var(--radius-pill); font-size: 14px; background-position: right 14px center }
+
+/* --------------------------------------------------------------------------
+   Commande : surfaces en verre
+   -------------------------------------------------------------------------- */
+.checkout-grid:has(.glass-panel),
+.shop-page:has(.checkout-form) { position: relative }
+.checkout-form.glass-panel { gap: 24px }
+.checkout-form .button { margin-top: 4px }
+.checkout-summary.glass-panel { padding: 28px; border-radius: var(--radius-xl) }
+.checkout-summary-mobile.glass-panel { border-radius: var(--radius-lg) }
+
+/* --------------------------------------------------------------------------
+   Visuels manquants, vignettes, panier, fiche produit
+   -------------------------------------------------------------------------- */
+.summary-thumb, .drawer-thumb, .cart-line-thumb, .product-detail-visual { position: relative; overflow: hidden; border-radius: 12px }
+.product-detail-visual { border-radius: var(--radius-xl) }
+.summary-thumb { overflow: visible }
+.summary-thumb .visual-placeholder, .summary-thumb img { border-radius: 10px }
+.summary-thumb b { z-index: 1 }
+.product-detail-visual .visual-placeholder-name { font-size: clamp(40px, 5vw, 64px) }
+
+.qty-stepper { border-radius: var(--radius-pill); overflow: hidden; background: var(--field-bg); border-color: var(--field-border) }
+.qty-stepper button { display: grid; place-items: center }
+.qty-stepper button .icon { width: 18px; height: 18px }
+.text-button { display: inline-flex; align-items: center; gap: 6px }
+.text-button .icon { width: 16px; height: 16px }
+
+.cart-summary.glass-panel, .checkout-summary.glass-panel { padding: 28px; border: 1px solid var(--glass-border); border-radius: var(--radius-xl); background: var(--glass-bg) }
+.cart-reassurance li::before, .detail-reassurance li::before { content: none }
+.cart-reassurance li, .detail-reassurance li { align-items: center }
+.cart-reassurance .icon, .detail-reassurance .icon { width: 18px; height: 18px; color: var(--brown) }
+.cart-empty.glass-panel { max-width: 560px; padding: clamp(28px, 4vw, 44px) }
+
+.drawer-check { display: grid; place-items: center; color: #fff }
+.drawer-check::after { content: none }
+.drawer-check .icon { width: 15px; height: 15px; stroke-width: 2.6 }
+.drawer-close { display: grid; place-items: center }
+.drawer-close .icon { width: 22px; height: 22px }
+.cart-drawer-panel {
+  background: rgb(250 245 238 / .82);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border-left: 1px solid var(--glass-border);
+}
+
+.shop-page .detail-buy.glass-panel { padding: 12px; border-radius: var(--radius-pill); margin-bottom: 24px }
+.detail-buy .qty-stepper { height: 56px; border: 1px solid var(--field-border) }
+
+/* --------------------------------------------------------------------------
+   Accueil et pages de contenu : mêmes rayons, mêmes couleurs de remplacement
+   -------------------------------------------------------------------------- */
+.home-btn { border-radius: var(--radius-pill); padding: 15px 28px }
+.home-collection { border-radius: var(--radius-lg); overflow: hidden }
+.home-collection-media { position: relative }
+.home-collection:nth-child(3n+2) .visual-placeholder {
+  background: radial-gradient(100% 70% at 0% 0%, rgb(183 123 97 / .5), transparent 60%), radial-gradient(90% 80% at 100% 100%, rgb(118 83 68 / .35), transparent 62%), linear-gradient(200deg, #efe3d6, #d4bba6);
+}
+.home-collection:nth-child(3n+3) .visual-placeholder {
+  background: radial-gradient(120% 70% at 50% 0%, rgb(217 194 174 / .9), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(201 143 145 / .6), transparent 60%), linear-gradient(180deg, #f4ebe2, #e2cdbd);
+}
+.glass-stage.contact-page { width: auto; max-width: none; margin: 0 }
+.contact-intro h1 { font-size: clamp(42px, 4.6vw, 64px) }
+
+/* --------------------------------------------------------------------------
+   Responsive et préférences
+   -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 860px) {
+  .auth-page, .contact-page { grid-template-columns: 1fr; align-items: start; min-height: 0 }
+  .auth-intro h1 { font-size: clamp(40px, 11vw, 56px) }
+}
+@media (max-width: 760px) {
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px }
+  .pcard-title { font-size: 19px }
+  .pcard-body { grid-template-columns: 1fr; padding-top: 12px }
+  .pcard-price { grid-column: 1; grid-row: auto; padding: 0 }
+  .pcard-add { right: 8px; bottom: 8px }
+  .visual-placeholder { padding: 14px 14px 62px }
+  .filter-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 0 18px 2px; scrollbar-width: none }
+  .filter-chips::-webkit-scrollbar { display: none }
+  .chip { flex: none }
+  .filter-row { flex-wrap: nowrap }
+  .sort-select { min-width: 0 }
+  .sort-select select { max-width: 150px }
+  .pcard-badges { top: 8px; left: 8px }
+  .form-row { grid-template-columns: 1fr }
+  .cart-button { width: 44px; padding: 0; justify-content: center; margin-left: 2px }
+  .cart-button-label { display: none }
+  .cart-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; font-size: 11px; box-shadow: 0 0 0 2px var(--paper) }
+  .header-icon { width: 40px; height: 40px }
+}
+@media (hover: none) {
+  .pcard-add-button:hover { background: rgb(255 251 246 / .64); color: var(--ink); border-color: rgb(255 255 255 / .7) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-stage::before { animation: none }
+  .pcard-media img, .visual-placeholder, .pcard-add-button, .pcard-add-button span { transition: none }
+}

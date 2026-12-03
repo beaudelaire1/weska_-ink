@@ -26,3 +26,7 @@ backups/
 *.log
 Dockerfile
 docker-compose*.yml
+node_modules/
+package.json
+package-lock.json
+scripts/vendor-assets.mjs

@@ -1,0 +1,1 @@
+{% load icons %}{% if form.non_field_errors %}<div class="form-alert" role="alert">{% icon "circle-alert" %}<div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div></div>{% elif form.errors and summary %}<div class="form-alert" role="alert">{% icon "circle-alert" %}<div><p>{{ summary }}</p></div></div>{% endif %}

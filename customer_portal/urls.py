@@ -3,7 +3,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
-from .forms import CustomerPasswordResetForm
+from .forms import CustomerPasswordResetForm, CustomerSetPasswordForm
 
 app_name = "customer_portal"
 urlpatterns = [
@@ -23,6 +23,7 @@ urlpatterns = [
     ), name="password_reset"),
     path("mot-de-passe/e-mail-envoye/", auth_views.PasswordResetDoneView.as_view(template_name="customer_portal/password_reset_done.html"), name="password_reset_done"),
     path("mot-de-passe/reinitialiser/<uidb64>/<token>/", auth_views.PasswordResetConfirmView.as_view(
+        form_class=CustomerSetPasswordForm,
         template_name="customer_portal/password_reset_confirm.html",
         success_url=reverse_lazy("customer_portal:password_reset_complete"),
     ), name="password_reset_confirm"),

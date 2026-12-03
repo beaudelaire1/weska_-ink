@@ -218,7 +218,7 @@ class CartTests(TestCase):
         self.assertEqual([line.product for line in page.context["cart"].items], [self.lune, self.rose])
         response = self.client.post(reverse("orders:cart_update", kwargs={"product_id": self.lune.pk}), {"quantity": "3"}, **self.HX)
         self.assertContains(response, 'id="cart-indicator" href="/commande/panier/" hx-swap-oob="true"')
-        self.assertContains(response, "<b data-cart-count>4</b>", html=False)
+        self.assertContains(response, "data-cart-count>4</b>", html=False)
 
     def test_sold_out_item_is_removed_with_a_notice(self):
         self.add(self.rose, 2)

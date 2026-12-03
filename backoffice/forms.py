@@ -5,10 +5,11 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
 
 from catalog.models import Collection, Product
+from core.form_rendering import StorefrontFormMixin
 from orders.models import Customer, DeliveryZone, Order
 
 
-class StaffAuthenticationForm(AuthenticationForm):
+class StaffAuthenticationForm(StorefrontFormMixin, AuthenticationForm):
     """Limit the management sign-in to staff accounts with a business role."""
 
     def confirm_login_allowed(self, user):

@@ -63,7 +63,7 @@
     {% if product_total %}<a class="home-link" href="{% url 'catalog:list' %}">Tout le catalogue ({{ product_total }})</a>{% endif %}
   </header>
   {% if products %}
-    <div class="product-grid">
+    <div class="card-grid">
       {% for product in products %}{% include "catalog/partials/product_card.html" %}{% endfor %}
     </div>
   {% else %}
@@ -80,7 +80,7 @@
     {% for collection in collections %}
     <a class="home-collection" href="{{ collection.get_absolute_url }}">
       <span class="home-collection-media">
-        {% if collection.preview %}<img src="{{ collection.preview.url }}" alt="" loading="lazy">{% else %}<span>{{ collection.name|first }}</span>{% endif %}
+        {% if collection.preview %}<img src="{{ collection.preview.url }}" alt="" loading="lazy">{% else %}<span class="visual-placeholder" aria-hidden="true"></span>{% endif %}
       </span>
       <span class="home-collection-text">
         <strong>{{ collection.name }}</strong>

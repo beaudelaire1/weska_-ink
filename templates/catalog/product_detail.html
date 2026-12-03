@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load money %}
+{% load money icons %}
 {% block title %}{{ product.name }} · WESKA INK{% endblock %}
 {% block meta_description %}{{ product.short_description|default:"Tatouage temporaire WESKA INK." }}{% endblock %}
 {% block content %}
@@ -7,7 +7,7 @@
   <nav class="breadcrumbs" aria-label="Fil d'Ariane"><a href="{% url 'catalog:list' %}">Boutique</a>{% if product.collection %}<span aria-hidden="true">/</span><a href="{{ product.collection.get_absolute_url }}">{{ product.collection.name }}</a>{% endif %}<span aria-hidden="true">/</span><span>{{ product.name }}</span></nav>
   <section class="product-detail">
     <div class="product-detail-gallery">
-      <div class="product-detail-visual">{% if product.image %}<img id="product-main-image" src="{{ product.image.url }}" alt="{{ product.name }}">{% else %}<span class="product-image-pending">Photo à venir</span>{% endif %}</div>
+      <div class="product-detail-visual">{% if product.image %}<img id="product-main-image" src="{{ product.image.url }}" alt="{{ product.name }}">{% else %}<span class="visual-placeholder"><span class="visual-placeholder-name">{{ product.name }}</span><span class="visual-placeholder-note">Visuel à venir</span></span>{% endif %}</div>
       {% if product.images.all %}<div class="product-gallery" aria-label="Autres visuels">{% if product.image %}<button type="button" class="gallery-thumb is-active" data-gallery-src="{{ product.image.url }}" data-gallery-alt="{{ product.name }}" aria-label="Afficher le visuel principal"><img src="{{ product.image.url }}" alt="" loading="lazy"></button>{% endif %}{% for image in product.images.all %}<button type="button" class="gallery-thumb" data-gallery-src="{{ image.image.url }}" data-gallery-alt="{{ image.alt_text|default:product.name }}" aria-label="Afficher {{ image.alt_text|default:product.name }}"><img src="{{ image.image.url }}" alt="" loading="lazy"></button>{% endfor %}</div>{% endif %}
     </div>
     <div class="product-detail-copy">
@@ -18,21 +18,21 @@
       {% with available=product.stock.available %}
       <p class="detail-stock{% if not available %} is-out{% elif available <= 3 %} is-low{% endif %}"><span class="stock-dot" aria-hidden="true"></span>{% if not available %}Épuisé pour le moment{% elif available <= 3 %}Plus que {{ available }} en stock{% else %}En stock{% endif %}</p>
       {% if available %}
-      <form class="detail-buy" method="post" action="{% url 'orders:cart_add' product.id %}" hx-post="{% url 'orders:cart_add' product.id %}" hx-target="#cart-indicator" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      <form class="detail-buy glass-panel" method="post" action="{% url 'orders:cart_add' product.id %}" hx-post="{% url 'orders:cart_add' product.id %}" hx-target="#cart-indicator" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
         {% csrf_token %}
         <div class="qty-stepper" data-stepper>
-          <button type="button" data-step="-1" aria-label="Diminuer la quantité">−</button>
+          <button type="button" data-step="-1" aria-label="Diminuer la quantité">{% icon "minus" %}</button>
           <label class="visually-hidden" for="quantity">Quantité</label>
           <input id="quantity" name="quantity" type="number" min="1" max="{{ available|default:1 }}" value="1" inputmode="numeric">
-          <button type="button" data-step="1" aria-label="Augmenter la quantité">+</button>
+          <button type="button" data-step="1" aria-label="Augmenter la quantité">{% icon "plus" %}</button>
         </div>
-        <button class="button button-dark button-lg" type="submit">Ajouter au panier</button>
+        <button class="button button-dark button-lg" type="submit">{% icon "shopping-bag" %}Ajouter au panier</button>
       </form>
       {% endif %}
       {% endwith %}
       <ul class="detail-reassurance">
-        <li>Retrait gratuit en Guyane</li>
-        {% if card_payment %}<li>Paiement sécurisé par carte</li>{% endif %}
+        <li>{% icon "store" %}Retrait gratuit en Guyane</li>
+        {% if card_payment %}<li>{% icon "lock" %}Paiement sécurisé par carte</li>{% endif %}
       </ul>
       {% if product.description and product.description != product.short_description %}<div class="detail-description">{{ product.description|linebreaks }}</div>{% endif %}
       <div class="product-facts">
@@ -47,7 +47,7 @@
   {% if related_products %}
   <section class="related" aria-labelledby="related-title">
     <h2 id="related-title">Dans la même collection</h2>
-    <div class="product-grid">{% for product in related_products %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
+    <div class="card-grid">{% for product in related_products %}{% include "catalog/partials/product_card.html" %}{% endfor %}</div>
   </section>
   {% endif %}
 </div>

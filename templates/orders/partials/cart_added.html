@@ -1,8 +1,8 @@
-{% load money %}{% include "orders/partials/mini_cart.html" %}
+{% load money icons %}{% include "orders/partials/mini_cart.html" with count=cart.count %}
 <div id="cart-drawer-body" hx-swap-oob="innerHTML">
   <header class="drawer-head">
-    <h2 id="cart-drawer-title">{% if added %}<span class="drawer-check" aria-hidden="true"></span>Ajouté au panier{% else %}Stock maximum atteint{% endif %}</h2>
-    <button type="button" class="drawer-close" data-drawer-close aria-label="Fermer">×</button>
+    <h2 id="cart-drawer-title">{% if added %}<span class="drawer-check" aria-hidden="true">{% icon "check" %}</span>Ajouté au panier{% else %}Stock maximum atteint{% endif %}</h2>
+    <button type="button" class="drawer-close" data-drawer-close aria-label="Fermer">{% icon "x" %}</button>
   </header>
   {% if line %}
   <div class="drawer-line">
