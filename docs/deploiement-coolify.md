@@ -152,8 +152,10 @@ message clair (rien ne passe sans vérification).
 1. *New Resource* > dépôt GitHub `beaudelaire1/weska_-ink` (via la GitHub App Coolify), branche `main`.
 2. *Build Pack* : **Docker Compose**, fichier `/docker-compose.coolify.yml`.
 3. Domaines : service `web` → `https://weska-ink.fr`, service `media` →
-   `https://media.weska-ink.fr`. Coolify remplit `SERVICE_URL_WEB` / `SERVICE_URL_MEDIA`
-   et génère les certificats.
+   `https://media.weska-ink.fr:8080`. Le `:8080` indique à Coolify le port interne du serveur
+   d'images (sans lui, le proxy vise le port 80 de l'image Caddy et répond 502) ; l'adresse
+   publique reste `https://media.weska-ink.fr`. Coolify remplit `SERVICE_URL_WEB` /
+   `SERVICE_URL_MEDIA` et génère les certificats.
 4. Variables d'environnement : remplis une copie de `deploy/coolify.env.example`, puis
    colle-la dans Coolify (*Developer view*). Les valeurs à saisir et leur provenance :
 
