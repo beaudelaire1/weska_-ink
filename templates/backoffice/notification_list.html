@@ -12,6 +12,18 @@
   {% if unread_count %}<div class="bo-head-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="read_all"><button class="bo-btn bo-btn-secondary" type="submit">{% icon "check" %}<span>Tout marquer comme lu</span></button></form></div>{% endif %}
 </header>
 <section class="bo-card" aria-label="Notifications">
+  <nav class="bo-tabs" aria-label="Filtrer les notifications">
+    {% for value, label, count in view_tabs %}<a href="?{% if selected_kind %}type={{ selected_kind }}{% if value %}&amp;{% endif %}{% endif %}{% if value %}vue={{ value }}{% endif %}"{% if selected_view == value %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+  </nav>
+  <form class="bo-toolbar" method="get" data-bo-autosubmit>
+    {% if selected_view %}<input type="hidden" name="vue" value="{{ selected_view }}">{% endif %}
+    <label class="bo-filter"><span class="visually-hidden">Type de notification</span><select name="type"><option value="">Tous les types</option>{% for value, label in kinds %}<option value="{{ value }}"{% if selected_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "chevron-down" %}</label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "funnel" %}<span>Filtrer</span></button>
+      {% if selected_view or selected_kind %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:notifications' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ page_obj.paginator.count }} notification{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+  </form>
   {% if notifications %}<ul class="bo-list">{% for notification in notifications %}<li class="bo-notice{% if not notification.read_at %} is-unread{% endif %}">
     <span class="bo-list-icon">{% if notification.kind == "LOW_STOCK" %}{% icon "boxes" %}{% elif notification.kind == "PAYMENT_CONFIRMED" %}{% icon "wallet" %}{% elif notification.kind == "INVOICE_ISSUED" or notification.kind == "CREDIT_NOTE_ISSUED" %}{% icon "receipt" %}{% else %}{% icon "shopping-bag" %}{% endif %}</span>
     <div class="bo-notice-body">
@@ -33,6 +45,7 @@
     </div>
   </li>{% endfor %}</ul>
   {% include "backoffice/partials/pagination.html" %}
+  {% elif selected_view or selected_kind %}{% include "backoffice/partials/empty.html" with icon="search" title="Aucune notification ici" text="Change de filtre pour voir les autres notifications." %}
   {% else %}{% include "backoffice/partials/empty.html" with icon="bell" title="Tout est à jour" text="Les nouvelles commandes, paiements, alertes de stock et documents apparaîtront ici." %}{% endif %}
 </section>
 {% endblock %}

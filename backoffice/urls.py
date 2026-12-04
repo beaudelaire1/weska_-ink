@@ -33,7 +33,7 @@ urlpatterns = [
     path("collections/<int:pk>/modifier/", views.collection_update, name="collection_update"),
     path("stocks/", views.stock_overview, name="stock"),
     # Clients
-    path("clients/", views.customer_list, name="customers"),
+    path("clients/", views_sales.customer_list, name="customers"),
     path("clients/export.csv", views_sales.customer_export, name="customer_export"),
     path("clients/<int:pk>/", views.customer_detail, name="customer_detail"),
     # Réglages

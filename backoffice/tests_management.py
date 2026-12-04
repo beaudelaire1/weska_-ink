@@ -262,7 +262,7 @@ class ExportTests(TestCase):
         paid_order(customer=customer, total=5000, status=Order.Status.CANCELLED)
         rows = read_csv(self.client.get(reverse("backoffice:customer_export")))
         self.assertEqual(rows[1][0], "Léa")
-        self.assertEqual(rows[1][5:], ["1", "10,00"])
+        self.assertEqual(rows[1][7:], ["1", "10,00"])
 
     def test_accounting_export_uses_stored_amounts_and_signs_credit_notes(self):
         self.client.force_login(make_staff(None, "billing.view_invoice"))
@@ -486,3 +486,64 @@ class ContentTests(TestCase):
         self.assertNotContains(self.client.get(reverse("faq")), "Peut-on se baigner ?")
         self.client.post(reverse("backoffice:faq_delete", args=[entry.pk]))
         self.assertFalse(FaqEntry.objects.exists())
+
+
+class ListFilterTests(TestCase):
+    """Customers, promo codes and notifications can be narrowed down from their lists."""
+
+    def setUp(self):
+        self.admin = make_staff("filtres", superuser=True)
+        self.client.force_login(self.admin)
+
+    def test_customer_segments_and_filters(self):
+        product = make_product(price="10.00", on_hand=50)
+        loyal = Customer.objects.create(full_name="Awa Fidèle", email="awa@example.test", marketing_opt_in=True)
+        once = Customer.objects.create(full_name="Léo Unique", email="leo@example.test", preferred_fulfillment="DELIVERY")
+        Customer.objects.create(full_name="Zoé Curieuse", email="zoe@example.test")
+        paid_order(product, customer=loyal)
+        paid_order(product, customer=loyal)
+        paid_order(product, customer=once)
+        url = reverse("backoffice:customers")
+
+        response = self.client.get(url, {"segment": "loyal"})
+        self.assertContains(response, "Awa Fidèle")
+        self.assertNotContains(response, "Léo Unique")
+        self.assertEqual(dict((key, count) for key, _, count in response.context["segment_tabs"]), {"": 3, "loyal": 1, "once": 1, "none": 1, "new": 3})
+        self.assertContains(self.client.get(url, {"segment": "none"}), "Zoé Curieuse")
+        response = self.client.get(url, {"nouveautes": "yes"})
+        self.assertEqual([c.full_name for c in response.context["customers"]], ["Awa Fidèle"])
+        response = self.client.get(url, {"remise": "DELIVERY"})
+        self.assertEqual([c.full_name for c in response.context["customers"]], ["Léo Unique"])
+        response = self.client.get(url, {"compte": "account"})
+        self.assertContains(response, "Aucun client ne correspond")
+
+        rows = list(csv.reader(io.StringIO(self.client.get(reverse("backoffice:customer_export"), {"segment": "loyal"}).content.decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual([row[0] for row in rows[1:]], ["Awa Fidèle"])
+
+    def test_promo_codes_by_state_and_search(self):
+        PromoCode.objects.create(code="ETE10", value=10)
+        PromoCode.objects.create(code="NOEL5", value=5, is_active=False)
+        url = reverse("backoffice:promotions")
+        response = self.client.get(url, {"etat": "inactive"})
+        self.assertContains(response, "NOEL5")
+        self.assertNotContains(response, "ETE10")
+        response = self.client.get(url, {"q": "ete"})
+        self.assertEqual([p.code for p in response.context["promos"]], ["ETE10"])
+
+    def test_notifications_unread_and_by_type(self):
+        from backoffice.models import Notification
+
+        def notify(kind, read=False):
+            return Notification.objects.create(
+                audience=Notification.Audience.STAFF, recipient_user=self.admin, kind=kind, title=f"Titre {kind}", message="…", dedupe_key=f"test-{kind}",
+                read_at=timezone.now() if read else None,
+            )
+
+        notify(Notification.Kind.LOW_STOCK)
+        notify(Notification.Kind.ORDER_RECEIVED, read=True)
+        url = reverse("backoffice:notifications")
+        response = self.client.get(url, {"vue": "unread"})
+        self.assertContains(response, "Titre LOW_STOCK")
+        self.assertNotContains(response, "Titre ORDER_RECEIVED")
+        response = self.client.get(url, {"type": "ORDER_RECEIVED"})
+        self.assertEqual([n.kind for n in response.context["notifications"]], ["ORDER_RECEIVED"])

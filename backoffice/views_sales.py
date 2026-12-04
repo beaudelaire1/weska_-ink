@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, F, Q, Sum
+from django.db.models import Avg, Count, F, Max, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -160,24 +160,100 @@ def order_export(request):
     return response
 
 
-@user_passes_test(staff_with("orders.view_customer"))
-def customer_export(request):
+CUSTOMER_SORTS = {"name": "full_name", "orders": "order_count", "value": "lifetime_value", "since": "created_at", "last": "last_order_at"}
+# Segments shown as tabs; each one is a filter on the paid-order count or the creation date.
+CUSTOMER_SEGMENTS = {
+    "loyal": "Fidèles",
+    "once": "Un achat",
+    "none": "Sans achat",
+    "new": "Nouveaux (30 jours)",
+}
+CUSTOMER_ACCOUNTS = {"account": "Avec compte client", "guest": "Sans compte (invité)"}
+CUSTOMER_NEWS = {"yes": "Accepte les nouveautés", "no": "Refuse les nouveautés"}
+CUSTOMER_FULFILLMENTS = {"PICKUP": "Préfère le retrait", "DELIVERY": "Préfère la livraison"}
+
+
+def _segment_filter(segment, now):
+    return {
+        "loyal": Q(order_count__gte=2),
+        "once": Q(order_count=1),
+        "none": Q(order_count=0),
+        "new": Q(created_at__gte=now - timedelta(days=30)),
+    }[segment]
+
+
+def _filtered_customers(request):
+    """Customers matching the list filters, with their paid orders counted the same way everywhere."""
+    paid = Q(orders__status__in=Order.PAID_STATUSES)
     customers = Customer.objects.annotate(
-        order_count=Count("orders", filter=Q(orders__status__in=Order.PAID_STATUSES), distinct=True),
-        lifetime_value=Sum("orders__total_cents", filter=Q(orders__status__in=Order.PAID_STATUSES)),
-    ).order_by("full_name")
+        order_count=Count("orders", filter=paid, distinct=True),
+        lifetime_value=Sum("orders__total_cents", filter=paid),
+        last_order_at=Max("orders__created_at", filter=paid),
+    )
     query = request.GET.get("q", "").strip()
+    account = request.GET.get("compte", "")
+    news = request.GET.get("nouveautes", "")
+    fulfillment = request.GET.get("remise", "")
+    segment = request.GET.get("segment", "")
+    start, end = _date_range(request)
     if query:
         customers = customers.filter(Q(full_name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
+    if account == "account":
+        customers = customers.filter(user__isnull=False)
+    elif account == "guest":
+        customers = customers.filter(user__isnull=True)
+    if news in CUSTOMER_NEWS:
+        customers = customers.filter(marketing_opt_in=news == "yes")
+    if fulfillment in CUSTOMER_FULFILLMENTS:
+        customers = customers.filter(preferred_fulfillment=fulfillment)
+    if start:
+        customers = customers.filter(created_at__gte=_local_day_start(start))
+    if end:
+        customers = customers.filter(created_at__lt=_local_day_start(end + timedelta(days=1)))
+    now = timezone.now()
+    counts = {key: customers.filter(_segment_filter(key, now)).count() for key in CUSTOMER_SEGMENTS}
+    counts[""] = customers.count()
+    if segment in CUSTOMER_SEGMENTS:
+        customers = customers.filter(_segment_filter(segment, now))
+    filters = {"query": query, "account": account, "news": news, "fulfillment": fulfillment, "segment": segment, "start": start, "end": end}
+    return customers, counts, filters
+
+
+@user_passes_test(staff_with("orders.view_customer"))
+def customer_list(request):
+    customers, counts, filters = _filtered_customers(request)
+    page = Paginator(_sorted(customers, request, CUSTOMER_SORTS, ("-created_at",)), 25).get_page(request.GET.get("page"))
+    keep = request.GET.copy()
+    for key in ("segment", "page"):
+        keep.pop(key, None)
+    return render(request, "backoffice/customer_list.html", {
+        "customers": page.object_list,
+        "page_obj": page,
+        "filters": filters,
+        "has_filters": any(value for key, value in filters.items() if key != "segment"),
+        "segment_tabs": [("", "Tous", counts[""])] + [(key, label, counts[key]) for key, label in CUSTOMER_SEGMENTS.items()],
+        "tab_query": keep.urlencode(),
+        "accounts": CUSTOMER_ACCOUNTS,
+        "news_choices": CUSTOMER_NEWS,
+        "fulfillments": CUSTOMER_FULFILLMENTS,
+        "export_query": request.GET.urlencode(),
+    })
+
+
+@user_passes_test(staff_with("orders.view_customer"))
+def customer_export(request):
+    customers, _, _ = _filtered_customers(request)
     response, writer = _csv_response(f"clients-weska-ink-{timezone.localdate():%Y-%m-%d}.csv")
-    writer.writerow(["Nom", "E-mail", "Téléphone", "Compte client", "Client depuis", "Commandes payées", "Total dépensé (€)"])
-    for customer in customers.iterator(chunk_size=500):
+    writer.writerow(["Nom", "E-mail", "Téléphone", "Compte client", "Nouveautés", "Client depuis", "Dernière commande payée", "Commandes payées", "Total dépensé (€)"])
+    for customer in customers.order_by("full_name").iterator(chunk_size=500):
         writer.writerow([
             customer.full_name,
             customer.email,
             customer.phone,
             "Oui" if customer.user_id else "Non",
+            "Oui" if customer.marketing_opt_in else "Non",
             timezone.localtime(customer.created_at).strftime("%d/%m/%Y"),
+            timezone.localtime(customer.last_order_at).strftime("%d/%m/%Y") if customer.last_order_at else "",
             customer.order_count,
             euros(customer.lifetime_value),
         ])
@@ -332,10 +408,24 @@ def promotion_list(request):
         uses=Count("orders", filter=~Q(orders__status__in=[Order.Status.CANCELLED, Order.Status.REFUNDED])),
         discount_total=Sum("orders__discount_cents", filter=Q(orders__status__in=Order.PAID_STATUSES)),
     ).order_by("-is_active", "-created_at"))
+    query = request.GET.get("q", "").strip()
+    if query:
+        needle = query.casefold()
+        promos = [promo for promo in promos if needle in promo.code.casefold() or needle in promo.description.casefold()]
+    counts = {key: 0 for key in PROMO_STATES}
     for promo in promos:
-        promo.state_label, promo.state_tone = PROMO_STATES[promo.state(now)]
+        promo.state_key = promo.state(now)
+        promo.state_label, promo.state_tone = PROMO_STATES[promo.state_key]
+        counts[promo.state_key] += 1
+    selected = request.GET.get("etat", "")
+    tabs = [("", "Tous", len(promos))] + [(key, label, counts[key]) for key, (label, _) in PROMO_STATES.items()]
+    if selected in PROMO_STATES:
+        promos = [promo for promo in promos if promo.state_key == selected]
     return render(request, "backoffice/promotion_list.html", {
         "promos": promos,
+        "query": query,
+        "selected_state": selected,
+        "state_tabs": tabs,
         "can_add": request.user.has_perm("orders.add_promocode"),
         "can_change": request.user.has_perm("orders.change_promocode"),
     })

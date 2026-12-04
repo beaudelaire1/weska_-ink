@@ -351,25 +351,6 @@ def stock_overview(request):
     return redirect("inventory:list")
 
 
-CUSTOMER_SORTS = {"name": "full_name", "orders": "order_count", "value": "lifetime_value", "since": "created_at"}
-
-
-@user_passes_test(staff_with("orders.view_customer"))
-def customer_list(request):
-    query = request.GET.get("q", "").strip()
-    customers = Customer.objects.annotate(
-        order_count=Count("orders", distinct=True),
-        lifetime_value=Sum("orders__total_cents", filter=Q(orders__status__in=Order.PAID_STATUSES)),
-    )
-    if query:
-        customers = customers.filter(Q(full_name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
-    customers = _sorted(customers, request, CUSTOMER_SORTS, ("-created_at",))
-    page = Paginator(customers, 25).get_page(request.GET.get("page"))
-    return render(request, "backoffice/customer_list.html", {
-        "customers": page.object_list, "page_obj": page, "query": query, "total_count": page.paginator.count,
-    })
-
-
 @user_passes_test(staff_with("orders.view_order"))
 def order_detail(request, number):
     order = get_object_or_404(
@@ -534,9 +515,26 @@ def notification_list(request):
             raise PermissionDenied
         return redirect("backoffice:notifications")
 
-    page_obj = Paginator(notification_query.select_related("order"), 30).get_page(request.GET.get("page"))
+    unread_count = notification_query.filter(read_at__isnull=True).count()
+    failed = Q(email_error__gt="") & ~Q(email_status=Notification.EmailStatus.SENT)
+    view = request.GET.get("vue", "")
+    kind = request.GET.get("type", "")
+    shown = notification_query
+    if kind in Notification.Kind.values:
+        shown = shown.filter(kind=kind)
+    tabs = [("", "Toutes", shown.count()), ("unread", "Non lues", shown.filter(read_at__isnull=True).count()), ("email_failed", "E-mail en échec", shown.filter(failed).count())]
+    if view == "unread":
+        shown = shown.filter(read_at__isnull=True)
+    elif view == "email_failed":
+        shown = shown.filter(failed)
+    present = set(notification_query.values_list("kind", flat=True).distinct())
+    page_obj = Paginator(shown.select_related("order"), 30).get_page(request.GET.get("page"))
     return render(request, "backoffice/notification_list.html", {
         "notifications": page_obj.object_list,
         "page_obj": page_obj,
-        "unread_count": notification_query.filter(read_at__isnull=True).count(),
+        "unread_count": unread_count,
+        "view_tabs": tabs,
+        "selected_view": view,
+        "selected_kind": kind,
+        "kinds": [(value, label) for value, label in Notification.Kind.choices if value in present or value == kind],
     })

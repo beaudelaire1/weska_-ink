@@ -12,6 +12,18 @@
   {% if can_add %}<div class="bo-head-actions"><a class="bo-btn bo-btn-primary" href="{% url 'backoffice:promotion_create' %}">{% icon "plus" %}<span>Créer un code</span></a></div>{% endif %}
 </header>
 <section class="bo-card" aria-label="Codes promo">
+  <nav class="bo-tabs" aria-label="Filtrer par état">
+    {% for value, label, count in state_tabs %}<a href="?{% if query %}q={{ query|urlencode }}{% if value %}&amp;{% endif %}{% endif %}{% if value %}etat={{ value }}{% endif %}"{% if selected_state == value %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+  </nav>
+  <form class="bo-toolbar" method="get" role="search">
+    {% if selected_state %}<input type="hidden" name="etat" value="{{ selected_state }}">{% endif %}
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher un code</span><input type="search" name="q" value="{{ query }}" placeholder="Code ou note interne"></label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "search" %}<span>Rechercher</span></button>
+      {% if query or selected_state %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:promotions' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ promos|length }} code{{ promos|length|pluralize }}</span>
+    </div>
+  </form>
   {% if promos %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
     <thead><tr><th scope="col">Code</th><th scope="col">Réduction</th><th scope="col">Validité</th><th scope="col">État</th><th scope="col" class="is-num">Utilisations</th><th scope="col" class="is-num">Réductions accordées</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
     <tbody>{% for promo in promos %}<tr>
@@ -25,6 +37,7 @@
     </tr>{% endfor %}</tbody>
   </table></div>
   <div class="bo-card-foot">{% icon "info" %}<span>Un code utilisé ne se supprime pas : désactive-le pour qu'il ne soit plus accepté. Les commandes déjà passées gardent leur réduction.</span></div>
+  {% elif query or selected_state %}{% include "backoffice/partials/empty.html" with icon="search" title="Aucun code ne correspond" text="Change d'état ou efface la recherche." %}
   {% else %}{% url 'backoffice:promotion_create' as create_url %}{% if can_add %}{% include "backoffice/partials/empty.html" with icon="percent" title="Aucun code promo" text="Crée un code en pourcentage ou en euros, avec des dates et une limite d'utilisation si besoin." action_url=create_url action_label="Créer un code" %}{% else %}{% include "backoffice/partials/empty.html" with icon="percent" title="Aucun code promo" %}{% endif %}{% endif %}
 </section>
 {% endblock %}
