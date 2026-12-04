@@ -126,7 +126,9 @@ message clair (rien ne passe sans vérification).
 3. Domaines : service `web` → `https://weska-ink.fr`, service `media` →
    `https://media.weska-ink.fr`. Coolify remplit `SERVICE_URL_WEB` / `SERVICE_URL_MEDIA`
    et génère les certificats.
-4. Variables d'environnement à renseigner (les autres sont générées par Coolify) :
+4. Variables d'environnement : remplis une copie de `deploy/coolify.env.example` (toutes les
+   variables, avec où trouver chaque valeur), puis colle-la dans Coolify (*Developer view*).
+   Les obligatoires :
 
 | Variable | Valeur |
 |----------|--------|
