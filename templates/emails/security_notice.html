@@ -1,0 +1,13 @@
+{% extends "emails/base.html" %}
+{% block email_title %}{{ subject }} · WESKA INK{% endblock %}
+{% block preheader %}{{ message|truncatechars:110 }}{% endblock %}
+{% block content %}
+{% include "emails/partials/heading.html" with eyebrow="Sécurité du compte" title=subject %}
+<p style="margin:0 0 26px;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">{{ message }}</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:separate;background-color:#f6f0e8;border-radius:16px;"><tr><td style="padding:16px 20px;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">
+  <strong style="color:#171312;">Ce n'est pas toi ?</strong> Réinitialise ton mot de passe tout de suite puis <a href="{{ site_url }}/contact/" style="color:#171312;font-weight:600;">écris-nous</a>.
+</td></tr></table>
+{% include "emails/partials/button.html" with url=action_url label=action_label margin="24px 0 0" %}
+{% include "emails/partials/signature.html" %}
+{% endblock %}
+{% block footer_note %}Message automatique de sécurité, envoyé à chaque modification sensible de ton compte.{% endblock %}

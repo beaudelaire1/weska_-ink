@@ -7,9 +7,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.testing import TEST_STORAGES, make_product, make_staff
-from customer_portal.views_account import order_steps
 from orders.cart import Cart
 from orders.models import Customer, CustomerAddress, DeliveryZone, Order
+from orders.progress import order_steps
 from orders.services import create_pos_order, transition_order
 
 User = get_user_model()

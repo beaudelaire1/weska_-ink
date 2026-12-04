@@ -1,0 +1,9 @@
+{% if steps %}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;margin:4px 0 26px;table-layout:fixed;">
+  <tr>{% for step in steps %}<td valign="top" align="left" style="padding:0 4px 0 0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;"><tr>
+      <td width="22" style="width:22px;"><div style="width:18px;height:18px;border-radius:50%;{% if step.state == 'done' %}background-color:#171312;border:2px solid #171312;{% elif step.state == 'current' %}background-color:#fffdf8;border:2px solid #b77b61;{% else %}background-color:#fffdf8;border:2px solid #e0cebc;{% endif %}font-size:11px;line-height:18px;text-align:center;color:#fffdf8;font-family:Arial,sans-serif;">{% if step.state == 'done' %}&#10003;{% elif step.state == 'current' %}<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:#171312;vertical-align:middle;"></span>{% else %}&nbsp;{% endif %}</div></td>
+      {% if not forloop.last %}<td style="padding:0 2px;"><div style="height:2px;background-color:{% if step.state == 'done' %}#b77b61{% else %}#e0cebc{% endif %};font-size:0;line-height:0;">&nbsp;</div></td>{% endif %}
+    </tr></table>
+    <p class="wi-step-label" style="margin:8px 0 0;color:{% if step.state == 'upcoming' %}#5a5552{% else %}#171312{% endif %};font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;font-weight:{% if step.state == 'upcoming' %}400{% else %}600{% endif %};line-height:1.35;">{{ step.label }}</p>
+  </td>{% endfor %}</tr>
+</table>{% endif %}

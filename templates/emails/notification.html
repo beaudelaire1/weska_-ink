@@ -2,62 +2,71 @@
 {% block email_title %}{{ notification.title }} · WESKA INK{% endblock %}
 {% block preheader %}{{ notification.message|striptags|truncatechars:120 }}{% endblock %}
 {% block content %}
+{% if order %}{% with eyebrow="Commande "|add:order.number %}{% include "emails/partials/heading.html" with title=headline %}{% endwith %}{% else %}{% include "emails/partials/heading.html" with eyebrow=notification.get_kind_display title=headline %}{% endif %}
+<p style="margin:0 0 26px;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">{{ notification.message|linebreaksbr }}</p>
+
+{% include "emails/partials/steps.html" %}
+
+{% if order %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:separate;background-color:#f6f0e8;border-radius:16px;margin:0 0 22px;">
+  <tr class="wi-stack">
+    <td valign="top" width="50%" style="padding:18px 20px 14px;">
+      <p style="margin:0 0 4px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;">Commande</p>
+      <p style="margin:0;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;font-weight:600;line-height:1.5;word-break:break-word;">{{ order.number }}</p>
+      <p style="margin:2px 0 0;color:#5a5552;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">Passée le {{ order.created_at|date:"j F Y" }}</p>
+    </td>
+    <td valign="top" width="50%" style="padding:18px 20px 14px;">
+      <p style="margin:0 0 4px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;">{% if order.fulfillment == "DELIVERY" %}Livraison{% else %}Retrait{% endif %}</p>
+      {% if order.fulfillment == "DELIVERY" %}
+      <p style="margin:0;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;">{{ order.shipping_address }}{% if order.shipping_postal_code or order.shipping_city %}<br>{{ order.shipping_postal_code }} {{ order.shipping_city }}{% endif %}</p>
+      {% if order.tracking_reference %}<p style="margin:6px 0 0;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">Suivi : <strong style="color:#171312;">{{ order.tracking_reference }}</strong></p>{% endif %}
+      {% else %}
+      <p style="margin:0;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;">{% if customer_facing %}{{ pickup_instructions }}{% else %}Retrait en boutique{% endif %}</p>
+      {% endif %}
+    </td>
+  </tr>
+</table>
+{% endif %}
+
+{% if product_visual %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:separate;background-color:#f6f0e8;border-radius:16px;margin:0 0 22px;"><tr>
+  {% if product_visual.image_url %}<td width="88" valign="middle" style="width:88px;padding:14px 0 14px 16px;"><img src="{{ product_visual.image_url }}" alt="{{ product_visual.image_alt }}" width="72" height="72" style="display:block;width:72px;height:72px;border:0;border-radius:12px;object-fit:cover;background-color:#fffdf8;"></td>{% endif %}
+  <td valign="middle" style="padding:14px 18px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;line-height:1.5;">{{ product_visual.name }}<br><span style="color:#5a5552;font-size:12px;font-weight:400;">Référence {{ product_visual.sku }}</span></td>
+</tr></table>
+{% endif %}
+
+{% if show_order_summary %}
+<p style="margin:6px 0 10px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;">{% if customer_facing %}Ta sélection{% else %}Articles{% endif %}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
-  <tr><td style="padding:0 0 13px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;line-height:1.5;letter-spacing:.16em;text-transform:uppercase;">
-    {{ notification.get_kind_display }}{% if order %}<span style="color:#b77b61;">&nbsp;&nbsp;·&nbsp;&nbsp;</span>Commande {{ order.number }}{% endif %}
+  {% for item in order_items %}
+  <tr><td style="padding:12px 0;border-top:1px solid #eadfd2;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;"><tr>
+      <td width="78" valign="middle" style="width:78px;padding-right:14px;">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.image_alt }}" width="64" height="64" style="display:block;width:64px;height:64px;border:0;border-radius:12px;object-fit:cover;background-color:#f6f0e8;">{% else %}<div style="width:64px;height:64px;border-radius:12px;background-color:#f6f0e8;font-size:0;line-height:0;">&nbsp;</div>{% endif %}</td>
+      <td valign="middle" style="color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;line-height:1.45;">{{ item.name }}<br><span style="color:#5a5552;font-size:12px;font-weight:400;">Quantité {{ item.quantity }}</span></td>
+      <td align="right" valign="middle" style="padding-left:12px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;white-space:nowrap;">{{ item.line_total }}</td>
+    </tr></table>
   </td></tr>
-  <tr><td style="padding:0 0 13px;border-bottom:1px solid #d9c2ae;">
-    <h1 style="margin:0 0 15px;color:#171312;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:34px;font-weight:500;line-height:1.12;">{{ notification.title }}</h1>
-    <p style="margin:0 0 23px;color:#4c403a;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.8;">{{ notification.message|linebreaksbr }}</p>
-  </td></tr>
-  {% if product_visual %}
-  <tr><td style="padding:20px 0 0;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:collapse;background-color:#f6f0e8;">
-      <tr><td style="padding:10px 17px 5px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;">Produit concerné</td></tr>
-      <tr>
-        {% if product_visual.image_url %}<td width="76" valign="middle" style="width:76px;padding:8px 0 14px 17px;"><img src="{{ product_visual.image_url }}" alt="{{ product_visual.image_alt }}" width="60" height="60" style="display:block;width:60px;height:60px;border:0;object-fit:contain;"></td>{% endif %}
-        <td valign="middle" style="padding:8px 17px 14px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;">{{ product_visual.name }}<br><span style="color:#765344;font-size:10px;">Référence {{ product_visual.sku }}</span></td>
-      </tr>
+  {% endfor %}
+  <tr><td style="padding:14px 0 0;border-top:1px solid #eadfd2;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">
+      <tr><td style="padding:3px 0;">Sous-total</td><td align="right" style="padding:3px 0;">{{ subtotal_display }}</td></tr>
+      {% if order.discount_cents %}<tr><td style="padding:3px 0;">Réduction</td><td align="right" style="padding:3px 0;">−{{ discount_display }}</td></tr>{% endif %}
+      {% if order.shipping_cents %}<tr><td style="padding:3px 0;">Livraison</td><td align="right" style="padding:3px 0;">{{ shipping_display }}</td></tr>{% endif %}
+      <tr><td style="padding:12px 0 0;color:#171312;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;">Total</td><td align="right" style="padding:12px 0 0;color:#171312;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:26px;font-weight:500;line-height:1;">{{ total_display }}</td></tr>
     </table>
-  </td></tr>
-  {% endif %}
-  {% if show_order_summary %}
-  <tr><td style="padding:21px 0 0;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:collapse;background-color:#f6f0e8;">
-      <tr><td style="padding:17px 18px 11px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;">Récapitulatif de commande</td></tr>
-      {% for item in order_items %}
-      <tr><td style="padding:8px 18px;border-top:1px solid #e5d9ca;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;"><tr>
-          {% if item.image_url %}<td width="68" valign="middle" style="width:68px;padding-right:13px;"><img src="{{ item.image_url }}" alt="{{ item.image_alt }}" width="56" height="56" style="display:block;width:56px;height:56px;border:0;border-radius:2px;object-fit:cover;"></td>{% endif %}
-          <td valign="middle" style="color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;">{{ item.name }}<span style="color:#765344;">&nbsp;× {{ item.quantity }}</span></td>
-          <td align="right" style="padding-left:12px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;white-space:nowrap;">{{ item.line_total }}</td>
-        </tr></table>
-      </td></tr>
-      {% endfor %}
-      <tr><td style="padding:11px 18px 0;border-top:1px solid #d9c2ae;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
-          <tr><td style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">Sous-total</td><td align="right" style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">{{ subtotal_display }}</td></tr>
-          {% if order.discount_cents %}<tr><td style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">Réduction</td><td align="right" style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">−{{ discount_display }}</td></tr>{% endif %}
-          {% if order.shipping_cents %}<tr><td style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">Livraison</td><td align="right" style="padding:4px 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;">{{ shipping_display }}</td></tr>{% endif %}
-          <tr><td style="padding:11px 0 3px;border-top:1px solid #d9c2ae;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;">Total</td><td align="right" style="padding:11px 0 3px;border-top:1px solid #d9c2ae;color:#171312;font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:700;">{{ total_display }}</td></tr>
-        </table>
-      </td></tr>
-      <tr><td height="13" style="height:13px;font-size:0;line-height:0;">&nbsp;</td></tr>
-    </table>
-  </td></tr>
-  {% endif %}
-  {% if target_url %}
-  <tr><td align="center" style="padding:25px 0 2px;">
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" bgcolor="#171312" style="background-color:#171312;border:1px solid #171312;">
-      <a href="{{ target_url }}" style="display:inline-block;padding:14px 25px;color:#fffdf8;font-family:Inter,Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;line-height:1.3;letter-spacing:.11em;text-decoration:none;text-transform:uppercase;">
-        {% if notification.kind == 'INVOICE_ISSUED' or notification.kind == 'CREDIT_NOTE_ISSUED' %}Consulter le document{% elif notification.audience == 'STAFF' %}Ouvrir dans la gestion{% else %}Suivre ma commande{% endif %}
-      </a>
-    </td></tr></table>
-  </td></tr>
-  {% endif %}
-  <tr><td style="padding:24px 0 0;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.75;">
-    À bientôt,<br><span style="color:#171312;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:18px;font-style:italic;">L'équipe WESKA INK</span>
   </td></tr>
 </table>
+{% endif %}
+
+{% if target_url %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td align="center" style="padding:30px 0 0;">
+  {% if notification.kind == "INVOICE_ISSUED" or notification.kind == "CREDIT_NOTE_ISSUED" %}{% include "emails/partials/button.html" with url=target_url label="Voir le document" margin="0 auto" %}{% elif not customer_facing %}{% include "emails/partials/button.html" with url=target_url label="Ouvrir dans la gestion" margin="0 auto" %}{% elif order and order.status == "PENDING" %}{% include "emails/partials/button.html" with url=target_url label="Finaliser le paiement" margin="0 auto" %}{% else %}{% include "emails/partials/button.html" with url=target_url label="Suivre ma commande" margin="0 auto" %}{% endif %}
+</td></tr></table>
+{% endif %}
+
+{% if customer_facing %}
+<p style="margin:24px 0 0;color:#5a5552;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.7;text-align:center;">Une question sur ta commande ? <a href="{{ contact_url }}" style="color:#171312;font-weight:600;text-decoration:underline;">Écris-nous</a>, on te répond vite.</p>
+{% include "emails/partials/signature.html" %}
+{% endif %}
 {% endblock %}
-{% block footer_note %}Vous recevez cet e-mail à propos d'une commande ou d'une activité de la boutique.{% endblock %}
+{% block footer_note %}{% if customer_facing %}Tu reçois cet e-mail à propos de ta commande WESKA INK.{% else %}Alerte interne de la boutique WESKA INK.{% endif %}{% endblock %}

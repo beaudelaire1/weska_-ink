@@ -1,33 +1,64 @@
-<!doctype html>
-<html lang="fr">
+{% load weska_email %}{% weska_site_url as site_url %}<!doctype html>
+<html lang="fr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="supported-color-schemes" content="light">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
   <title>{% block email_title %}WESKA INK{% endblock %}</title>
+  <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100% }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none }
+    a { color: #171312 }
+    a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important }
+    @media only screen and (max-width: 620px) {
+      .wi-shell { width: 100% !important }
+      .wi-pad { padding-left: 22px !important; padding-right: 22px !important }
+      .wi-h1 { font-size: 32px !important; line-height: 1.1 !important }
+      .wi-stack, .wi-stack td { display: block !important; width: 100% !important; box-sizing: border-box !important }
+      .wi-stack td + td { padding-top: 0 !important }
+      .wi-step-label { font-size: 10px !important; letter-spacing: 0 !important }
+      .wi-hide-sm { display: none !important }
+      .wi-button a { display: block !important }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f6f0e8;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
-  <div style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">{% block preheader %}WESKA INK · Change de style, pas de peau.{% endblock %}</div>
+<body style="margin:0;padding:0;width:100%;background-color:#f6f0e8;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f6f0e8;">{% block preheader %}WESKA INK · Change de style, pas de peau.{% endblock %}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:collapse;background-color:#f6f0e8;">
-    <tr><td align="center" style="padding:34px 14px 42px;">
-      <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">
-        <tr>
-          <td align="center" bgcolor="#171312" style="padding:29px 24px 25px;background-color:#171312;">
-            <div style="color:#fffdf8;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:31px;line-height:1;letter-spacing:.045em;">WESKA INK</div>
-            <div style="padding-top:11px;color:#d9c2ae;font-family:Inter,Arial,Helvetica,sans-serif;font-size:9px;line-height:1.4;letter-spacing:.2em;">CHANGE DE STYLE, PAS DE PEAU.</div>
-          </td>
-        </tr>
-        <tr><td height="3" bgcolor="#b77b61" style="height:3px;background-color:#b77b61;font-size:0;line-height:0;">&nbsp;</td></tr>
-        <tr><td bgcolor="#fffdf8" style="padding:37px 38px 35px;background-color:#fffdf8;">
-          {% block content %}{% endblock %}
+    <tr><td align="center" style="padding:32px 12px 40px;">
+      <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center"><tr><td><![endif]-->
+      <table role="presentation" class="wi-shell" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:600px;border-collapse:separate;">
+        <tr><td align="center" style="padding:0 0 22px;">
+          <a href="{{ site_url }}/" style="text-decoration:none;color:#171312;">
+            <span style="display:block;color:#171312;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1;letter-spacing:.08em;">WESKA INK</span>
+            <span style="display:block;padding-top:8px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:600;line-height:1;letter-spacing:.24em;">TEMPORARY TATTOO</span>
+          </a>
         </td></tr>
-        <tr><td align="center" bgcolor="#eee7dc" style="padding:22px 28px 24px;background-color:#eee7dc;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;line-height:1.8;">
-          <span style="color:#171312;font-weight:700;letter-spacing:.14em;">WESKA INK</span><br>
-          Guyane française · <span style="font-family:Georgia,'Times New Roman',serif;font-style:italic;">Change de style, pas de peau.</span><br>
-          {% block footer_note %}Cet e-mail concerne votre activité avec WESKA INK.{% endblock %}
+        <tr><td bgcolor="#fffdf8" style="background-color:#fffdf8;border:1px solid #eadfd2;border-radius:24px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
+            <tr><td height="4" bgcolor="#b77b61" style="height:4px;background-color:#b77b61;font-size:0;line-height:0;border-radius:24px 24px 0 0;">&nbsp;</td></tr>
+            <tr><td class="wi-pad" style="padding:38px 44px 40px;">
+              {% block content %}{% endblock %}
+            </td></tr>
+          </table>
+        </td></tr>
+        <tr><td align="center" class="wi-pad" style="padding:28px 32px 0;color:#5a5552;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;">
+          <p style="margin:0 0 12px;color:#765344;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:20px;font-style:italic;line-height:1.2;">Change de style, pas de peau.</p>
+          {% if site_url %}<p style="margin:0 0 14px;font-size:12px;font-weight:600;letter-spacing:.06em;">
+            <a href="{{ site_url }}/boutique/" style="color:#171312;text-decoration:none;">La boutique</a><span style="color:#b77b61;">&nbsp;&nbsp;·&nbsp;&nbsp;</span><a href="{{ site_url }}/mon-compte/" style="color:#171312;text-decoration:none;">Mon compte</a><span style="color:#b77b61;">&nbsp;&nbsp;·&nbsp;&nbsp;</span><a href="{{ site_url }}/contact/" style="color:#171312;text-decoration:none;">Contact</a>
+          </p>{% endif %}
+          <p style="margin:0;">{% block footer_note %}Cet e-mail concerne ton activité avec WESKA INK.{% endblock %}</p>
+          <p style="margin:6px 0 0;">WESKA INK · Tatouages temporaires · Guyane française</p>
         </td></tr>
       </table>
+      <!--[if mso]></td></tr></table><![endif]-->
     </td></tr>
   </table>
 </body>

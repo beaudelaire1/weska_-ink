@@ -14,6 +14,8 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from orders.progress import order_steps
+
 from .models import Notification
 
 logger = logging.getLogger(__name__)
@@ -114,7 +116,13 @@ def _email_context(notification):
             **_product_image_context(notification.product),
         }
     site_url = settings.WESKA_SITE_URL.rstrip("/")
+    customer_facing = notification.audience == Notification.Audience.CUSTOMER
     return {
+        "headline": _headline(notification, order) if customer_facing else _strip_order_number(notification.title, order),
+        "steps": order_steps(order) if order and customer_facing and notification.kind in STEP_KINDS else [],
+        "pickup_instructions": settings.WESKA_PICKUP_INSTRUCTIONS,
+        "customer_facing": customer_facing,
+        "contact_url": f"{site_url}{reverse('contact')}",
         "notification": notification,
         "order": order,
         "order_items": items,
@@ -127,6 +135,42 @@ def _email_context(notification):
         "target_url": f"{site_url}{notification.target_path}" if notification.target_path else "",
         "site_url": site_url,
     }
+
+
+STEP_KINDS = {Notification.Kind.ORDER_RECEIVED, Notification.Kind.PAYMENT_CONFIRMED, Notification.Kind.ORDER_STATUS, Notification.Kind.DELIVERY_UPDATED}
+
+
+def _strip_order_number(title, order):
+    """Staff titles end with " · <number>"; the e-mail already shows the number above the title."""
+    suffix = f" · {order.number}" if order else ""
+    return title[: -len(suffix)] if suffix and title.endswith(suffix) else title
+
+
+def _headline(notification, order):
+    """Short, warm title for customer e-mails; the subject line keeps the order number."""
+    kind = notification.kind
+    if kind == Notification.Kind.PAYMENT_CONFIRMED:
+        return "Merci, ta commande est confirmée."
+    if kind == Notification.Kind.ORDER_RECEIVED:
+        return "Ta commande est bien reçue." if order and order.status != order.Status.PENDING else "Ta commande attend son paiement."
+    if kind == Notification.Kind.ORDER_CANCELLED:
+        return "Ta commande a été annulée."
+    if kind == Notification.Kind.ORDER_REFUNDED:
+        return "Ton remboursement est en route."
+    if kind == Notification.Kind.DELIVERY_UPDATED:
+        return "Ton colis est en route."
+    if kind == Notification.Kind.INVOICE_ISSUED:
+        return "Ta facture est disponible."
+    if kind == Notification.Kind.CREDIT_NOTE_ISSUED:
+        return "Ton avoir est disponible."
+    if order and kind == Notification.Kind.ORDER_STATUS:
+        delivery = order.fulfillment == order.Fulfillment.DELIVERY
+        return {
+            order.Status.PROCESSING: "Ta commande est en préparation.",
+            order.Status.READY: "Ta commande est prête à partir." if delivery else "Ta commande t'attend.",
+            order.Status.COMPLETED: "Ta commande est livrée. Belle pose !" if delivery else "Ta commande est remise. Belle pose !",
+        }.get(order.status, notification.title)
+    return notification.title
 
 
 def _product_image_context(product, image_field=None, image_alt=None):

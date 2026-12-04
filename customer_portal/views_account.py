@@ -5,7 +5,7 @@ from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.exceptions import ValidationError
-from django.core.mail import EmailMultiAlternatives, send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
@@ -21,6 +21,7 @@ from billing.models import Invoice
 from catalog.models import Product
 from orders.cart import MAX_LINE_QUANTITY, Cart
 from orders.models import Customer, CustomerAddress, Order, OrderItem
+from orders.progress import order_steps
 
 from .forms import AccountDeletionForm, AddressForm, CustomerPasswordChangeForm, EmailChangeForm, PreferencesForm, ProfileForm
 from .privacy import OPEN_STATUSES, erase_customer_account
@@ -56,28 +57,6 @@ def _render(request, template, active, context=None):
     return render(request, template, {"account_active": active, "account_unread": unread, **(context or {})})
 
 
-def order_steps(order):
-    """Visual progress of an order: list of {label, state, date}; empty for cancelled or refunded orders."""
-    if order.status in (Order.Status.CANCELLED, Order.Status.REFUNDED):
-        return []
-    delivery = order.fulfillment == Order.Fulfillment.DELIVERY
-    plan = [
-        (Order.Status.PAID, "Confirmée"),
-        (Order.Status.PROCESSING, "En préparation"),
-        (Order.Status.READY, "Prête à livrer" if delivery else "Prête à retirer"),
-        (Order.Status.COMPLETED, "Livrée" if delivery else "Retirée"),
-    ]
-    dates = {}
-    for event in order.status_history.all():
-        dates[event.new_status] = event.created_at
-    statuses = [status for status, _ in plan]
-    current = statuses.index(order.status) if order.status in statuses else -1
-    steps = []
-    for index, (status, label) in enumerate(plan):
-        state = "done" if index < current or (index == current and status == Order.Status.COMPLETED) else "current" if index == current else "upcoming"
-        date = dates.get(status) or (order.created_at if status == Order.Status.PAID and current >= 0 else None)
-        steps.append({"label": label, "state": state, "date": date if state != "upcoming" else None})
-    return steps
 
 
 def _order_queryset():
@@ -286,7 +265,7 @@ def profile(request):
     if action == "password" and password_form.is_valid():
         user = password_form.save()
         update_session_auth_hash(request, user)
-        _send_security_notice(user, "Ton mot de passe a été modifié", "Le mot de passe de ton espace client WESKA INK vient d'être modifié. Si ce n'est pas toi, réinitialise-le tout de suite depuis la page de connexion et écris-nous.")
+        _send_security_notice(user, "Ton mot de passe a été modifié", "Le mot de passe de ton espace client WESKA INK vient d'être modifié. Si c'est bien toi, tu n'as rien à faire.")
         messages.success(request, "Ton mot de passe a été modifié.")
         return redirect("customer_portal:profile")
     return _render(request, "customer_portal/profile.html", "profile", {
@@ -313,9 +292,29 @@ def _send_email_change(request, new_email):
     email.send(fail_silently=True)
 
 
-def _send_security_notice(user, subject, body):
-    if user.email:
-        send_mail(f"{subject} · WESKA INK", f"{body}\n\nWESKA INK · Change de style, pas de peau.", settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+def _send_security_notice(user, subject, message, to=None):
+    """Branded security e-mail (password or address changed), sent to the account address or to ``to``."""
+    recipient = to or user.email
+    if not recipient:
+        return
+    site_url = settings.WESKA_SITE_URL.rstrip("/")
+    context = {
+        "user": user,
+        "subject": subject,
+        "message": message,
+        "action_url": f"{site_url}{reverse('customer_portal:password_reset')}",
+        "action_label": "Sécuriser mon compte",
+        "contact_url": f"{site_url}{reverse('contact')}",
+    }
+    email = EmailMultiAlternatives(
+        subject=f"{subject} · WESKA INK",
+        body=render_to_string("emails/security_notice.txt", context),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[recipient],
+    )
+    email.encoding = "utf-8"
+    email.attach_alternative(render_to_string("emails/security_notice.html", context), "text/html")
+    email.send(fail_silently=True)
 
 
 def email_confirm(request, token):
@@ -341,11 +340,7 @@ def email_confirm(request, token):
             user.save(update_fields=["email"])
             Customer.objects.filter(user=user).update(email=new_email)
         if old_email:
-            send_mail(
-                "Ton adresse e-mail a été modifiée · WESKA INK",
-                f"L'adresse de ton espace client WESKA INK est maintenant {new_email}. Si ce n'est pas toi, écris-nous tout de suite.\n\nWESKA INK · Change de style, pas de peau.",
-                settings.DEFAULT_FROM_EMAIL, [old_email], fail_silently=True,
-            )
+            _send_security_notice(user, "Ton adresse e-mail a été modifiée", f"L'adresse de ton espace client WESKA INK est maintenant {new_email}. Les prochains e-mails de la boutique y seront envoyés.", to=old_email)
     messages.success(request, f"C'est fait : ton adresse est maintenant {new_email}.")
     return redirect("customer_portal:profile" if request.user.is_authenticated else "customer_portal:login")
 

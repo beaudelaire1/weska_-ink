@@ -74,7 +74,7 @@
     <section class="bo-card" aria-labelledby="mouvements">
       <div class="bo-card-head"><h2 id="mouvements">Derniers mouvements</h2><a class="bo-link" href="{% url 'inventory:list' %}">Historique</a></div>
       {% if recent_movements %}<ul class="bo-list">{% for movement in recent_movements %}<li><div class="bo-list-row">
-        <span class="bo-list-icon">{% if movement.quantity_delta < 0 %}{% icon "arrow-up" %}{% else %}{% icon "arrow-down" %}{% endif %}</span>
+        <span class="bo-list-icon">{% if movement.quantity_delta < 0 %}{% icon "arrow-down" %}{% else %}{% icon "arrow-up" %}{% endif %}</span>
         <span><strong>{{ movement.stock_item.product.name }}</strong><span class="bo-sub">{{ movement.get_movement_type_display }} · {{ movement.created_at|date:"j M, H:i" }}</span></span>
         <span class="bo-list-end"><span class="{% if movement.quantity_delta < 0 %}bo-qty-out{% else %}bo-qty-in{% endif %}">{{ movement.quantity_delta|stringformat:"+d" }}</span></span>
       </div></li>{% endfor %}</ul>

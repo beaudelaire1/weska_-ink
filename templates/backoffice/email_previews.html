@@ -1,0 +1,29 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}E-mails clients{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><span aria-current="page">E-mails clients</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "mail" %}<span>Réglages</span></p>
+    <h1>E-mails clients<em>.</em></h1>
+    <p class="bo-head-lead">{% if order %}Ce que reçoivent tes clients, montré avec la commande {{ order.number }}. Rien n'est envoyé depuis cette page.{% else %}Ce que reçoivent tes clients. Les e-mails de commande s'afficheront dès la première commande.{% endif %}</p>
+  </div>
+</header>
+<div class="bo-mail-layout">
+  <nav class="bo-card" aria-label="Modèles d'e-mails">
+    {% for group, entries in groups.items %}
+    <h2 class="bo-mail-group">{{ group }}</h2>
+    <ul class="bo-list">{% for entry in entries %}<li>{% if entry.available %}<a class="bo-list-row bo-mail-link" href="?modele={{ entry.slug }}#apercu"{% if entry.slug == current %} aria-current="true"{% endif %}>
+      <span class="bo-list-icon">{% if group == "Commandes" %}{% icon "shopping-bag" %}{% else %}{% icon "user" %}{% endif %}</span><span><strong>{{ entry.label }}</strong></span>{% icon "chevron-right" %}
+    </a>{% else %}<span class="bo-list-row is-disabled"><span class="bo-list-icon">{% icon "shopping-bag" %}</span><span><strong>{{ entry.label }}</strong><span class="bo-sub">Disponible après la première commande</span></span></span>{% endif %}</li>{% endfor %}</ul>
+    {% endfor %}
+  </nav>
+  {% if current %}<section class="bo-card bo-mail-preview" id="apercu" aria-labelledby="apercu-titre">
+    <div class="bo-card-head"><h2 id="apercu-titre">{{ current_label }}</h2>
+      <a class="bo-btn bo-btn-secondary bo-btn-sm" href="{% url 'backoffice:email_preview_frame' current %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Plein écran</span></a>
+    </div>
+    <div class="bo-mail-stage"><iframe src="{% url 'backoffice:email_preview_frame' current %}" title="Aperçu : {{ current_label }}" loading="lazy"></iframe></div>
+  </section>{% endif %}
+</div>
+{% endblock %}

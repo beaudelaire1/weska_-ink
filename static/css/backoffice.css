@@ -602,3 +602,19 @@ a.bo-list-row:hover { background: rgb(234 222 209 / .35) }
   .bo-body * { transition: none !important; animation: none !important }
 }
 @media (max-width: 640px) { .bo-kpis > .bo-kpi:last-child:nth-child(odd) { grid-column: 1 / -1 } }
+
+/* E-mail previews */
+.bo-mail-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 20px; align-items: start }
+.bo-mail-group { margin: 0; padding: 18px 22px 8px; color: var(--bo-text-3); font-family: var(--font-body, Inter, sans-serif); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase }
+.bo-mail-link { color: inherit; text-decoration: none }
+.bo-mail-link strong { white-space: normal }
+.bo-mail-link[aria-current] { background: var(--noir); color: var(--creme) }
+.bo-mail-link[aria-current] .bo-list-icon { background: rgba(250, 248, 244, .14); color: var(--creme) }
+.bo-list-row.is-disabled { opacity: .7 }
+.bo-mail-preview { overflow: hidden }
+.bo-mail-stage { background: var(--creme) }
+.bo-mail-stage iframe { display: block; width: 100%; height: min(1180px, 78vh); border: 0 }
+@media (max-width: 900px) {
+  .bo-mail-layout { grid-template-columns: 1fr }
+  .bo-mail-stage iframe { height: 80vh }
+}

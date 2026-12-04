@@ -3,12 +3,15 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 
 from core.models import FaqEntry, SiteContent
 from core.permissions import staff_with
 
+from .email_previews import preview_list, render_preview, sample_order
 from .forms import FaqEntryForm, SiteContentForm, TeamMemberForm, staff_roles
 from .views import staff_backoffice
 
@@ -26,6 +29,12 @@ def settings_hub(request):
                 ("Bandeau d'annonce", "Les deux phrases affichées en haut de chaque page.", "megaphone", "backoffice:content", "core.change_sitecontent"),
                 ("Questions fréquentes", "Les questions ajoutées sous les réponses de la FAQ.", "circle-help", "backoffice:content", "core.view_faqentry"),
                 ("Codes promo", "Réductions en pourcentage ou en euros, dates et limites.", "percent", "backoffice:promotions", "orders.view_promocode"),
+            ],
+        },
+        {
+            "title": "Communication",
+            "items": [
+                ("E-mails clients", "Aperçu de chaque e-mail envoyé aux clients et à l'équipe.", "mail", "backoffice:email_previews", "core.view_sitecontent"),
             ],
         },
         {
@@ -151,3 +160,32 @@ def faq_delete(request, pk):
     entry.delete()
     messages.success(request, "La question a été retirée de la FAQ.")
     return redirect("backoffice:content")
+
+
+@user_passes_test(staff_with("core.view_sitecontent"))
+def email_previews(request):
+    """Gallery of the e-mails customers receive, shown with a recent order."""
+    order = sample_order()
+    entries = preview_list(order)
+    slugs = [entry["slug"] for entry in entries if entry["available"]]
+    current = request.GET.get("modele") if request.GET.get("modele") in slugs else (slugs[0] if slugs else None)
+    groups = {}
+    for entry in entries:
+        groups.setdefault(entry["group"], []).append(entry)
+    return render(request, "backoffice/email_previews.html", {
+        "groups": groups,
+        "current": current,
+        "current_label": next((entry["label"] for entry in entries if entry["slug"] == current), ""),
+        "order": order,
+    })
+
+
+@user_passes_test(staff_with("core.view_sitecontent"))
+@xframe_options_sameorigin
+def email_preview_frame(request, slug):
+    html = render_preview(slug, sample_order(), request.user)
+    if html is None:
+        raise Http404
+    response = HttpResponse(html)
+    response["X-Robots-Tag"] = "noindex"
+    return response
