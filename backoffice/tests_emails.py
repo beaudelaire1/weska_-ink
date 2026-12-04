@@ -115,3 +115,21 @@ class EmailPreviewTests(TestCase):
     def test_previews_are_for_managers_not_sales_operators(self):
         self.client.force_login(make_staff(None, "orders.view_order"))
         self.assertNotEqual(self.client.get(reverse("backoffice:email_previews")).status_code, 200)
+
+
+@override_settings(STORAGES=TEST_STORAGES, WESKA_SITE_URL=SITE)
+class LowStockEmailTests(TestCase):
+    def test_low_stock_email_shows_the_figures_and_links_to_the_stock(self):
+        product = make_product(name="Rose sauvage", on_hand=2)
+        product.stock.alert_threshold = 3
+        product.stock.save()
+        notification = Notification(
+            audience=Notification.Audience.STAFF, kind=Notification.Kind.LOW_STOCK, product=product,
+            title="Stock bas · Rose sauvage", message="Stock bas.", target_path="/equipe/stock/?q=x",
+        )
+        context = _email_context(notification)
+        self.assertEqual(context["headline"], "Rose sauvage : plus que 2 disponibles.")
+        self.assertEqual(context["stock_figures"][0], ("Disponible", 2, True))
+        html = render_to_string("emails/notification.html", context)
+        self.assertIn("Voir le stock", html)
+        self.assertIn("Seuil d&#x27;alerte", html)

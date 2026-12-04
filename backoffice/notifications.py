@@ -108,17 +108,32 @@ def _email_context(notification):
                 "line_total": _money(item.line_total_cents),
                 **image_context,
             })
+    low_stock = notification.kind == Notification.Kind.LOW_STOCK and bool(notification.product_id)
     product_visual = None
-    if not order and notification.product_id:
+    if (not order or low_stock) and notification.product_id:
         product_visual = {
             "name": notification.product.name,
             "sku": notification.product.sku,
             **_product_image_context(notification.product),
         }
+    stock_figures = []
+    if low_stock:
+        stock = getattr(notification.product, "stock", None)
+        if stock is not None:
+            stock_figures = [
+                ("Disponible", stock.available, stock.available <= stock.alert_threshold),
+                ("Seuil d'alerte", stock.alert_threshold, False),
+                ("En stock", stock.quantity_on_hand, False),
+                ("Réservé", stock.quantity_reserved, False),
+            ]
     site_url = settings.WESKA_SITE_URL.rstrip("/")
     customer_facing = notification.audience == Notification.Audience.CUSTOMER
+    headline = _headline(notification, order) if customer_facing else _strip_order_number(notification.title, order)
+    if stock_figures:
+        available = stock_figures[0][1]
+        headline = f"{notification.product.name} : plus que {available} disponible{'s' if available > 1 else ''}." if available > 0 else f"{notification.product.name} est en rupture."
     return {
-        "headline": _headline(notification, order) if customer_facing else _strip_order_number(notification.title, order),
+        "headline": headline,
         "steps": order_steps(order) if order and customer_facing and notification.kind in STEP_KINDS else [],
         "pickup_instructions": settings.WESKA_PICKUP_INSTRUCTIONS,
         "customer_facing": customer_facing,
@@ -127,7 +142,9 @@ def _email_context(notification):
         "order": order,
         "order_items": items,
         "product_visual": product_visual,
-        "show_order_summary": bool(order) and notification.kind != Notification.Kind.CREDIT_NOTE_ISSUED,
+        "show_order_summary": bool(order) and notification.kind not in (Notification.Kind.CREDIT_NOTE_ISSUED, Notification.Kind.LOW_STOCK),
+        "low_stock": low_stock,
+        "stock_figures": stock_figures,
         "subtotal_display": _money(order.subtotal_cents) if order else "",
         "discount_display": _money(order.discount_cents) if order else "",
         "shipping_display": _money(order.shipping_cents) if order else "",
