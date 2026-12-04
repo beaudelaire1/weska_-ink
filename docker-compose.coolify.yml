@@ -18,6 +18,9 @@ x-app-environment: &app-environment
   WESKA_EMAIL_DELIVERY: worker
   WESKA_MONITOR_BACKUPS: "True"
   WESKA_HEALTH_TOKEN: ${SERVICE_PASSWORD_HEALTHTOKEN}
+  WESKA_ADMIN_USERNAME: ${WESKA_ADMIN_USERNAME:-weska}
+  WESKA_ADMIN_EMAIL: ${WESKA_ADMIN_EMAIL:?E-mail du compte administrateur garanti}
+  WESKA_ADMIN_PASSWORD: ${WESKA_ADMIN_PASSWORD:?Mot de passe du compte administrateur garanti, long et unique}
   WESKA_RELEASE: ${SOURCE_COMMIT:-unknown}
   DJANGO_LOG_FORMAT: json
   DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
@@ -75,7 +78,7 @@ services:
     <<: *app
     restart: "no"
     exclude_from_hc: true
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py setup_roles"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py setup_roles && python manage.py ensure_admin"]
     healthcheck:
       disable: true
 

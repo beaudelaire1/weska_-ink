@@ -167,13 +167,38 @@ message clair (rien ne passe sans vérification).
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | `weska-ink-backups`, `https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`, `auto` |
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | Access Key ID et Secret Access Key du jeton R2 |
 | `SENTRY_DSN` (facultatif) | suivi des erreurs |
+| `WESKA_ADMIN_EMAIL`, `WESKA_ADMIN_PASSWORD` | compte administrateur garanti (`WESKA_ADMIN_USERNAME`, `weska` par défaut) |
 | `WESKA_TRUSTED_PROXY_COUNT` | `2` par défaut (Cloudflare puis Traefik), `1` sans Cloudflare |
 
 Facultatives : `BACKUP_HOUR` (3 h, heure de Cayenne), `BACKUP_RETENTION_DAYS` (30),
 `BACKUP_PREFIX` (`weska-ink`).
 
-5. *Deploy*. Une fois `web` en bonne santé, crée le compte administrateur depuis le terminal
-   Coolify du service `web` : `python manage.py createsuperuser`.
+5. *Deploy*. Le service `migrate` applique les migrations, crée les rôles puis lance
+   `ensure_admin` : le compte `WESKA_ADMIN_USERNAME` (par défaut `weska`) est créé ou rétabli
+   à chaque déploiement, actif et administrateur, avec le mot de passe `WESKA_ADMIN_PASSWORD`.
+   Ce mot de passe fait foi : pour le changer, modifie la variable puis redéploie (un changement
+   fait seulement dans la boutique serait annulé au déploiement suivant).
+
+### Reprendre les données d'une installation locale
+
+`export_shop_data` met dans une archive le catalogue, les visuels, les stocks, les zones de
+livraison, les codes promo, les contenus, les réglages de facturation et les comptes de l'équipe.
+Rien sur les clients : ni comptes clients, ni commandes, paiements, factures ou sessions.
+
+```sh
+# Sur l'ordinateur, dans le dossier du projet
+python manage.py export_shop_data weska-donnees.tar.gz
+scp weska-donnees.tar.gz root@<IP>:/root/
+
+# Sur le serveur
+WEB=$(docker ps -qf name=web-)
+docker cp /root/weska-donnees.tar.gz $WEB:/tmp/
+docker exec $WEB python manage.py import_shop_data /tmp/weska-donnees.tar.gz
+rm /root/weska-donnees.tar.gz
+```
+
+L'import refuse une boutique qui contient déjà des produits, et tout est annulé si une ligne
+échoue. Les comptes de l'équipe gardent leur mot de passe local, sauf le compte garanti.
 
 ## 4. Brancher Stripe
 
