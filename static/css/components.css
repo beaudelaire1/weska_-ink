@@ -672,3 +672,11 @@ html { scroll-padding-top: 96px }
   .cart-button { width: 40px; height: 40px }
   .wordmark { font-size: 18px }
 }
+
+/* Cloudflare Turnstile: invisible unless Cloudflare asks for an interaction. */
+.form-turnstile { gap: 8px }
+.turnstile-slot { max-width: 100%; overflow: hidden; border-radius: 12px }
+.turnstile-slot iframe { max-width: 100% }
+.turnstile-status { display: flex; gap: 8px; align-items: center }
+.turnstile-status[hidden] { display: none }
+.turnstile-status .icon { width: 16px; height: 16px; color: var(--brown); flex: none }

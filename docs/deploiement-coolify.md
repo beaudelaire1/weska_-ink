@@ -17,10 +17,89 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 
 1. Un VPS OVH (2 vCPU / 4 Go suffisent), Ubuntu 24.04, Coolify installé
    (`curl -fsSL https://cdn.coollabs.io/coolify/install.sh | bash`).
-2. Deux enregistrements DNS de type A vers l'IP du serveur, par exemple
-   `boutique.weskaink.fr` (site) et `media.weskaink.fr` (photos).
+2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
+   `media.weska-ink.fr` pour les photos, tous deux vers l'IP du serveur.
 3. Pare-feu : seuls les ports 22, 80 et 443 ouverts (8000 de Coolify à fermer une fois le
-   domaine de Coolify lui-même configuré).
+   domaine de Coolify lui-même configuré). Une fois Cloudflare actif, limite 80 et 443 aux
+   [plages IP de Cloudflare](https://www.cloudflare.com/ips/) (pare-feu réseau OVH ou `ufw`) :
+   personne ne peut alors contourner Cloudflare en visant l'IP du serveur.
+
+## 1 bis. Domaine sur Cloudflare (DNS, HTTPS, anti-robots)
+
+Cloudflare (offre gratuite) sert de DNS et de bouclier devant le serveur OVH. Les e-mails
+restent chez Hostinger : leurs enregistrements ne passent jamais par le proxy.
+
+### Ajouter le domaine
+
+1. Cloudflare > *Add a domain* > `weska-ink.fr`, offre **Free**. Cloudflare importe les
+   enregistrements existants : compare-les au tableau ci-dessous avant de continuer.
+2. Chez le registraire du domaine (là où `weska-ink.fr` a été acheté), remplace les serveurs
+   de noms par les deux que Cloudflare affiche. La bascule prend de quelques minutes à 24 h ;
+   Cloudflare envoie un e-mail quand le domaine est actif.
+3. Supprime tout DNSSEC actif chez le registraire avant la bascule, puis réactive-le depuis
+   Cloudflare (*DNS > Settings > DNSSEC*) en recopiant l'enregistrement DS chez le registraire.
+
+### Enregistrements DNS
+
+| Type | Nom | Valeur | Proxy |
+|------|-----|--------|-------|
+| A | `@` | IP du VPS OVH | orange (proxied) |
+| CNAME | `www` | `weska-ink.fr` | orange |
+| A | `media` | IP du VPS OVH | orange |
+| A | `coolify` (facultatif) | IP du VPS OVH | orange |
+| MX | `@` | `mx1.hostinger.com` (priorité 5), `mx2.hostinger.com` (priorité 10) | — |
+| TXT | `@` | `v=spf1 include:_spf.mail.hostinger.com ~all` (un seul SPF) | — |
+| CNAME | `hostingermail-a._domainkey`, `-b`, `-c` | valeurs données par hPanel | **gris (DNS only)** |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:contact@weska-ink.fr` | — |
+| CNAME | `autodiscover`, `autoconfig` (facultatif) | valeurs données par hPanel | **gris** |
+
+Les CNAME DKIM doivent rester en gris : en orange, la signature des e-mails ne se vérifie plus.
+
+### HTTPS
+
+1. *SSL/TLS > Overview* : mode **Full (strict)**. Jamais *Flexible* (boucle de redirection
+   avec Django, qui force déjà le HTTPS).
+2. *SSL/TLS > Edge Certificates* : *Always Use HTTPS* activé, *Minimum TLS Version* 1.2.
+   Laisse le HSTS de Cloudflare désactivé : Django envoie déjà l'en-tête.
+3. Premier déploiement : laisse `@` et `media` en **gris** le temps que Coolify obtienne ses
+   certificats Let's Encrypt, puis passe-les en orange. Les renouvellements fonctionnent
+   ensuite derrière Cloudflare.
+4. *Rules > Redirect Rules* : modèle *Redirect from WWW to root*, pour envoyer `www` vers
+   `https://weska-ink.fr` (redirection 301).
+5. Dans Coolify, garde `WESKA_TRUSTED_PROXY_COUNT=2` (Cloudflare puis Traefik), valeur par
+   défaut du fichier Compose. Sans Cloudflare devant, remets `1`.
+
+### Protection des formulaires (Turnstile)
+
+L'inscription, les deux connexions (client et équipe), le renvoi du lien de confirmation, le
+mot de passe oublié, le contact et la validation de commande passent par Cloudflare Turnstile.
+La vérification est invisible pour la plupart des visiteurs ; Cloudflare n'affiche une case à
+cocher qu'en cas de doute. Le serveur revérifie chaque jeton auprès de Cloudflare et refuse un
+jeton émis pour un autre formulaire ; si Cloudflare ne répond pas, l'envoi est refusé avec un
+message clair (rien ne passe sans vérification).
+
+1. Cloudflare > *Turnstile* > *Add widget* : nom `WESKA INK`, domaine `weska-ink.fr`
+   (ajoute aussi `localhost` seulement pour un essai local), mode **Managed**,
+   pré-autorisation (*pre-clearance*) : non.
+2. Recopie la **Site Key** dans `TURNSTILE_SITE_KEY` et la **Secret Key** dans
+   `TURNSTILE_SECRET_KEY` (Coolify > *Environment Variables*). La clé secrète ne va jamais
+   dans le dépôt.
+3. En local, laisse les deux clés vides (vérification désactivée), ou mets les clés de test
+   de Cloudflare `1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`.
+4. `python manage.py check --deploy` signale un oubli des clés (`core.W001`).
+
+### Réglages de sécurité Cloudflare
+
+- *Security > Bots* : laisse **Bot Fight Mode désactivé**. Sur l'offre gratuite il ne peut
+  pas exempter une adresse et bloquerait les appels de Stripe sur
+  `/paiements/stripe/webhook/`, donc les confirmations de paiement. Turnstile couvre les
+  formulaires.
+- *Security > WAF > Custom rules*, une règle *Skip* (toutes les protections) pour
+  `URI Path equals /paiements/stripe/webhook/`, placée en premier ; la signature Stripe est
+  vérifiée par l'application.
+- *Security > Settings* : niveau de sécurité *Medium*, *Browser Integrity Check* activé.
+- *Caching* : rien à régler. Cloudflare ne met en cache que les fichiers statiques et les
+  photos, jamais les pages ni le panier.
 
 ## 2. Préparer les sauvegardes (à faire une seule fois)
 
@@ -37,8 +116,8 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 
 1. *New Resource* > dépôt GitHub `beaudelaire1/weska_-ink` (via la GitHub App Coolify), branche `main`.
 2. *Build Pack* : **Docker Compose**, fichier `/docker-compose.coolify.yml`.
-3. Domaines : service `web` → `https://boutique.weskaink.fr`, service `media` →
-   `https://media.weskaink.fr`. Coolify remplit `SERVICE_URL_WEB` / `SERVICE_URL_MEDIA`
+3. Domaines : service `web` → `https://weska-ink.fr`, service `media` →
+   `https://media.weska-ink.fr`. Coolify remplit `SERVICE_URL_WEB` / `SERVICE_URL_MEDIA`
    et génère les certificats.
 4. Variables d'environnement à renseigner (les autres sont générées par Coolify) :
 
@@ -47,11 +126,12 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | clés **live** Stripe |
 | `STRIPE_WEBHOOK_SECRET` | secret du webhook (étape 4) |
 | `EMAIL_HOST_PASSWORD` | mot de passe de la boîte Hostinger `contact@weska-ink.fr` (voir section E-mail) |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | clés du widget Turnstile (section 1 bis) |
 | `BACKUP_AGE_RECIPIENT` | clé publique `age1...` |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | `weska-ink-backups`, `https://s3.gra.io.cloud.ovh.net`, `gra` |
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | identifiants de l'utilisateur S3 |
 | `SENTRY_DSN` (facultatif) | suivi des erreurs |
-| `WESKA_TRUSTED_PROXY_COUNT` | `1` par défaut, `2` si Cloudflare est placé devant |
+| `WESKA_TRUSTED_PROXY_COUNT` | `2` par défaut (Cloudflare puis Traefik), `1` sans Cloudflare |
 
 Facultatives : `BACKUP_HOUR` (3 h, heure de Cayenne), `BACKUP_RETENTION_DAYS` (30),
 `BACKUP_PREFIX` (`weska-ink`).
@@ -62,13 +142,13 @@ Facultatives : `BACKUP_HOUR` (3 h, heure de Cayenne), `BACKUP_RETENTION_DAYS` (3
 ## 4. Brancher Stripe
 
 Dans Stripe > Développeurs > Webhooks, ajoute l'URL
-`https://boutique.weskaink.fr/paiements/stripe/webhook/` avec les événements
+`https://weska-ink.fr/paiements/stripe/webhook/` avec les événements
 `checkout.session.completed` et `checkout.session.expired`, puis copie le secret `whsec_...`
 dans `STRIPE_WEBHOOK_SECRET` et redéploie.
 
 ## 5. Surveillance
 
-- `https://boutique.weskaink.fr/sante/` répond `ok`/`degraded`. Avec l'en-tête
+- `https://weska-ink.fr/sante/` répond `ok`/`degraded`. Avec l'en-tête
   `X-Health-Token: <WESKA_HEALTH_TOKEN>` (valeur visible dans Coolify) et `?strict=1`, la page
   renvoie 503 si une tâche ou la sauvegarde échoue ou a pris du retard.
 - Branche un moniteur externe gratuit (UptimeRobot, Better Stack) sur cette URL.
@@ -110,15 +190,9 @@ en SSL sur le port 465. Ces valeurs sont déjà les valeurs par défaut ; seul
 `EMAIL_HOST_PASSWORD` est à saisir. Pour changer d'expéditeur ou de destinataires des
 alertes, renseigne `DEFAULT_FROM_EMAIL`, `EMAIL_HOST_USER` et `WESKA_ADMIN_EMAILS`.
 
-Enregistrements DNS du domaine `weska-ink.fr` (hPanel > E-mails > Configuration DNS les
-indique et vérifie) :
-
-| Type | Nom | Valeur |
-|------|-----|--------|
-| MX | `@` | `mx1.hostinger.com` (priorité 5) et `mx2.hostinger.com` (priorité 10) |
-| TXT (SPF) | `@` | `v=spf1 include:_spf.mail.hostinger.com ~all` — un seul enregistrement SPF |
-| CNAME (DKIM) | `hostingermail-a._domainkey`, `-b`, `-c` | valeurs données par hPanel |
-| TXT (DMARC) | `_dmarc` | `v=DMARC1; p=none; rua=mailto:contact@weska-ink.fr` puis `p=quarantine` après 2 à 4 semaines sans échec |
+Les enregistrements DNS (MX, SPF, DKIM, DMARC) sont dans le tableau de la section 1 bis :
+la zone est gérée chez Cloudflare, pas chez Hostinger. hPanel > E-mails > *Configuration DNS*
+indique les valeurs DKIM exactes et confirme quand tout est en place.
 
 Test d'envoi depuis le terminal du service `web` :
 `python manage.py sendtestemail ton-adresse@exemple.fr`.

@@ -10,13 +10,16 @@ from django.core.exceptions import ValidationError
 from catalog.models import Collection, Product, ProductImage
 from core.form_rendering import BackofficeFormMixin
 from core.models import FaqEntry, SiteContent
+from core.turnstile import TurnstileFormMixin
 from orders.models import Customer, DeliveryZone, Order, PromoCode
 
 User = get_user_model()
 
 
-class StaffAuthenticationForm(BackofficeFormMixin, AuthenticationForm):
+class StaffAuthenticationForm(TurnstileFormMixin, BackofficeFormMixin, AuthenticationForm):
     """Limit the management sign-in to staff accounts with a business role."""
+
+    turnstile_action = "staff_login"
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)

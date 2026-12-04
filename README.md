@@ -56,7 +56,7 @@ La pile Compose contient quatre services :
 - `web` : Gunicorn derrière le reverse proxy, image sans `.env` ni base locale, utilisateur non root, fichiers statiques collectés au build, contrôle de santé sur `/sante/` ;
 - `worker` : planificateur des tâches de fond (`python manage.py run_scheduler`).
 
-Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : il est injecté au démarrage par Compose. En production, l'application refuse de démarrer si `DJANGO_SECRET_KEY` est absente ou garde la valeur d'exemple. Définis `DJANGO_ALLOWED_HOSTS` et `DJANGO_CSRF_TRUSTED_ORIGINS` avec le nom de domaine réel, et `WESKA_TRUSTED_PROXY_COUNT=1` derrière un reverse proxy.
+Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : il est injecté au démarrage par Compose. En production, l'application refuse de démarrer si `DJANGO_SECRET_KEY` est absente ou garde la valeur d'exemple. Définis `DJANGO_ALLOWED_HOSTS` et `DJANGO_CSRF_TRUSTED_ORIGINS` avec le nom de domaine réel, et `WESKA_TRUSTED_PROXY_COUNT` selon les proxies placés devant (2 avec Cloudflare et Traefik). Les formulaires publics sont protégés par Cloudflare Turnstile dès que `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY` sont renseignées (voir `docs/deploiement-coolify.md`).
 
 ### Production sur OVH avec Coolify
 

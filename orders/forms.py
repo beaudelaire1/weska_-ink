@@ -3,6 +3,7 @@ import unicodedata
 from django import forms
 
 from core.form_rendering import BackofficeFormMixin, StorefrontFormMixin
+from core.turnstile import TurnstileFormMixin
 
 from .models import DeliveryZone, Order
 
@@ -12,7 +13,8 @@ def normalize_commune(value):
     return "".join(char for char in unicodedata.normalize("NFKD", value.casefold()) if not unicodedata.combining(char)).strip()
 
 
-class CheckoutForm(StorefrontFormMixin, forms.Form):
+class CheckoutForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
+    turnstile_action = "checkout"
     full_name = forms.CharField(label="Nom complet", max_length=160, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     phone = forms.CharField(label="Téléphone", max_length=40, required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))

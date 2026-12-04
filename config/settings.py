@@ -200,6 +200,14 @@ WESKA_RELEASE = os.environ.get("WESKA_RELEASE", "dev")
 WESKA_HEALTH_TOKEN = os.environ.get("WESKA_HEALTH_TOKEN", "")
 WESKA_ADMIN_EMAILS = [email.strip() for email in os.environ.get("WESKA_ADMIN_EMAILS", "").split(",") if email.strip()]
 
+# Cloudflare Turnstile (bot check on public forms). Empty keys disable it (development, tests).
+# Cloudflare test keys: site 1x00000000000000000000AA / secret 1x0000000000000000000000000000000AA.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+TURNSTILE_TIMEOUT = int(os.environ.get("TURNSTILE_TIMEOUT", "8"))
+if bool(TURNSTILE_SITE_KEY) != bool(TURNSTILE_SECRET_KEY):
+    raise ImproperlyConfigured("TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY se renseignent ensemble.")
+
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")

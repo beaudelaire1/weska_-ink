@@ -12,6 +12,7 @@
   {{ form.email.as_field_group }}
   {{ form.phone.as_field_group }}
   <div class="form-row">{{ form.password1.as_field_group }}{{ form.password2.as_field_group }}</div>
+  {% if form.turnstile %}{{ form.turnstile.as_field_group }}{% endif %}
   <p class="form-note">{% icon "mail" %}<span>Nous t'enverrons un lien pour confirmer ton adresse avant l'activation du compte.</span></p>
   <button class="button button-dark button-wide button-lg" type="submit">Créer mon compte {% icon "arrow-right" %}</button>
 </form>

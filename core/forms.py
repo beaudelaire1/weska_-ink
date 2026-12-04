@@ -1,9 +1,11 @@
 from django import forms
 
 from .form_rendering import StorefrontFormMixin
+from .turnstile import TurnstileFormMixin
 
 
-class ContactForm(StorefrontFormMixin, forms.Form):
+class ContactForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
+    turnstile_action = "contact"
     full_name = forms.CharField(
         label="Nom",
         max_length=160,

@@ -618,3 +618,10 @@ a.bo-list-row:hover { background: rgb(234 222 209 / .35) }
   .bo-mail-layout { grid-template-columns: 1fr }
   .bo-mail-stage iframe { height: 80vh }
 }
+
+/* Cloudflare Turnstile on the staff login (see static/css/components.css for the storefront). */
+.form-turnstile { display: grid; gap: 8px }
+.turnstile-slot { max-width: 100%; overflow: hidden }
+.turnstile-status { display: flex; gap: 8px; align-items: center; color: var(--muted, #5a5552); font-size: 13px }
+.turnstile-status[hidden] { display: none }
+.turnstile-status .icon { width: 15px; height: 15px; flex: none }

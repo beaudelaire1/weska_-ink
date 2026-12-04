@@ -7,10 +7,13 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from core.form_rendering import StorefrontFormMixin
+from core.turnstile import TurnstileFormMixin
 from orders.models import Customer, CustomerAddress, DeliveryZone
 
 
-class CustomerSignupForm(StorefrontFormMixin, forms.Form):
+class CustomerSignupForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
+    turnstile_action = "signup"
+
     full_name = forms.CharField(label="Nom complet", max_length=160, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     email = forms.EmailField(label="Adresse e-mail", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     phone = forms.CharField(label="Téléphone", max_length=40, required=False, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel"}))
@@ -45,16 +48,22 @@ class CustomerSignupForm(StorefrontFormMixin, forms.Form):
         return f"client-{digest}"
 
 
-class EmailForm(StorefrontFormMixin, forms.Form):
+class EmailForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
+    """Resend the verification e-mail."""
+
+    turnstile_action = "resend_verification"
     email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
 
 
-class CustomerLoginForm(StorefrontFormMixin, forms.Form):
+class CustomerLoginForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
+    turnstile_action = "login"
     email = forms.EmailField(label="Adresse e-mail", widget=forms.EmailInput(attrs={"autocomplete": "email"}))
     password = forms.CharField(label="Mot de passe", widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}), strip=False)
 
 
-class CustomerPasswordResetForm(StorefrontFormMixin, PasswordResetForm):
+class CustomerPasswordResetForm(TurnstileFormMixin, StorefrontFormMixin, PasswordResetForm):
+    turnstile_action = "password_reset"
+
     def get_users(self, email):
         user_model = get_user_model()
         users = user_model.objects.filter(
