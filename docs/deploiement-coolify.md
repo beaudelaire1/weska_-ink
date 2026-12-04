@@ -19,8 +19,10 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
    Royaume-Uni)**. Le Royaume-Uni est hors UE mais bénéficie d'une décision d'adéquation de
    la Commission européenne, renouvelée jusqu'en 2031 : l'hébergement des données des clients
    y est conforme au RGPD, sans clauses supplémentaires. Cloudflare sert le site au plus près
-   des clients. Ubuntu 24.04 (ou 26.04), clé SSH ajoutée à la commande, Coolify installé
-   (`curl -fsSL https://cdn.coollabs.io/coolify/install.sh | bash`). Le VPS-1 (4 Go) est trop
+   des clients. Ubuntu 24.04 (ou 26.04), clé SSH ajoutée à la commande. Prépare le serveur et installe Coolify avec
+   `deploy/bootstrap-server.sh` (mises à jour automatiques, SSH par clé, fail2ban, pare-feu,
+   échange de 2 Go) :
+   `curl -fsSLO https://raw.githubusercontent.com/beaudelaire1/weska_-ink/main/deploy/bootstrap-server.sh && sudo bash bootstrap-server.sh`. Le VPS-1 (4 Go) est trop
    juste : Coolify construit l'image Docker sur le serveur, à côté de PostgreSQL, du site et du
    worker. Les sauvegardes partent à Strasbourg (section 2), dans un autre pays que le serveur.
 2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
