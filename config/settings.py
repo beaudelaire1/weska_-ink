@@ -205,6 +205,11 @@ WESKA_ADMIN_EMAILS = [email.strip() for email in os.environ.get("WESKA_ADMIN_EMA
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 TURNSTILE_TIMEOUT = int(os.environ.get("TURNSTILE_TIMEOUT", "8"))
+# "always": the Cloudflare box is always shown (it ticks itself for most visitors);
+# "interaction-only": hidden unless Cloudflare needs the visitor to click.
+TURNSTILE_APPEARANCE = os.environ.get("TURNSTILE_APPEARANCE", "always").strip().lower()
+if TURNSTILE_APPEARANCE not in {"always", "interaction-only"}:
+    raise ImproperlyConfigured("TURNSTILE_APPEARANCE doit valoir « always » ou « interaction-only ».")
 if bool(TURNSTILE_SITE_KEY) != bool(TURNSTILE_SECRET_KEY):
     raise ImproperlyConfigured("TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY se renseignent ensemble.")
 

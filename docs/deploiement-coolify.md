@@ -73,13 +73,14 @@ Les CNAME DKIM doivent rester en gris : en orange, la signature des e-mails ne s
 
 L'inscription, les deux connexions (client et équipe), le renvoi du lien de confirmation, le
 mot de passe oublié, le contact et la validation de commande passent par Cloudflare Turnstile.
-La vérification est invisible pour la plupart des visiteurs ; Cloudflare n'affiche une case à
-cocher qu'en cas de doute. Le serveur revérifie chaque jeton auprès de Cloudflare et refuse un
+La case Cloudflare est affichée au-dessus du bouton d'envoi et se coche seule pour la plupart
+des visiteurs (`TURNSTILE_APPEARANCE=always`, par défaut) ; avec `interaction-only`, elle
+n'apparaît qu'en cas de doute. Le serveur revérifie chaque jeton auprès de Cloudflare et refuse un
 jeton émis pour un autre formulaire ; si Cloudflare ne répond pas, l'envoi est refusé avec un
 message clair (rien ne passe sans vérification).
 
 1. Cloudflare > *Turnstile* > *Add widget* : nom `WESKA INK`, domaine `weska-ink.fr`
-   (ajoute aussi `localhost` seulement pour un essai local), mode **Managed**,
+   (ajoute aussi `localhost` et `127.0.0.1` pour tester en local avec ces mêmes clés), mode **Managed**,
    pré-autorisation (*pre-clearance*) : non.
 2. Recopie la **Site Key** dans `TURNSTILE_SITE_KEY` et la **Secret Key** dans
    `TURNSTILE_SECRET_KEY` (Coolify > *Environment Variables*). La clé secrète ne va jamais

@@ -66,7 +66,7 @@ class TurnstileWidget(forms.Widget):
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, None, attrs)
-        context["widget"].update({"site_key": settings.TURNSTILE_SITE_KEY, "action": self.action})
+        context["widget"].update({"site_key": settings.TURNSTILE_SITE_KEY, "action": self.action, "appearance": settings.TURNSTILE_APPEARANCE})
         return context
 
     def value_from_datadict(self, data, files, name):

@@ -1,5 +1,5 @@
 // Cloudflare Turnstile on the public forms. Rendered explicitly so that:
-//  - the check runs in the background and only shows up when Cloudflare needs an interaction;
+//  - the box is always shown, or only when Cloudflare needs an interaction (TURNSTILE_APPEARANCE);
 //  - the widget picks its compact size on narrow phones;
 //  - a submit made before the token is ready waits for it, then goes through on its own.
 (() => {
@@ -43,7 +43,7 @@
       action: slot.dataset.action,
       language: "fr",
       theme: "light",
-      appearance: "interaction-only",
+      appearance: slot.dataset.appearance || "always",
       size: narrow ? "compact" : "flexible",
       "response-field": false,
       callback: (token) => {

@@ -80,6 +80,7 @@ class ProtectedFormsTests(TestCase):
                 response = self.client.get(url)
                 self.assertContains(response, 'data-sitekey="site-key-test"')
                 self.assertContains(response, f'data-action="{action}"')
+                self.assertContains(response, 'data-appearance="always"')
                 self.assertContains(response, "js/turnstile")
 
     def test_login_without_token_never_reaches_authentication(self):
