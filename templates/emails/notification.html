@@ -41,7 +41,7 @@
   {% for item in order_items %}
   <tr><td style="padding:12px 0;border-top:1px solid #eadfd2;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;"><tr>
-      <td width="78" valign="middle" style="width:78px;padding-right:14px;">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.image_alt }}" width="64" height="64" style="display:block;width:64px;height:64px;border:0;border-radius:12px;object-fit:cover;background-color:#f6f0e8;">{% else %}<div style="width:64px;height:64px;border-radius:12px;background-color:#f6f0e8;font-size:0;line-height:0;">&nbsp;</div>{% endif %}</td>
+      <td width="78" valign="middle" class="wi-thumb" style="width:78px;padding-right:14px;">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.image_alt }}" width="64" height="64" style="display:block;width:64px;height:64px;border:0;border-radius:12px;object-fit:cover;background-color:#f6f0e8;">{% else %}<div style="width:64px;height:64px;border-radius:12px;background-color:#f6f0e8;font-size:0;line-height:0;">&nbsp;</div>{% endif %}</td>
       <td valign="middle" style="color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;line-height:1.45;">{{ item.name }}<br><span style="color:#5a5552;font-size:12px;font-weight:400;">Quantité {{ item.quantity }}</span></td>
       <td align="right" valign="middle" style="padding-left:12px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;white-space:nowrap;">{{ item.line_total }}</td>
     </tr></table>

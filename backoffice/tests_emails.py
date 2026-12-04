@@ -66,7 +66,7 @@ class EmailTemplateTests(TestCase):
         }
         for template, context in cases.items():
             html = render_to_string(template, context)
-            self.assertIn("TEMPORARY TATTOO", html, template)
+            self.assertIn("TATOUAGE ÉPHÉMÈRE", html, template)
             self.assertIn(f'href="{SITE}/boutique/"', html, template)
             self.assertIn("v:roundrect", html, template)  # Outlook-safe button
         self.assertIn("https://boutique.example/mon-compte/", render_to_string("emails/password_reset.html", cases["emails/password_reset.html"]))
@@ -106,7 +106,7 @@ class EmailPreviewTests(TestCase):
             for entry in group:
                 frame = self.client.get(reverse("backoffice:email_preview_frame", args=[entry["slug"]]))
                 self.assertEqual(frame.status_code, 200, entry["slug"])
-                self.assertContains(frame, "TEMPORARY TATTOO", msg_prefix=entry["slug"])
+                self.assertContains(frame, "TATOUAGE ÉPHÉMÈRE", msg_prefix=entry["slug"])
                 self.assertEqual(frame["X-Frame-Options"], "SAMEORIGIN")
         order.refresh_from_db()
         self.assertEqual(order.status, status)  # previews never change the order

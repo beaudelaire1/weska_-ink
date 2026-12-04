@@ -25,26 +25,36 @@
       .wi-stack td + td { padding-top: 0 !important }
       .wi-step-label { font-size: 10px !important; letter-spacing: 0 !important }
       .wi-hide-sm { display: none !important }
-      .wi-button a { display: block !important }
+      .wi-button, .wi-button td { width: 100% !important }
+      .wi-button a { display: block !important; padding: 15px 18px !important }
+      .wi-outer { padding: 20px 8px 28px !important }
+      .wi-thumb { width: 60px !important; padding-right: 12px !important }
+      .wi-thumb img, .wi-thumb div { width: 52px !important; height: 52px !important }
+      .wi-body { font-size: 15px !important; line-height: 1.65 !important }
+    }
+    @media only screen and (max-width: 360px) {
+      .wi-pad { padding-left: 18px !important; padding-right: 18px !important }
+      .wi-h1 { font-size: 28px !important }
+      .wi-step-label { font-size: 9px !important }
     }
   </style>
 </head>
 <body style="margin:0;padding:0;width:100%;background-color:#f6f0e8;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased;">
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f6f0e8;">{% block preheader %}WESKA INK · Change de style, pas de peau.{% endblock %}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:collapse;background-color:#f6f0e8;">
-    <tr><td align="center" style="padding:32px 12px 40px;">
+    <tr><td align="center" class="wi-outer" style="padding:32px 12px 40px;">
       <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center"><tr><td><![endif]-->
       <table role="presentation" class="wi-shell" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:600px;border-collapse:separate;">
         <tr><td align="center" style="padding:0 0 22px;">
           <a href="{{ site_url }}/" style="text-decoration:none;color:#171312;">
             <span style="display:block;color:#171312;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:30px;line-height:1;letter-spacing:.08em;">WESKA INK</span>
-            <span style="display:block;padding-top:8px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:600;line-height:1;letter-spacing:.24em;">TEMPORARY TATTOO</span>
+            <span style="display:block;padding-top:8px;color:#765344;font-family:Inter,Arial,Helvetica,sans-serif;font-size:10px;font-weight:600;line-height:1;letter-spacing:.24em;">TATOUAGE ÉPHÉMÈRE</span>
           </a>
         </td></tr>
         <tr><td bgcolor="#fffdf8" style="background-color:#fffdf8;border:1px solid #eadfd2;border-radius:24px;overflow:hidden;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;">
             <tr><td height="4" bgcolor="#b77b61" style="height:4px;background-color:#b77b61;font-size:0;line-height:0;border-radius:24px 24px 0 0;">&nbsp;</td></tr>
-            <tr><td class="wi-pad" style="padding:38px 44px 40px;">
+            <tr><td class="wi-pad" style="padding:38px 40px 40px;">
               {% block content %}{% endblock %}
             </td></tr>
           </table>
