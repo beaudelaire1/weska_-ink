@@ -3,7 +3,7 @@ Nouveau message depuis le formulaire de contact WESKA INK
 Nom : {{ contact.full_name }}
 E-mail : {{ contact.email }}
 Téléphone : {{ contact.phone|default:"Non renseigné" }}
-Sujet : {{ contact.subject }}
+Sujet : {{ contact.subject_label }}
 
 Message :
 {{ contact.message }}

@@ -1,8 +1,8 @@
 {% extends "emails/base.html" %}
 {% block email_title %}Nouveau message · WESKA INK{% endblock %}
-{% block preheader %}{{ contact.subject }} · message de {{ contact.full_name }}{% endblock %}
+{% block preheader %}{{ contact.subject_label }} · message de {{ contact.full_name }}{% endblock %}
 {% block content %}
-{% include "emails/partials/heading.html" with eyebrow="Formulaire de contact" title=contact.subject %}
+{% include "emails/partials/heading.html" with eyebrow="Formulaire de contact" title=contact.subject_label %}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f6f0e8" style="width:100%;border-collapse:separate;background-color:#f6f0e8;border-radius:16px;">
   <tr><td style="padding:18px 20px 4px;color:#171312;font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;font-weight:600;line-height:1.5;">{{ contact.full_name }}</td></tr>
   <tr><td style="padding:0 20px 16px;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;"><a href="mailto:{{ contact.email }}" style="color:#171312;">{{ contact.email }}</a>{% if contact.phone %}<br>{{ contact.phone }}{% endif %}</td></tr>

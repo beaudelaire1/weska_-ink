@@ -64,7 +64,7 @@ class EmailTemplateTests(TestCase):
             "emails/password_reset.html": {"user": self.user, "protocol": "https", "domain": "boutique.example", "uid": "MQ", "token": "abc"},
             "emails/email_change.html": {"user": self.user, "confirm_url": f"{SITE}/c/abc/", "new_email": "new@example.test"},
             "emails/security_notice.html": {"user": self.user, "subject": "Ton mot de passe a été modifié", "message": "…", "action_url": f"{SITE}/r/", "action_label": "Sécuriser mon compte"},
-            "emails/contact_message.html": {"contact": {"full_name": "Awa", "email": "awa@example.test", "subject": "Question", "message": "Bonjour"}},
+            "emails/contact_message.html": {"contact": {"full_name": "Awa", "email": "awa@example.test", "subject_label": "Question sur un motif", "message": "Bonjour"}},
         }
         for template, context in cases.items():
             html = render_to_string(template, context)

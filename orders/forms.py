@@ -31,7 +31,7 @@ class CheckoutForm(TurnstileFormMixin, StorefrontFormMixin, forms.Form):
         self.promo = None
         self.fields["delivery_zone"].queryset = DeliveryZone.objects.filter(is_active=True)
         for name in ("delivery_zone", "shipping_address", "shipping_postal_code", "shipping_city"):
-            self.fields[name].required_for_delivery = True  # not labelled "facultatif" (see forms/field.html)
+            self.fields[name].conditionally_required = True  # required for delivery: not labelled "facultatif" (forms/field.html)
         if not self.fields["delivery_zone"].queryset.exists():
             self.fields["fulfillment"].choices = [(Order.Fulfillment.PICKUP, "Retrait")]
 

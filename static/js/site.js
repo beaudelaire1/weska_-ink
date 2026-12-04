@@ -126,6 +126,22 @@ document.addEventListener("DOMContentLoaded", () => {
   body.addEventListener("htmx:responseError", () => toast("Une erreur est survenue. Réessaie dans un instant.", "error"));
   body.addEventListener("htmx:sendError", () => toast("Connexion impossible. Vérifie ton réseau puis réessaie.", "error"));
 
+  /* Contact: the "Précise ton sujet" field only shows when the subject is "Autre".
+     Without JavaScript it stays visible; the server requires it only for "Autre". */
+  const subjectSelect = document.querySelector("select[name=subject]");
+  const subjectOther = document.querySelector("[data-subject-other-field]");
+  if (subjectSelect && subjectOther) {
+    const input = subjectOther.querySelector("input");
+    const sync = (focus) => {
+      const other = subjectSelect.value === "autre";
+      subjectOther.hidden = !other;
+      input.required = other;
+      if (other && focus) input.focus();
+    };
+    subjectSelect.addEventListener("change", () => sync(true));
+    sync(false);
+  }
+
   /* Quantity steppers outside the cart (product page). */
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-step]");

@@ -269,6 +269,26 @@ class InterfaceComponentTests(TestCase):
         self.assertContains(response, 'class="form-field form-field-text has-error"')
         self.assertContains(response, 'class="form-error"')
 
+    def test_contact_subject_is_chosen_from_a_list(self):
+        from django.core import mail
+
+        page = self.client.get(reverse("contact") + "?sujet=commande").content.decode()
+        self.assertIn('<option value="commande" selected>Suivi de ma commande</option>', page)
+        self.assertIn('<option value="autre">Autre</option>', page)
+
+        data = {"full_name": "Awa", "email": "awa@example.test", "subject": "retour", "message": "Bonjour"}
+        self.assertEqual(self.client.post(reverse("contact"), data).status_code, 302)
+        self.assertEqual(mail.outbox[-1].subject, "Message de contact WESKA INK · Annulation ou remboursement")
+
+    def test_contact_other_subject_must_be_described(self):
+        from django.core import mail
+
+        data = {"full_name": "Awa", "email": "awa@example.test", "subject": "autre", "message": "Bonjour"}
+        response = self.client.post(reverse("contact"), data)
+        self.assertContains(response, "Indique en quelques mots le sujet de ton message.")
+        self.client.post(reverse("contact"), {**data, "subject_other": "  Atelier   en boutique "})
+        self.assertEqual(mail.outbox[-1].subject, "Message de contact WESKA INK · Atelier en boutique")
+
     def test_empty_cart_badge_is_hidden(self):
         response = self.client.get(reverse("home"))
         self.assertContains(response, 'class="cart-button"')

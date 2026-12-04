@@ -63,7 +63,9 @@ def about(request):
 
 
 def contact(request):
-    form = ContactForm(request.POST or None)
+    # ?sujet=commande (lien depuis une commande, la FAQ…) présélectionne le sujet.
+    initial = {"subject": request.GET.get("sujet")} if request.GET.get("sujet") in dict(ContactForm.SUBJECTS) else {}
+    form = ContactForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         if data["website"]:
@@ -72,7 +74,7 @@ def contact(request):
 
         context = {"contact": data}
         email = EmailMultiAlternatives(
-            subject=f"Message de contact WESKA INK · {data['subject']}",
+            subject=f"Message de contact WESKA INK · {data['subject_label']}",
             body=render_to_string("emails/contact_message.txt", context),
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=settings.WESKA_ADMIN_EMAILS or [settings.DEFAULT_FROM_EMAIL],

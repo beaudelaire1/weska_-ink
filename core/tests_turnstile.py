@@ -109,7 +109,7 @@ class ProtectedFormsTests(TestCase):
     def test_cloudflare_down_refuses_with_clear_message(self):
         with mock.patch("core.turnstile.verify", side_effect=turnstile.TurnstileUnavailable):
             response = self.client.post(reverse("contact"), {
-                "full_name": "Camille", "email": "c@example.test", "subject": "Question",
+                "full_name": "Camille", "email": "c@example.test", "subject": "motif",
                 "message": "Bonjour", "turnstile": "bon",
             })
         self.assertContains(response, turnstile.MESSAGE_UNAVAILABLE)
@@ -118,7 +118,7 @@ class ProtectedFormsTests(TestCase):
     def test_contact_with_valid_token_is_sent(self):
         with self.verify_ok("contact"):
             response = self.client.post(reverse("contact"), {
-                "full_name": "Camille", "email": "c@example.test", "subject": "Question",
+                "full_name": "Camille", "email": "c@example.test", "subject": "motif",
                 "message": "Bonjour", "turnstile": "bon",
             })
         self.assertEqual(response.status_code, 302)
