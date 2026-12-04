@@ -58,7 +58,7 @@ La pile Compose contient quatre services :
 
 Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : il est injecté au démarrage par Compose. En production, l'application refuse de démarrer si `DJANGO_SECRET_KEY` est absente ou garde la valeur d'exemple. Définis `DJANGO_ALLOWED_HOSTS` et `DJANGO_CSRF_TRUSTED_ORIGINS` avec le nom de domaine réel, et `WESKA_TRUSTED_PROXY_COUNT` selon les proxies placés devant (2 avec Cloudflare et Traefik). Les formulaires publics sont protégés par Cloudflare Turnstile dès que `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY` sont renseignées (voir `docs/deploiement-coolify.md`).
 
-### Production sur OVH avec Coolify
+### Production avec Coolify (serveur netcup)
 
 La production utilise `docker-compose.coolify.yml` : HTTPS géré par Coolify, photos produits servies par un service `media` sur un sous-domaine, et sauvegarde quotidienne chiffrée (base + photos) vers Cloudflare R2 (Union européenne) avec vérification de restauration. Toute la procédure, variables comprises, est dans [docs/deploiement-coolify.md](docs/deploiement-coolify.md).
 

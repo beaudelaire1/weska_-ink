@@ -1,4 +1,4 @@
-# Déployer WESKA INK sur un serveur OVH avec Coolify
+# Déployer WESKA INK sur un serveur netcup avec Coolify
 
 Ce guide met la boutique en production avec `docker-compose.coolify.yml`.
 Coolify gère le HTTPS (certificats Let's Encrypt via Traefik), le site, les photos produits
@@ -15,26 +15,38 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 
 ## 1. Préparer le serveur et les DNS
 
-1. Un VPS OVH **VPS-2** (4 vCores, 8 Go, 75 Go NVMe), datacenter **Erith (Londres,
-   Royaume-Uni)**. Le Royaume-Uni est hors UE mais bénéficie d'une décision d'adéquation de
-   la Commission européenne, renouvelée jusqu'en 2031 : l'hébergement des données des clients
-   y est conforme au RGPD, sans clauses supplémentaires. Cloudflare sert le site au plus près
-   des clients. Ubuntu 24.04 (ou 26.04), clé SSH ajoutée à la commande. Prépare le serveur et installe Coolify avec
-   `deploy/bootstrap-server.sh` (mises à jour automatiques, SSH par clé, fail2ban, pare-feu,
-   échange de 2 Go) :
-   `curl -fsSLO https://raw.githubusercontent.com/beaudelaire1/weska_-ink/main/deploy/bootstrap-server.sh && sudo bash bootstrap-server.sh`. Le VPS-1 (4 Go) est trop
-   juste : Coolify construit l'image Docker sur le serveur, à côté de PostgreSQL, du site et du
-   worker. Les sauvegardes partent sur Cloudflare R2 dans l'Union européenne (section 2), hors du serveur.
+1. Un VPS **netcup VPS 1000 G12.5** (4 vCPU, 8 Go, disque NVMe), datacenter **Nuremberg
+   (Allemagne)**, dans l'Union européenne : l'hébergement des données des clients est conforme
+   au RGPD sans clause supplémentaire. Cloudflare sert le site au plus près des clients. Un
+   serveur de 4 Go serait trop juste : Coolify construit l'image Docker sur le serveur, à côté
+   de PostgreSQL, du site et du worker. (Choix du 2026-12-04, les VPS OVH étant en rupture.)
+   - **Système** : netcup livre Debian par défaut. Réinstalle Ubuntu 24.04 depuis le
+     [Server Control Panel](https://www.servercontrolpanel.de) : *Media* > *Images* > *Official
+     Images* > Ubuntu 24.04 > *Minimal*, grande partition unique, et coche ta clé SSH si tu l'as
+     enregistrée chez netcup. Le mot de passe root s'affiche à la fin de l'installation.
+   - **IP** : *Network* dans le Server Control Panel (IPv4 et IPv6).
+   - **Première connexion** : `ssh root@IP_DU_SERVEUR`. Après une réinstallation, si SSH
+     signale une clé d'hôte changée : `ssh-keygen -R IP_DU_SERVEUR`.
+   - **Préparation et Coolify** : `deploy/bootstrap-server.sh` (mises à jour automatiques, SSH
+     par clé, fail2ban, pare-feu, échange de 2 Go) :
+     `curl -fsSLO https://raw.githubusercontent.com/beaudelaire1/weska_-ink/main/deploy/bootstrap-server.sh && sudo bash bootstrap-server.sh`
+     (tant que la branche `v1-production-readiness` n'est pas fusionnée, remplace `main` par
+     son nom dans l'adresse).
+   - **E-mails sortants** : netcup bloque par défaut les e-mails sortants des nouveaux
+     serveurs. Le site envoie par `smtp.hostinger.com` (port 465) : vérifie l'envoi après la
+     mise en ligne (`python manage.py send_notification_preview`) et, s'il échoue, demande le
+     déblocage au support netcup ou autorise ce port dans *Firewall* du Server Control Panel.
+   Les sauvegardes partent sur Cloudflare R2 dans l'Union européenne (section 2), hors du serveur.
 2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
    `media.weska-ink.fr` pour les photos, tous deux vers l'IP du serveur.
 3. Pare-feu : seuls les ports 22, 80 et 443 ouverts (8000 de Coolify à fermer une fois le
    domaine de Coolify lui-même configuré). Une fois Cloudflare actif, limite 80 et 443 aux
-   [plages IP de Cloudflare](https://www.cloudflare.com/ips/) (pare-feu réseau OVH ou `ufw`) :
+   [plages IP de Cloudflare](https://www.cloudflare.com/ips/) (pare-feu *Firewall* du Server Control Panel netcup ou `ufw`) :
    personne ne peut alors contourner Cloudflare en visant l'IP du serveur.
 
 ## 1 bis. Domaine sur Cloudflare (DNS, HTTPS, anti-robots)
 
-Cloudflare (offre gratuite) sert de DNS et de bouclier devant le serveur OVH. Les e-mails
+Cloudflare (offre gratuite) sert de DNS et de bouclier devant le serveur. Les e-mails
 restent chez Hostinger : leurs enregistrements ne passent jamais par le proxy.
 
 ### Ajouter le domaine
@@ -51,10 +63,10 @@ restent chez Hostinger : leurs enregistrements ne passent jamais par le proxy.
 
 | Type | Nom | Valeur | Proxy |
 |------|-----|--------|-------|
-| A | `@` | IP du VPS OVH | orange (proxied) |
+| A | `@` | IP du serveur | orange (proxied) |
 | CNAME | `www` | `weska-ink.fr` | orange |
-| A | `media` | IP du VPS OVH | orange |
-| A | `coolify` (facultatif) | IP du VPS OVH | orange |
+| A | `media` | IP du serveur | orange |
+| A | `coolify` (facultatif) | IP du serveur | orange |
 | MX | `@` | `mx1.hostinger.com` (priorité 5), `mx2.hostinger.com` (priorité 10) | — |
 | TXT | `@` | `v=spf1 include:_spf.mail.hostinger.com ~all` (un seul SPF) | — |
 | CNAME | `hostingermail-a._domainkey`, `-b`, `-c` | valeurs données par hPanel | **gris (DNS only)** |
