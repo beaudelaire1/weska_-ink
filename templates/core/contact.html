@@ -13,6 +13,8 @@
     </ul>
   </div>
 
+  <div class="glass-orbit">
+  {% include "partials/glass_orbs.html" %}
   <div class="glass-panel contact-panel">
     <h2 class="glass-title" id="contact-form-title">Ton message</h2>
     <form method="post" class="glass-form" aria-labelledby="contact-form-title" data-submit-once novalidate>
@@ -26,6 +28,7 @@
       <p class="form-note">{% icon "lock" %}<span>Tes coordonnées servent uniquement à répondre à ta demande. Elles ne sont ajoutées à aucune liste promotionnelle.</span></p>
       <button class="button button-dark button-wide button-lg" type="submit">Envoyer mon message {% icon "arrow-right" %}</button>
     </form>
+  </div>
   </div>
 </section>
 {% endblock %}

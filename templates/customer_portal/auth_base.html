@@ -6,6 +6,9 @@
     <h1 id="auth-title">{% block heading %}{% endblock %}</h1>
     <p class="auth-lede">{% block lede %}{% endblock %}</p>
   </div>
-  <div class="glass-panel auth-panel">{% block panel %}{% endblock %}</div>
+  <div class="glass-orbit">
+    {% include "partials/glass_orbs.html" %}
+    <div class="glass-panel auth-panel">{% block panel %}{% endblock %}</div>
+  </div>
 </section>
 {% endblock %}
