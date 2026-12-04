@@ -5,6 +5,7 @@ Run with ``python manage.py test core.tests_e2e``. Without Playwright or its bro
 (``python -m playwright install chromium``) they are skipped, not failed.
 """
 import os
+import re
 import unittest
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
@@ -103,3 +104,19 @@ class BrowserTests(StaticLiveServerTestCase):
         page.get_by_role("button", name="Ajouter « Rose sauvage » au panier").click()
         expect(page.get_by_role("dialog")).to_be_visible()
         expect(page.locator("[data-cart-count]")).to_have_text("1")
+
+    def test_product_cards_appear_on_scroll_and_stay_visible_without_motion(self):
+        for index in range(12):
+            make_product(name=f"Motif {index}")
+        page = self.page(viewport={"width": 1440, "height": 900})
+        page.goto(self.live_server_url + "/boutique/")
+        last = page.locator(".pcard").last
+        expect(last).not_to_have_class(re.compile("is-revealed"))
+        last.scroll_into_view_if_needed()
+        expect(last).to_have_class(re.compile("is-revealed"))
+
+        still = self.page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        still.goto(self.live_server_url + "/boutique/")
+        expect(still.locator("html")).not_to_have_class(re.compile("motion"))
+        self.assertEqual(still.locator(".pcard[data-reveal]").count(), 0)
+        expect(still.locator(".pcard").last).to_have_css("opacity", "1")

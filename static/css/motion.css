@@ -1,0 +1,147 @@
+/* Animations du site : apparition au défilement, ouverture de l'accueil, cartes produits.
+   Tout reste visible sans JavaScript ou avec « réduire les animations » : base.html pose
+   html.motion quand le mouvement est permis, et seul motion.js pose [data-reveal] et
+   html.motion-ready, sous lesquels un contenu peut être masqué avant son apparition.
+   Seules opacity, translate, scale, transform et clip-path sont animées (composition GPU). */
+
+:root {
+  --motion-ease: cubic-bezier(.22, .8, .22, 1);
+  --motion-ease-soft: cubic-bezier(.33, 0, .2, 1);
+}
+
+/* ---------- Apparition au défilement ---------- */
+.motion [data-reveal] {
+  opacity: 0;
+  translate: 0 28px;
+  transition: opacity .8s var(--motion-ease), translate .9s var(--motion-ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.motion [data-reveal].is-revealed { opacity: 1; translate: 0 0 }
+/* Avant l'exécution de motion.js, mêmes éléments que REVEAL_SELECTOR : évite qu'ils s'affichent
+   puis disparaissent. Si le script ne se charge pas, ils apparaissent au bout de 2,5 s. */
+.motion:not(.motion-ready) :is(.pcard, .home-section-head, .home-steps li, .home-collection, .home-help > *, .shop-page-head, .catalog-filters) {
+  opacity: 0; animation: reveal-failsafe 0s 2.5s forwards;
+}
+@keyframes reveal-failsafe { to { opacity: 1 } }
+
+/* Titres de section : le filet cuivre se trace après le texte. */
+.motion [data-reveal] .kicker-ornament::after { scale: 0 1; transform-origin: left; transition: scale .9s var(--motion-ease) calc(var(--reveal-delay, 0ms) + .25s) }
+.motion [data-reveal].is-revealed .kicker-ornament::after { scale: 1 1 }
+
+/* Étapes « Comment ça marche » : le filet supérieur se dessine de gauche à droite. */
+.home-steps li { position: relative }
+.motion .home-steps li[data-reveal] { border-top-color: transparent }
+.motion .home-steps li[data-reveal]::after {
+  content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 1px; background: var(--ink);
+  scale: 0 1; transform-origin: left; transition: scale 1.1s var(--motion-ease) calc(var(--reveal-delay, 0ms) + .1s);
+}
+.motion .home-steps li[data-reveal].is-revealed::after { scale: 1 1 }
+
+/* ---------- Cartes produits ---------- */
+/* Apparition : le visuel se dévoile du bas vers le haut, la photo se pose, puis le texte monte. */
+.motion .pcard[data-reveal] { translate: 0 0; opacity: 1 }
+.motion .pcard[data-reveal] .pcard-media {
+  clip-path: inset(100% 0 0 0 round var(--radius-lg));
+  transition: clip-path 1s var(--motion-ease) var(--reveal-delay, 0ms);
+}
+.motion .pcard[data-reveal] .pcard-media img,
+.motion .pcard[data-reveal] .visual-placeholder { scale: 1.14; transition: scale 1.4s var(--motion-ease) var(--reveal-delay, 0ms), transform .9s var(--ease) }
+.motion .pcard[data-reveal] :is(.pcard-body, .pcard-add, .pcard-badges) {
+  opacity: 0; translate: 0 14px;
+  transition: opacity .6s var(--motion-ease) calc(var(--reveal-delay, 0ms) + .35s), translate .7s var(--motion-ease) calc(var(--reveal-delay, 0ms) + .35s);
+}
+.motion .pcard[data-reveal].is-revealed .pcard-media { clip-path: inset(0 0 0 0 round var(--radius-lg)) }
+.motion .pcard[data-reveal].is-revealed :is(.pcard-media img, .visual-placeholder) { scale: 1 }
+.motion .pcard[data-reveal].is-revealed :is(.pcard-body, .pcard-add, .pcard-badges) { opacity: 1; translate: 0 0 }
+
+/* Photo : fondu à la fin du chargement, sur le fond nude de la carte. */
+.motion-ready .pcard-media img { opacity: 0; transition: opacity .5s var(--motion-ease-soft), scale 1.4s var(--motion-ease), transform .9s var(--ease) }
+.motion-ready .pcard-media img.is-loaded { opacity: 1 }
+
+/* Survol (souris uniquement) : la carte s'incline vers le pointeur, un reflet suit la souris,
+   l'ombre se creuse. motion.js renseigne --tilt-x, --tilt-y, --glare-x et --glare-y. */
+@media (hover: hover) and (pointer: fine) {
+  .motion .pcard-visual {
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(var(--lift, 0px));
+    transition: transform .6s var(--motion-ease);
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .motion .pcard.is-tilting .pcard-visual { transition: transform .12s linear }
+  .motion .pcard:hover { --lift: -6px }
+  .pcard-media { transition: box-shadow .6s var(--motion-ease) }
+  .pcard:hover .pcard-media { box-shadow: 0 28px 46px -26px rgb(23 19 18 / .55) }
+  .motion .pcard-media::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(420px circle at var(--glare-x, 50%) var(--glare-y, 0%), rgb(255 251 246 / .34), transparent 46%);
+    opacity: 0; transition: opacity .5s var(--motion-ease-soft);
+    mix-blend-mode: soft-light;
+  }
+  .motion .pcard:hover .pcard-media::before { opacity: 1 }
+
+  /* Titre souligné par un filet cuivre qui se trace, au lieu du soulignement brut. */
+  .pcard-title a { background: linear-gradient(var(--cuivre), var(--cuivre)) no-repeat 0 100% / 0 1px; transition: background-size .45s var(--motion-ease) }
+  .pcard:hover .pcard-title a, .pcard-title a:hover { background-size: 100% 1px; text-decoration: none }
+  .pcard-price { transition: color .3s }
+  .pcard:hover .pcard-price { color: var(--brun) }
+}
+
+/* Bouton « Ajouter » : l'icône pivote d'un quart de tour au survol, petit rebond au clic. */
+.pcard-add-button .icon { transition: rotate .4s var(--motion-ease) }
+.pcard-add-button:hover .icon { rotate: 90deg }
+.pcard-add-button:active { scale: .94 }
+.pcard-add-button { transition: background-color .25s, color .25s, border-color .25s, gap .3s var(--ease), padding .3s var(--ease), scale .15s }
+
+/* Ajout réussi : coche et halo, le temps que le tiroir du panier s'ouvre. */
+.pcard-add-button.is-added { background: var(--ink); border-color: var(--ink); color: var(--paper); animation: added-ring .7s var(--motion-ease) }
+@keyframes added-ring { 0% { box-shadow: 0 0 0 0 rgb(183 123 97 / .55) } 100% { box-shadow: 0 0 0 14px rgb(183 123 97 / 0) } }
+
+/* Sélection : un reflet passe lentement sur le badge. */
+.motion .pcard-badges .chip-rose { position: relative; overflow: hidden }
+.motion .pcard-badges .chip-rose::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .6) 50%, transparent 65%);
+  translate: -120% 0; animation: badge-sheen 5.5s var(--motion-ease-soft) 1.5s infinite;
+}
+@keyframes badge-sheen { 0%, 70% { translate: -120% 0 } 100% { translate: 120% 0 } }
+
+/* ---------- Ouverture de l'accueil ---------- */
+.motion .hero-copy > * { animation: hero-rise .9s var(--motion-ease) both }
+.motion .hero-copy > :nth-child(1) { animation-delay: .05s }
+.motion .hero-copy > :nth-child(2) { animation-delay: .15s }
+.motion .hero-copy > :nth-child(3) { animation-delay: .32s }
+.motion .hero-copy > :nth-child(4) { animation-delay: .44s }
+.motion .hero-copy > :nth-child(5) { animation-delay: .56s }
+.motion .hero-copy h1 em { display: inline-block; animation: hero-ink 1.2s var(--motion-ease) .45s both }
+@keyframes hero-rise { from { opacity: 0; translate: 0 26px } to { opacity: 1; translate: 0 0 } }
+@keyframes hero-ink { from { opacity: 0; clip-path: inset(0 100% 0 0); translate: -10px 0 } to { opacity: 1; clip-path: inset(0 -10% 0 0); translate: 0 0 } }
+
+/* Cartes de la vitrine : elles se posent l'une après l'autre, puis flottent doucement. */
+.motion .hero-card { animation: hero-card-in 1.1s var(--motion-ease) both, hero-float 7s ease-in-out 1.4s infinite alternate }
+.motion .hero-card-1 { animation-delay: .35s, 1.6s }
+.motion .hero-card-2 { animation-delay: .5s, 2.4s }
+.motion .hero-card-3 { animation-delay: .65s, 3.1s }
+.motion .hero-badge { animation: hero-rise .8s var(--motion-ease) 1s both }
+@keyframes hero-card-in { from { opacity: 0; translate: 0 60px } to { opacity: 1; translate: 0 0 } }
+@keyframes hero-float { from { translate: 0 0 } to { translate: 0 -10px } }
+.hero-card:hover, .hero-card:focus-visible { animation-play-state: paused }
+
+/* ---------- En-tête : s'allège et prend une ombre dès qu'on défile ---------- */
+.masthead { transition: box-shadow .35s var(--motion-ease-soft), background-color .35s }
+.masthead.is-scrolled { box-shadow: 0 10px 30px -22px rgb(23 19 18 / .5) }
+
+/* ---------- Liens de section : flèche et filet ---------- */
+.home-link, .hero-link { transition: color .2s, text-underline-offset .3s var(--motion-ease) }
+.hero-link:hover { text-underline-offset: 9px }
+.button .icon { transition: translate .3s var(--motion-ease) }
+.button:hover > .icon:last-child:not(:first-child) { translate: 4px 0 }
+
+/* Collections : la photo se rapproche au survol. */
+.home-collection-media { overflow: hidden }
+.home-collection-media img, .home-collection-media .visual-placeholder { transition: scale .9s var(--motion-ease) }
+.home-collection:hover .home-collection-media :is(img, .visual-placeholder) { scale: 1.05 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard-visual { transform: none !important }
+  .motion .pcard-badges .chip-rose::after, .motion .hero-card { animation: none }
+}

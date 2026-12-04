@@ -37,7 +37,20 @@ modification de l'en-tête, du pied de page, des formulaires ou des fiches produ
 - Fichiers statiques hachés et compressés par WhiteNoise : pas de paramètre `?v=` à maintenir.
 - Images produit en `loading="lazy"`, sauf la première de l'accueil (`fetchpriority="high"`).
 
+## Animations
+- `static/css/motion.css` et `static/js/motion.js` : ouverture de l'accueil, apparition en cascade au
+  défilement (IntersectionObserver), cartes produits (dévoilement, inclinaison et reflet au survol de la
+  souris, coche après ajout), ombre de l'en-tête.
+- Seules `opacity`, `translate`, `scale`, `transform` et `clip-path` sont animées : aucun décalage de mise
+  en page (CLS 0).
+- « Réduire les animations » du système est respecté : `base.html` ne pose `html.motion` que si le
+  mouvement est permis, et rien n'est masqué sans cette classe. Sans JavaScript, tout reste visible.
+- Contrôle automatique : `core/tests_e2e.py` (apparition au défilement, rien de masqué en mouvement réduit).
+
 ## Vérification
 Audit du 3 décembre 2026 sur 14 pages, en 1440 px et 390 px de large :
 - axe-core 4.14.1 (règles WCAG 2.0, 2.1, 2.2 A/AA et bonnes pratiques) : aucune violation ;
 - Lighthouse 13.6 : Performance 100, Accessibilité 100, SEO 100.
+
+Après les animations (4 décembre 2026) : axe-core sans violation sur les 14 pages après défilement
+complet ; Lighthouse sur l'accueil et la boutique : Performance 99, Accessibilité 100, SEO 100, CLS 0.

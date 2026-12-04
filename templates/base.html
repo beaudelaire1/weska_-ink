@@ -25,8 +25,11 @@
   <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% asset 'css/site.css' %}">
   <link rel="stylesheet" href="{% asset 'css/components.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/motion.css' %}">
+  <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");</script>
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
   <script src="{% asset 'js/site.js' %}" defer></script>
+  <script src="{% asset 'js/motion.js' %}" defer></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
