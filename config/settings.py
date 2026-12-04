@@ -212,6 +212,13 @@ if TURNSTILE_APPEARANCE not in {"always", "interaction-only"}:
     raise ImproperlyConfigured("TURNSTILE_APPEARANCE doit valoir « always » ou « interaction-only ».")
 if bool(TURNSTILE_SITE_KEY) != bool(TURNSTILE_SECRET_KEY):
     raise ImproperlyConfigured("TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY se renseignent ensemble.")
+if DEBUG and TURNSTILE_SITE_KEY:
+    # Production keys only work on the domains declared at Cloudflare, so on localhost the
+    # widget fails and every protected form is refused. In development, use Cloudflare's
+    # test keys instead: the widget still shows and the server still calls siteverify,
+    # but the check always passes. Production (DEBUG off) keeps the real keys.
+    TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+    TURNSTILE_SECRET_KEY = "1x0000000000000000000000000000000AA"
 
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
