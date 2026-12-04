@@ -123,6 +123,31 @@ class HealthAndRobotsTests(TestCase):
         self.assertIn("Disallow: /gestion/", body)
 
 
+class SiteIconTests(TestCase):
+    def test_pages_declare_every_icon(self):
+        for url in (reverse("home"), reverse("backoffice:login")):
+            html = self.client.get(url).content.decode()
+            for needle in ("favicon.ico", "favicon.svg", 'rel="apple-touch-icon"', 'rel="manifest" href="/site.webmanifest"'):
+                self.assertIn(needle, html, msg=f"{url}: {needle}")
+
+    def test_manifest_lists_existing_icons(self):
+        from django.contrib.staticfiles import finders
+
+        response = self.client.get(reverse("web_manifest"))
+        self.assertEqual(response["Content-Type"], "application/manifest+json")
+        manifest = response.json()
+        self.assertEqual(manifest["name"], "WESKA INK")
+        self.assertEqual({icon.get("purpose", "any") for icon in manifest["icons"]}, {"any", "maskable"})
+        for icon in manifest["icons"]:
+            name = icon["src"].removeprefix("/static/").split("?")[0]
+            self.assertTrue(finders.find(name), icon["src"])
+
+    def test_root_favicon_redirects_to_static_file(self):
+        response = self.client.get("/favicon.ico")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/static/images/favicon.ico", response["Location"])
+
+
 class JsonLogFormatTests(TestCase):
     def test_json_formatter_emits_one_object_per_line(self):
         import json

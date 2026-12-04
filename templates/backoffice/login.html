@@ -1,4 +1,4 @@
-{% load static assets icons %}<!doctype html>
+{% load assets icons %}<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#171312">
   <meta name="robots" content="noindex, nofollow">
   <title>Connexion · Espace de gestion · WESKA INK</title>
-  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
+  {% include "partials/icons.html" %}
   <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
   <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
   <link rel="stylesheet" href="{% asset 'css/backoffice.css' %}">

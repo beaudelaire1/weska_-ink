@@ -17,6 +17,7 @@ from orders.models import DeliveryZone
 
 from . import seo
 from .forms import ContactForm
+from .templatetags.assets import asset_url
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +117,38 @@ def robots(request):
         f"Sitemap: {request.build_absolute_uri(reverse('sitemap'))}",
     ]
     return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+
+def web_manifest(request):
+    manifest = {
+        "name": "WESKA INK",
+        "short_name": "WESKA INK",
+        "description": "Tatouages temporaires dessinés et vendus en Guyane.",
+        "lang": "fr",
+        "start_url": reverse("home"),
+        "scope": "/",
+        "display": "browser",
+        "background_color": "#f6f0e8",
+        "theme_color": "#f6f0e8",
+        "icons": [
+            {"src": asset_url("images/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+            {"src": asset_url("images/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+            {
+                "src": asset_url("images/icon-maskable-512.png"),
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
+        ],
+    }
+    response = JsonResponse(manifest, json_dumps_params={"ensure_ascii": False})
+    response["Content-Type"] = "application/manifest+json"
+    return response
+
+
+def favicon(request):
+    """Browsers and crawlers ask for /favicon.ico whatever the page declares."""
+    return redirect(asset_url("images/favicon.ico"))
 
 
 @never_cache

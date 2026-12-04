@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f6f0e8">
   <meta name="description" content="{% block meta_description %}Tatouages temporaires dessinés pour durer le temps d'une histoire. Découvrez WESKA INK, boutique indépendante en Guyane.{% endblock %}">
   <title>{% block title %}Tatouages temporaires · WESKA INK{% endblock %}</title>
-  <link rel="icon" href="{% static 'images/favicon.svg' %}" type="image/svg+xml">
+  {% include "partials/icons.html" %}
   <link rel="canonical" href="{{ canonical_url }}">
   {% if not indexable %}<meta name="robots" content="noindex, nofollow">{% endif %}
   {% block social_meta %}

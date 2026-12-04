@@ -27,6 +27,10 @@ modification de l'en-tête, du pied de page, des formulaires ou des fiches produ
   `OnlineStore` et `WebSite` (avec recherche) sur l'accueil, `Product` + `Offer` et `BreadcrumbList` sur les fiches,
   `BreadcrumbList` sur les collections. Aucune note ni avis inventé (`core/seo.py`).
 - Sitemap : pages fixes, collections, produits.
+- Icônes : favicon SVG et ICO (16, 32, 48 px, aussi servie à `/favicon.ico`), `apple-touch-icon` 180 px,
+  manifeste `/site.webmanifest` avec icônes 192 et 512 px et une icône « maskable » pour Android.
+  Générées par `python scripts/generate_icons.py` (après `npm ci`) à partir du monogramme provisoire
+  Cormorant Garamond ; à régénérer depuis le logo maître dès sa livraison.
 
 ## Performance
 - Polices et scripts servis depuis le site (`static/vendor`), police principale préchargée, `font-display: swap`.
