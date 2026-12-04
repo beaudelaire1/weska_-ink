@@ -15,12 +15,14 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 
 ## 1. Préparer le serveur et les DNS
 
-1. Un VPS OVH **VPS-2** (4 vCores, 8 Go, 75 Go NVMe), datacenter **Gravelines (GRA)**,
+1. Un VPS OVH **VPS-2** (4 vCores, 8 Go, 75 Go NVMe), datacenter **Beauharnois (BHS,
+   Canada)** : l'Europe était en rupture à la commande, et le Canada bénéficie d'une décision
+   d'adéquation de l'UE (RGPD). Cloudflare sert le site au plus près des clients,
    Ubuntu 24.04, clé SSH ajoutée à la commande, Coolify installé
    (`curl -fsSL https://cdn.coollabs.io/coolify/install.sh | bash`). Le VPS-1 (4 Go) est trop
    juste : Coolify construit l'image Docker sur le serveur, à côté de PostgreSQL, du site et du
-   worker. Les sauvegardes partent dans une autre région (Strasbourg, section 2) pour ne pas
-   dépendre d'un seul datacenter.
+   worker. Les sauvegardes partent à Strasbourg (section 2), sur un autre continent que le
+   serveur.
 2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
    `media.weska-ink.fr` pour les photos, tous deux vers l'IP du serveur.
 3. Pare-feu : seuls les ports 22, 80 et 443 ouverts (8000 de Coolify à fermer une fois le
