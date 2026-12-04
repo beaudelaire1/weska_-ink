@@ -119,6 +119,11 @@ message clair (rien ne passe sans vérification).
   `URI Path equals /paiements/stripe/webhook/`, placée en premier ; la signature Stripe est
   vérifiée par l'application.
 - *Security > Settings* : niveau de sécurité *Medium*, *Browser Integrity Check* activé.
+- *Rules > Redirect Rules* : une règle *Redirect from WWW to root* (modèle proposé par
+  Cloudflare), ou à la main : `Hostname equals www.weska-ink.fr` → URL dynamique
+  `concat("https://weska-ink.fr", http.request.uri.path)`, code **301**, *Preserve query
+  string* coché. Le site ne répond que sur `weska-ink.fr` (Django refuse les autres noms) ;
+  l'enregistrement `www` doit rester orange (proxifié) pour que la redirection s'applique.
 - *Caching* : rien à régler. Cloudflare ne met en cache que les fichiers statiques et les
   photos, jamais les pages ni le panier.
 
