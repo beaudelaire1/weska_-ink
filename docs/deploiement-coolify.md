@@ -11,7 +11,7 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 | `web`     | Django + Gunicorn (port 8000), domaine principal |
 | `worker`  | tâches planifiées : réservations expirées, e-mails, purge RGPD, surveillance des sauvegardes |
 | `media`   | Caddy en lecture seule, sert les photos sur un sous-domaine (port 8080) |
-| `backup`  | sauvegarde quotidienne chiffrée vers OVH Object Storage |
+| `backup`  | sauvegarde quotidienne chiffrée vers Cloudflare R2 (Union européenne) |
 
 ## 1. Préparer le serveur et les DNS
 
@@ -24,7 +24,7 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
    échange de 2 Go) :
    `curl -fsSLO https://raw.githubusercontent.com/beaudelaire1/weska_-ink/main/deploy/bootstrap-server.sh && sudo bash bootstrap-server.sh`. Le VPS-1 (4 Go) est trop
    juste : Coolify construit l'image Docker sur le serveur, à côté de PostgreSQL, du site et du
-   worker. Les sauvegardes partent à Strasbourg (section 2), dans un autre pays que le serveur.
+   worker. Les sauvegardes partent sur Cloudflare R2 dans l'Union européenne (section 2), hors du serveur.
 2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
    `media.weska-ink.fr` pour les photos, tous deux vers l'IP du serveur.
 3. Pare-feu : seuls les ports 22, 80 et 443 ouverts (8000 de Coolify à fermer une fois le
@@ -116,10 +116,19 @@ message clair (rien ne passe sans vérification).
    `age-keygen -o weska-backup.key`. La ligne `# public key: age1...` est la clé publique.
    Range le fichier `weska-backup.key` (clé privée) dans ton gestionnaire de mots de passe et
    sur une clé USB. **Sans elle, aucune sauvegarde n'est restaurable.**
-2. **OVH Object Storage** (Public Cloud > Object Storage) : crée un conteneur S3, par exemple
-   `weska-ink-backups`, région **SBG** (Strasbourg, différente de celle du VPS), puis un utilisateur S3 avec droits lecture/écriture.
-   Note l'access key, la secret key et le point d'accès (`https://s3.sbg.io.cloud.ovh.net`).
-   Active si possible le verrouillage d'objets (object lock) sur le conteneur.
+2. **Cloudflare R2** (tableau de bord Cloudflare > *R2 Object Storage*) :
+   1. *Create bucket* : nom `weska-ink-backups`, *Location* : **Specify jurisdiction > European
+      Union (EU)**. Les données restent dans l'UE ; ce choix est définitif pour ce bucket.
+      Classe de stockage *Standard*. N'active ni l'accès public ni de domaine.
+   2. *Manage API tokens* > *Create Account API token* : nom `weska-backup`, permission
+      **Object Read & Write**, limitée au bucket `weska-ink-backups`, sans expiration.
+      Copie l'*Access Key ID* et la *Secret Access Key* (affichée une seule fois).
+   3. Le point d'accès du bucket UE est `https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`
+      (l'identifiant de compte est affiché sur la page R2). Région : `auto`.
+
+   Les fichiers sont chiffrés par `age` avant l'envoi : Cloudflare ne voit que des données
+   illisibles. Le script supprime lui-même les copies quotidiennes de plus de 30 jours ; ne
+   crée pas de règle de cycle de vie qui toucherait `monthly/` (factures, conservation 10 ans).
 
 ## 3. Créer la ressource dans Coolify
 
@@ -138,8 +147,8 @@ message clair (rien ne passe sans vérification).
 | `EMAIL_HOST_PASSWORD` | mot de passe de la boîte Hostinger `contact@weska-ink.fr` (voir section E-mail) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | clés du widget Turnstile (section 1 bis) |
 | `BACKUP_AGE_RECIPIENT` | clé publique `age1...` |
-| `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | `weska-ink-backups`, `https://s3.sbg.io.cloud.ovh.net`, `sbg` |
-| `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | identifiants de l'utilisateur S3 |
+| `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | `weska-ink-backups`, `https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`, `auto` |
+| `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | Access Key ID et Secret Access Key du jeton R2 |
 | `SENTRY_DSN` (facultatif) | suivi des erreurs |
 | `WESKA_TRUSTED_PROXY_COUNT` | `2` par défaut (Cloudflare puis Traefik), `1` sans Cloudflare |
 

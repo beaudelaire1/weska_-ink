@@ -60,7 +60,7 @@ Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : il est in
 
 ### Production sur OVH avec Coolify
 
-La production utilise `docker-compose.coolify.yml` : HTTPS géré par Coolify, photos produits servies par un service `media` sur un sous-domaine, et sauvegarde quotidienne chiffrée (base + photos) vers OVH Object Storage avec vérification de restauration. Toute la procédure, variables comprises, est dans [docs/deploiement-coolify.md](docs/deploiement-coolify.md).
+La production utilise `docker-compose.coolify.yml` : HTTPS géré par Coolify, photos produits servies par un service `media` sur un sous-domaine, et sauvegarde quotidienne chiffrée (base + photos) vers Cloudflare R2 (Union européenne) avec vérification de restauration. Toute la procédure, variables comprises, est dans [docs/deploiement-coolify.md](docs/deploiement-coolify.md).
 
 ## Tâches de fond
 

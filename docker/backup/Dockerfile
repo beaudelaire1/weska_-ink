@@ -1,5 +1,5 @@
 # Backup sidecar: pg_dump/pg_restore of the same major version as the database, age for
-# encryption, AWS CLI for any S3-compatible object storage (OVHcloud, Scaleway, AWS...).
+# encryption, AWS CLI for any S3-compatible object storage (Cloudflare R2, OVHcloud, AWS...).
 FROM postgres:17-alpine
 RUN apk add --no-cache bash coreutils age aws-cli tzdata
 COPY docker/backup/backup.sh docker/backup/restore.sh /usr/local/bin/
