@@ -190,10 +190,11 @@ Rien sur les clients : ni comptes clients, ni commandes, paiements, factures ou 
 python manage.py export_shop_data weska-donnees.tar.gz
 scp weska-donnees.tar.gz root@<IP>:/root/
 
-# Sur le serveur
-WEB=$(docker ps -qf name=web-)
-docker cp /root/weska-donnees.tar.gz $WEB:/tmp/
-docker exec $WEB python manage.py import_shop_data /tmp/weska-donnees.tar.gz
+# Sur le serveur, en SSH (pas dans le terminal Coolify, qui s'ouvre dans le conteneur)
+ls -l /root/weska-donnees.tar.gz
+WEB=$(docker ps --format '{{.Names}}' | grep '^web-' | head -n 1); echo "$WEB"
+docker exec -i "$WEB" sh -c 'cat > /tmp/weska-donnees.tar.gz' < /root/weska-donnees.tar.gz
+docker exec "$WEB" python manage.py import_shop_data /tmp/weska-donnees.tar.gz
 rm /root/weska-donnees.tar.gz
 ```
 
