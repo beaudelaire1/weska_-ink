@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load money icons %}
+{% load money icons motion %}
 {% block body_class %}page-home{% endblock %}
 {% block title %}WESKA INK · Tatouages temporaires en Guyane{% endblock %}
 {% block meta_description %}Tatouages temporaires WESKA INK : motifs à appliquer soi-même, commandés en ligne en Guyane.{% endblock %}
@@ -7,7 +7,9 @@
 <section class="hero glass-stage" aria-labelledby="home-title">
   <div class="hero-copy">
     <p class="kicker">Tatouages temporaires · Guyane</p>
-    <h1 id="home-title">Change de style, <em>pas de peau.</em></h1>
+    {% comment %}Chaque mot, et chaque lettre de la partie en italique, a sa propre balise pour l'animation
+    d'ouverture (static/css/motion.css). Le texte lu reste « Change de style, pas de peau. »{% endcomment %}
+    <h1 id="home-title" class="hero-title"><span class="hero-word" style="--w:0"><span>Change</span></span> <span class="hero-word" style="--w:1"><span>de</span></span> <span class="hero-word" style="--w:2"><span>style,</span></span> <em class="hero-ink">{% for word in "pas de peau."|letter_words %}<span class="hero-ink-word">{% for index, letter in word %}<span style="--l:{{ index }}">{{ letter }}</span>{% endfor %}</span>{% if not forloop.last %} {% endif %}{% endfor %}<svg class="hero-brush" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M4 16 C 60 6, 120 20, 180 11 S 270 8, 296 12" pathLength="1"/></svg></em></h1>
     <p class="hero-lede">Des motifs à poser toi-même en quelques minutes. Dimensions, durée de tenue et notice de pose sur chaque fiche.</p>
     <div class="hero-actions">
       <a class="button button-dark button-lg" href="{% url 'catalog:list' %}">{% if product_total %}Voir les {{ product_total }} motif{{ product_total|pluralize }}{% else %}Voir la boutique{% endif %} {% icon "arrow-right" %}</a>

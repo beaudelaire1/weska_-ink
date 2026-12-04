@@ -37,7 +37,23 @@
     img.addEventListener("error", () => img.classList.add("is-loaded"), { once: true });
   };
 
+  /* Mot en italique des titres de section : une balise par lettre, comme le titre de l'accueil,
+     pour qu'il s'écrive à l'apparition de la section. Le texte du titre ne change pas. */
+  const splitLetters = (element) => {
+    if (element.dataset.letters !== undefined || element.children.length) return;
+    const text = element.textContent;
+    element.dataset.letters = "";
+    element.textContent = "";
+    [...text].forEach((letter, index) => {
+      const span = document.createElement("span");
+      span.textContent = letter;
+      span.style.setProperty("--l", index);
+      element.append(span);
+    });
+  };
+
   const prepare = (scope) => {
+    scope.querySelectorAll(".home-section-head h2 em").forEach(splitLetters);
     scope.querySelectorAll(REVEAL_SELECTOR).forEach((element) => {
       if (element.closest(".hero") || element.hasAttribute("data-reveal")) return;
       element.setAttribute("data-reveal", "");
