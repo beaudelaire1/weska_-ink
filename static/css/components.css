@@ -541,7 +541,9 @@ body { position: relative; isolation: isolate; font-family: var(--sans); font-fe
 .footer-col ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none }
 .footer-col a { display: inline-block; padding: 6px 0; color: var(--cream); font-size: 15px; text-decoration: none }
 .footer-col a:hover { text-decoration: underline; text-underline-offset: 4px }
-.footer-base { padding-top: 24px; color: rgb(249 246 239 / .62); font-size: 13px }
+.footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 24px; color: rgb(249 246 239 / .62); font-size: 13px }
+.footer-credit { color: rgb(249 246 239 / .86); text-decoration: underline; text-decoration-color: rgb(183 123 97 / .7); text-underline-offset: 3px; transition: color .2s }
+.footer-credit:hover, .footer-credit:focus-visible { color: var(--creme) }
 
 /* --------------------------------------------------------------------------
    Charte § 05 à § 07 : éléments de marque
