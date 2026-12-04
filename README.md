@@ -117,11 +117,11 @@ Dependabot propose chaque semaine les mises à jour de sécurité.
 python manage.py migrate
 python manage.py setup_roles
 python manage.py run_scheduler --once --force
-python manage.py send_notification_preview --to adresse-de-test@example.com
+python manage.py send_notification_preview --to adresse-de-test@example.com --email paiement-confirme
 python manage.py collectstatic --noinput
 ```
 
-`send_notification_preview` envoie un aperçu client avec l'image du produit ou, à défaut, la même illustration que celle affichée sur le site. Ajoute `--product-id ID` pour choisir un produit précis.
+`send_notification_preview` envoie pour de vrai, via le SMTP configuré, un e-mail de la boutique tel que les clients ou l'équipe le reçoivent, construit avec la commande la plus récente (mêmes gabarits que Réglages > E-mails clients). `--email` choisit l'e-mail (répétable), `--all` les envoie tous, `--cc` ajoute une copie, `--suffix` complète l'objet.
 
 ## Périmètre inclus
 

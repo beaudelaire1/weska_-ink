@@ -1,4 +1,6 @@
 """HTML e-mails: shared layout, per-kind headlines, order steps, security notices."""
+import io
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.template.loader import render_to_string
@@ -133,3 +135,34 @@ class LowStockEmailTests(TestCase):
         html = render_to_string("emails/notification.html", context)
         self.assertIn("Voir le stock", html)
         self.assertIn("Seuil d&#x27;alerte", html)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend", EMAIL_HOST="smtp.example.test", EMAIL_HOST_USER="contact@example.test", EMAIL_HOST_PASSWORD="x", STORAGES=TEST_STORAGES)
+class SendPreviewCommandTests(TestCase):
+    def test_sends_every_email_with_the_shop_templates(self):
+        from unittest import mock
+
+        from django.core.mail import EmailMultiAlternatives
+        from django.core.management import call_command
+
+        from backoffice.email_previews import preview_slugs
+
+        staff = make_staff(None)
+        order = create_pos_order([{"product": make_product(name="Rose sauvage", on_hand=5), "quantity": 1}], "CASH", staff, None)
+        Order.objects.filter(pk=order.pk).update(channel=Order.Channel.WEB)
+        sent = []
+        with mock.patch.object(EmailMultiAlternatives, "send", lambda message, fail_silently=False: sent.append(message) or 1):
+            call_command("send_notification_preview", to="test@example.test", cc=["copie@example.test"], all=True, suffix=" [Test]", stdout=io.StringIO())
+        self.assertEqual(len(sent), len(preview_slugs()))
+        for message in sent:
+            self.assertTrue(message.subject.endswith(" [Test]"))
+            self.assertEqual(message.cc, ["copie@example.test"])
+            self.assertIn("TATOUAGE ÉPHÉMÈRE", message.alternatives[0][0])
+            self.assertTrue(message.body.strip())
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_refuses_without_real_smtp(self):
+        from django.core.management import CommandError, call_command
+
+        with self.assertRaises(CommandError):
+            call_command("send_notification_preview", to="test@example.test")
