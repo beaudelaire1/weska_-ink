@@ -160,7 +160,7 @@ class ProductForm(BackofficeFormMixin, forms.ModelForm):
         help_texts = {
             "sku": "Une référence courte et unique, par exemple WI-BOT-001.",
             "collection": "Facultatif : le produit peut rester sans collection.",
-            "status": "Un brouillon reste invisible aux clients.",
+            "status": "Seuls les produits « Publié » sont visibles sur le site.",
             "image": "Image carrée ou portrait, idéalement au moins 1200 px.",
         }
         widgets = {
@@ -443,3 +443,23 @@ class TeamMemberForm(BackofficeFormMixin, forms.ModelForm):
             user.groups.remove(*roles)
             user.groups.add(self.cleaned_data["role"])
         return user
+
+
+class ProductImportForm(BackofficeFormMixin, forms.Form):
+    """The Excel workbook to import; its rows are checked and shown before anything is saved."""
+
+    workbook = forms.FileField(
+        label="Fichier Excel",
+        help_text="Un classeur .xlsx avec les colonnes du modèle. 2 000 produits et 5 Mo au plus.",
+        widget=forms.FileInput(attrs={
+            "accept": ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "choose_label": "Choisir un fichier",
+            "choose_icon": "file-text",
+        }),
+    )
+
+    def clean_workbook(self):
+        workbook = self.cleaned_data["workbook"]
+        if not workbook.name.lower().endswith(".xlsx"):
+            raise ValidationError("Enregistre le fichier au format Excel (.xlsx) puis réessaie.")
+        return workbook

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_sales, views_settings
+from . import views, views_catalog_io, views_sales, views_settings
 
 app_name = "backoffice"
 urlpatterns = [
@@ -24,6 +24,10 @@ urlpatterns = [
     path("produits/", views.product_list, name="products"),
     path("produits/actions/", views.product_bulk, name="product_bulk"),
     path("produits/ajouter/", views.product_create, name="product_create"),
+    path("produits/export.xlsx", views_catalog_io.product_export, name="product_export"),
+    path("produits/import/", views_catalog_io.product_import, name="product_import"),
+    path("produits/import/modele.xlsx", views_catalog_io.product_import_template, name="product_import_template"),
+    path("produits/import/valider/", views_catalog_io.product_import_confirm, name="product_import_confirm"),
     path("produits/<int:pk>/modifier/", views.product_update, name="product_update"),
     path("collections/", views.collection_list, name="collections"),
     path("collections/<int:pk>/modifier/", views.collection_update, name="collection_update"),

@@ -25,7 +25,7 @@ class Collection(models.Model):
 
 class Product(models.Model):
     class Status(models.TextChoices):
-        DRAFT = "DRAFT", "Brouillon"
+        DRAFT = "DRAFT", "Non publié"
         PUBLISHED = "PUBLISHED", "Publié"
         UNAVAILABLE = "UNAVAILABLE", "Indisponible"
         ARCHIVED = "ARCHIVED", "Archivé"
@@ -43,6 +43,7 @@ class Product(models.Model):
     application_instructions = models.TextField("mode d'application", blank=True)
     precautions = models.TextField("précautions", blank=True)
     image = models.ImageField("visuel principal", upload_to="products/", blank=True)
+    # Seuls les produits publiés sont visibles sur le site (catalogue, recherche, panier, sitemap).
     status = models.CharField("état", max_length=16, choices=Status.choices, default=Status.DRAFT, db_index=True)
     is_featured = models.BooleanField("mis en avant", default=False)
     created_at = models.DateTimeField("créé le", auto_now_add=True)

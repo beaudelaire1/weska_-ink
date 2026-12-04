@@ -9,7 +9,11 @@
     <h1>Produits<em>.</em></h1>
     <p class="bo-head-lead">Fiches, photos, prix et visibilité dans la boutique.</p>
   </div>
-  {% if can_add_product %}<div class="bo-head-actions"><a class="bo-btn bo-btn-primary" href="{% url 'backoffice:product_create' %}">{% icon "plus" %}<span>Ajouter un produit</span></a></div>{% endif %}
+  <div class="bo-head-actions">
+    <a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:product_export' %}">{% icon "download" %}<span>Exporter</span></a>
+    {% if can_import %}<a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:product_import' %}">{% icon "file-text" %}<span>Importer (Excel)</span></a>{% endif %}
+    {% if can_add_product %}<a class="bo-btn bo-btn-primary" href="{% url 'backoffice:product_create' %}">{% icon "plus" %}<span>Ajouter un produit</span></a>{% endif %}
+  </div>
 </header>
 
 <section class="bo-card" aria-label="Liste des produits">
@@ -70,7 +74,7 @@
   {% include "backoffice/partials/empty.html" with icon="search" title="Aucun produit ne correspond" text="Essaie un autre nom, une autre référence ou efface les filtres." %}
   {% else %}
   {% url 'backoffice:product_create' as create_url %}
-  {% if can_add_product %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" text="Ajoute ton premier produit : il restera en brouillon tant que tu ne le publies pas." action_url=create_url action_label="Ajouter un produit" %}{% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" %}{% endif %}
+  {% if can_add_product %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" text="Ajoute ton premier produit ou importe un fichier Excel : un produit reste non publié, donc invisible sur le site, tant que tu ne le publies pas." action_url=create_url action_label="Ajouter un produit" %}{% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Le catalogue est vide" %}{% endif %}
   {% endif %}
 </section>
 {% endblock %}

@@ -449,6 +449,9 @@ a.bo-list-row:hover { background: rgb(234 222 209 / .35) }
 .bo-tile strong { display: block; font-weight: 600 }
 .bo-tile > .icon:last-child { color: var(--bo-text-3) }
 .bo-form-actions-note { margin-right: auto }
+.bo-import-note { display: flex; align-items: center; gap: 8px; color: var(--bo-text-3); font-size: 14px }
+.bo-import-actions { position: static }
+.bo-import-errors { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; color: var(--erreur); font-size: 13.5px }
 .bo-disclosure { border: 1px solid var(--bo-line); border-radius: var(--bo-radius-sm); background: #fff }
 .bo-disclosure summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; font-size: 14.5px; font-weight: 600; cursor: pointer; list-style: none }
 .bo-disclosure summary::-webkit-details-marker { display: none }

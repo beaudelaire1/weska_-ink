@@ -197,6 +197,7 @@ def product_list(request):
         "collections": Collection.objects.order_by("display_order", "name"),
         "can_add_product": request.user.has_perm("catalog.add_product"),
         "can_change_product": request.user.has_perm("catalog.change_product"),
+        "can_import": request.user.has_perm("catalog.add_product") and request.user.has_perm("catalog.change_product"),
         "bulk_actions": PRODUCT_BULK_ACTIONS,
     })
 
@@ -204,7 +205,7 @@ def product_list(request):
 PRODUCT_BULK_ACTIONS = {
     "publish": ("Publier", Product.Status.PUBLISHED),
     "unavailable": ("Marquer indisponibles", Product.Status.UNAVAILABLE),
-    "draft": ("Repasser en brouillon", Product.Status.DRAFT),
+    "draft": ("Passer en non publié", Product.Status.DRAFT),
     "archive": ("Archiver", Product.Status.ARCHIVED),
 }
 
