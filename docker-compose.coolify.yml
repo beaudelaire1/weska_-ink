@@ -123,8 +123,8 @@ services:
       BACKUP_PREFIX: ${BACKUP_PREFIX:-weska-ink}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?Clé publique age (age1...)}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?Conteneur Object Storage}
-      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?Ex. https://s3.gra.io.cloud.ovh.net}
-      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:?Ex. gra}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?Ex. https://s3.sbg.io.cloud.ovh.net}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:?Ex. sbg}
       AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:?Clé d'accès S3}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:?Clé secrète S3}
     volumes:
