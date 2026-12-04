@@ -165,13 +165,21 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+# Default: the Hostinger mailbox contact@weska-ink.fr, implicit TLS on port 465.
+# For STARTTLS on 587 set EMAIL_PORT=587, EMAIL_USE_SSL=False, EMAIL_USE_TLS=True.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.hostinger.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "contact@weska-ink.fr")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
+if EMAIL_USE_SSL and EMAIL_USE_TLS:
+    raise ImproperlyConfigured("EMAIL_USE_SSL (port 465) et EMAIL_USE_TLS (port 587) ne peuvent pas être activés ensemble.")
+# Seconds before an unreachable SMTP server counts as a failure (the worker retries it).
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
 DEFAULT_CHARSET = "utf-8"
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "boutique@weska-ink.fr")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "WESKA INK <contact@weska-ink.fr>")
+SERVER_EMAIL = os.environ.get("SERVER_EMAIL", EMAIL_HOST_USER or "contact@weska-ink.fr")
 WESKA_SITE_URL = os.environ.get("WESKA_SITE_URL", "http://127.0.0.1:8000").rstrip("/")
 # "immediate": send right after the transaction commits (development, no worker).
 # "worker": leave e-mails to the background scheduler (production with the worker service).

@@ -46,8 +46,7 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 |----------|--------|
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | clés **live** Stripe |
 | `STRIPE_WEBHOOK_SECRET` | secret du webhook (étape 4) |
-| `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | serveur SMTP (jamais l'ancien mot de passe Gmail) |
-| `DEFAULT_FROM_EMAIL`, `WESKA_ADMIN_EMAILS` | expéditeur et adresses de l'équipe |
+| `EMAIL_HOST_PASSWORD` | mot de passe de la boîte Hostinger `contact@weska-ink.fr` (voir section E-mail) |
 | `BACKUP_AGE_RECIPIENT` | clé publique `age1...` |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION` | `weska-ink-backups`, `https://s3.gra.io.cloud.ovh.net`, `gra` |
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | identifiants de l'utilisateur S3 |
@@ -103,6 +102,27 @@ base principale (`restore.sh db <horodatage>`), puis redémarre.
 
 **Teste une restauration chaque trimestre** (dans `weska_restore`) et note la date : une
 sauvegarde jamais restaurée n'est pas une sauvegarde.
+
+## E-mail (Hostinger)
+
+Le site envoie depuis la boîte Hostinger `contact@weska-ink.fr`, par `smtp.hostinger.com`
+en SSL sur le port 465. Ces valeurs sont déjà les valeurs par défaut ; seul
+`EMAIL_HOST_PASSWORD` est à saisir. Pour changer d'expéditeur ou de destinataires des
+alertes, renseigne `DEFAULT_FROM_EMAIL`, `EMAIL_HOST_USER` et `WESKA_ADMIN_EMAILS`.
+
+Enregistrements DNS du domaine `weska-ink.fr` (hPanel > E-mails > Configuration DNS les
+indique et vérifie) :
+
+| Type | Nom | Valeur |
+|------|-----|--------|
+| MX | `@` | `mx1.hostinger.com` (priorité 5) et `mx2.hostinger.com` (priorité 10) |
+| TXT (SPF) | `@` | `v=spf1 include:_spf.mail.hostinger.com ~all` — un seul enregistrement SPF |
+| CNAME (DKIM) | `hostingermail-a._domainkey`, `-b`, `-c` | valeurs données par hPanel |
+| TXT (DMARC) | `_dmarc` | `v=DMARC1; p=none; rua=mailto:contact@weska-ink.fr` puis `p=quarantine` après 2 à 4 semaines sans échec |
+
+Test d'envoi depuis le terminal du service `web` :
+`python manage.py sendtestemail ton-adresse@exemple.fr`.
+Vérifie ensuite sur <https://www.mail-tester.com> que SPF, DKIM et DMARC passent.
 
 ## 7. Après la mise en ligne
 

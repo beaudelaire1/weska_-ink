@@ -23,13 +23,14 @@ x-app-environment: &app-environment
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?Clé secrète Stripe}
   STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:?Clé publique Stripe}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?Secret du webhook Stripe}
-  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?Adresse d'expédition}
-  WESKA_ADMIN_EMAILS: ${WESKA_ADMIN_EMAILS:?Adresses de l'équipe}
-  EMAIL_HOST: ${EMAIL_HOST:?Serveur SMTP}
-  EMAIL_PORT: ${EMAIL_PORT:-587}
-  EMAIL_HOST_USER: ${EMAIL_HOST_USER:?Identifiant SMTP}
-  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?Mot de passe SMTP}
-  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-WESKA INK <contact@weska-ink.fr>}
+  WESKA_ADMIN_EMAILS: ${WESKA_ADMIN_EMAILS:-contact@weska-ink.fr}
+  EMAIL_HOST: ${EMAIL_HOST:-smtp.hostinger.com}
+  EMAIL_PORT: ${EMAIL_PORT:-465}
+  EMAIL_USE_SSL: ${EMAIL_USE_SSL:-True}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-contact@weska-ink.fr}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:?Mot de passe de la boîte contact@weska-ink.fr (Hostinger)}
   WESKA_PICKUP_INSTRUCTIONS: ${WESKA_PICKUP_INSTRUCTIONS:-Les informations de retrait seront communiquées après validation de la commande.}
   WESKA_POS_PAYMENT_METHODS: ${WESKA_POS_PAYMENT_METHODS:-CASH,CARD}
 
