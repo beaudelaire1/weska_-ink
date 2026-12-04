@@ -17,8 +17,8 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
 
 1. Un VPS OVH **VPS-2** (4 vCores, 8 Go, 75 Go NVMe), datacenter **Beauharnois (BHS,
    Canada)** : l'Europe était en rupture à la commande, et le Canada bénéficie d'une décision
-   d'adéquation de l'UE (RGPD). Cloudflare sert le site au plus près des clients,
-   Ubuntu 24.04, clé SSH ajoutée à la commande, Coolify installé
+   d'adéquation de l'UE (RGPD) ; Cloudflare sert le site au plus près des clients.
+   Ubuntu 24.04 (ou 26.04), clé SSH ajoutée à la commande, Coolify installé
    (`curl -fsSL https://cdn.coollabs.io/coolify/install.sh | bash`). Le VPS-1 (4 Go) est trop
    juste : Coolify construit l'image Docker sur le serveur, à côté de PostgreSQL, du site et du
    worker. Les sauvegardes partent à Strasbourg (section 2), sur un autre continent que le
