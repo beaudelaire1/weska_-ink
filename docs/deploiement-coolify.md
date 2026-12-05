@@ -34,8 +34,10 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
      son nom dans l'adresse).
    - **E-mails sortants** : netcup bloque par défaut les e-mails sortants des nouveaux
      serveurs. Le site envoie par `smtp.hostinger.com` (port 465) : vérifie l'envoi après la
-     mise en ligne (`python manage.py send_notification_preview`) et, s'il échoue, demande le
-     déblocage au support netcup ou autorise ce port dans *Firewall* du Server Control Panel.
+     mise en ligne (`python manage.py send_notification_preview`). Pour lever le blocage :
+     Server Control Panel > *Servers* > le serveur > onglet *Firewall*, retirer la règle
+     « netcup Mail block » (effet immédiat ; la page *Firewall Policies* du compte ne la montre
+     pas). Test : `for p in 465 587; do timeout 5 bash -c "</dev/tcp/smtp.hostinger.com/$p" && echo "port $p OK" || echo "port $p BLOQUE"; done`.
    Les sauvegardes partent sur Cloudflare R2 dans l'Union européenne (section 2), hors du serveur.
 2. Le domaine passe par Cloudflare (section suivante) : `weska-ink.fr` pour le site,
    `media.weska-ink.fr` pour les photos, tous deux vers l'IP du serveur.
