@@ -93,3 +93,37 @@ class ContactMessage(models.Model):
 
     def __str__(self):
         return f"{self.full_name} · {self.subject_label}"
+
+
+class OutgoingEmail(models.Model):
+    """Account e-mail (verification, password reset, security notice) waiting for the worker.
+
+    The request only records the message; the worker sends it and retries with the same
+    delays as team notifications, so a slow or blocked SMTP server never holds up a page.
+    A row is deleted as soon as its e-mail is sent: the links it carries are secrets.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "En attente"
+        SENDING = "SENDING", "En cours"
+        FAILED = "FAILED", "Échec"
+
+    subject = models.CharField("objet", max_length=255)
+    from_email = models.CharField("expéditeur", max_length=255)
+    to = models.JSONField("destinataires", default=list)
+    reply_to = models.JSONField("répondre à", default=list, blank=True)
+    body = models.TextField("texte")
+    html_body = models.TextField("HTML", blank=True)
+    status = models.CharField("état", max_length=8, choices=Status.choices, default=Status.PENDING, db_index=True)
+    attempts = models.PositiveSmallIntegerField("tentatives", default=0)
+    last_attempt_at = models.DateTimeField("dernière tentative", null=True, blank=True)
+    last_error = models.TextField("dernière erreur", blank=True)
+    created_at = models.DateTimeField("créé le", auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = "e-mail de compte en attente"
+        verbose_name_plural = "e-mails de compte en attente"
+
+    def __str__(self):
+        return f"{self.subject} → {', '.join(self.to)}"

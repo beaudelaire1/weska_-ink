@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from backoffice.models import Notification
 from billing.models import Invoice
 from catalog.models import Product
+from core.mail import account_mail_connection
 from orders.cart import MAX_LINE_QUANTITY, Cart
 from orders.models import Customer, CustomerAddress, Order, OrderItem
 from orders.progress import order_steps
@@ -286,10 +287,11 @@ def _send_email_change(request, new_email):
         body=render_to_string("emails/email_change.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[new_email],
+        connection=account_mail_connection(),
     )
     email.encoding = "utf-8"
     email.attach_alternative(render_to_string("emails/email_change.html", context), "text/html")
-    email.send(fail_silently=True)
+    email.send()
 
 
 def _send_security_notice(user, subject, message, to=None):
@@ -311,10 +313,11 @@ def _send_security_notice(user, subject, message, to=None):
         body=render_to_string("emails/security_notice.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[recipient],
+        connection=account_mail_connection(),
     )
     email.encoding = "utf-8"
     email.attach_alternative(render_to_string("emails/security_notice.html", context), "text/html")
-    email.send(fail_silently=True)
+    email.send()
 
 
 def email_confirm(request, token):

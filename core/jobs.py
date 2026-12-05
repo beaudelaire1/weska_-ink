@@ -52,8 +52,11 @@ def _expire_reservations():
 def _send_notification_emails():
     from backoffice.notifications import retry_pending_notification_emails
 
+    from .mail import send_pending_account_emails
+
     sent, checked = retry_pending_notification_emails(limit=200)
-    return f"{sent} e-mail(s) envoyé(s) sur {checked}"
+    account_sent, account_checked = send_pending_account_emails(limit=200)
+    return f"{sent + account_sent} e-mail(s) envoyé(s) sur {checked + account_checked}"
 
 
 def _purge_personal_data():
@@ -68,7 +71,7 @@ def registered_jobs():
         Job("expire_reservations", settings.WESKA_JOB_INTERVALS["expire_reservations"], _expire_reservations,
             "Annule les commandes web impayées expirées et libère leur stock."),
         Job("send_notification_emails", settings.WESKA_JOB_INTERVALS["send_notification_emails"], _send_notification_emails,
-            "Envoie les e-mails de notification en attente et relance ceux en échec."),
+            "Envoie les e-mails en attente (alertes, comptes clients) et relance ceux en échec."),
         Job("purge_personal_data", settings.WESKA_JOB_INTERVALS["purge_personal_data"], _purge_personal_data,
             "Applique les durées de conservation des données personnelles."),
     ]

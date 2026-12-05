@@ -155,11 +155,13 @@ class ProfileTests(AccountTestCase):
     def test_email_change_needs_password_and_confirmation_link(self):
         response = self.client.post(self.url, {"action": "email", "email-email": "new@example.test", "email-password": "wrong"})
         self.assertContains(response, "Mot de passe incorrect")
-        self.client.post(self.url, {"action": "email", "email-email": "new@example.test", "email-password": PASSWORD})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url, {"action": "email", "email-email": "new@example.test", "email-password": PASSWORD})
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "awa@example.test")  # nothing changes before confirmation
         link = next(line for line in mail.outbox[-1].body.splitlines() if "/confirmer-e-mail/" in line).strip()
-        self.client.get(link)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.get(link)
         self.user.refresh_from_db()
         self.customer.refresh_from_db()
         self.assertEqual((self.user.email, self.customer.email), ("new@example.test", "new@example.test"))
@@ -171,7 +173,8 @@ class ProfileTests(AccountTestCase):
         self.assertContains(response, "déjà utilisée")
 
     def test_password_change_keeps_the_session_and_warns_by_email(self):
-        response = self.client.post(self.url, {"action": "password", "password-old_password": PASSWORD, "password-new_password1": "Nouveau-Motif-2027", "password-new_password2": "Nouveau-Motif-2027"})
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url, {"action": "password", "password-old_password": PASSWORD, "password-new_password1": "Nouveau-Motif-2027", "password-new_password2": "Nouveau-Motif-2027"})
         self.assertRedirects(response, self.url)
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.assertIn("mot de passe", mail.outbox[-1].subject.lower())

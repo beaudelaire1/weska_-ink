@@ -74,10 +74,11 @@ class EmailTemplateTests(TestCase):
 
     def test_password_change_sends_a_branded_security_notice(self):
         self.client.force_login(self.user)
-        self.client.post(reverse("customer_portal:profile"), {
-            "action": "password", "password-old_password": "Tatouage-Ephemere-2026",
-            "password-new_password1": "Nouveau-Motif-2027", "password-new_password2": "Nouveau-Motif-2027",
-        })
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("customer_portal:profile"), {
+                "action": "password", "password-old_password": "Tatouage-Ephemere-2026",
+                "password-new_password1": "Nouveau-Motif-2027", "password-new_password2": "Nouveau-Motif-2027",
+            })
         message = mail.outbox[-1]
         html = message.alternatives[0][0]
         self.assertIn("Ton mot de passe a été modifié", html)

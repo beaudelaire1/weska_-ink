@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 
 from billing.models import CreditNote, Invoice
 from billing.pdf import render_credit_note_pdf, render_invoice_pdf
+from core.mail import account_mail_connection
 from orders.models import Customer, Order
 
 from .forms import CustomerLoginForm, CustomerSignupForm, EmailForm
@@ -36,10 +37,11 @@ def _send_verification(request, user):
         body=render_to_string("emails/account_verification.txt", context),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[user.email],
+        connection=account_mail_connection(),
     )
     email.encoding = "utf-8"
     email.attach_alternative(render_to_string("emails/account_verification.html", context), "text/html")
-    email.send(fail_silently=True)
+    email.send()
 
 
 

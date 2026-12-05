@@ -5,8 +5,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
 
 from core.form_rendering import StorefrontFormMixin
+from core.mail import account_mail_connection
 from core.turnstile import TurnstileFormMixin
 from orders.models import Customer, CustomerAddress, DeliveryZone
 
@@ -74,6 +77,14 @@ class CustomerPasswordResetForm(TurnstileFormMixin, StorefrontFormMixin, Passwor
             customer_profiles__isnull=False,
         ).distinct()
         return (user for user in users if user.has_usable_password())
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email, html_email_template_name=None):
+        """Same message as Django's, recorded for the worker instead of sent during the request."""
+        subject = "".join(render_to_string(subject_template_name, context).splitlines())
+        message = EmailMultiAlternatives(subject, render_to_string(email_template_name, context), from_email, [to_email], connection=account_mail_connection())
+        if html_email_template_name:
+            message.attach_alternative(render_to_string(html_email_template_name, context), "text/html")
+        message.send()
 
 
 class CustomerSetPasswordForm(StorefrontFormMixin, SetPasswordForm):
