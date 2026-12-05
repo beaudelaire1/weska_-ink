@@ -30,8 +30,6 @@ et les sauvegardes chiffrées tournent dans des conteneurs séparés.
    - **Préparation et Coolify** : `deploy/bootstrap-server.sh` (mises à jour automatiques, SSH
      par clé, fail2ban, pare-feu, échange de 2 Go) :
      `curl -fsSLO https://raw.githubusercontent.com/beaudelaire1/weska_-ink/main/deploy/bootstrap-server.sh && sudo bash bootstrap-server.sh`
-     (tant que la branche `v1-production-readiness` n'est pas fusionnée, remplace `main` par
-     son nom dans l'adresse).
    - **E-mails sortants** : netcup bloque par défaut les e-mails sortants des nouveaux
      serveurs. Le site envoie par `smtp.hostinger.com` (port 465) : vérifie l'envoi après la
      mise en ligne (`python manage.py send_notification_preview`). Pour lever le blocage :
@@ -151,7 +149,7 @@ message clair (rien ne passe sans vérification).
 
 ## 3. Créer la ressource dans Coolify
 
-1. *New Resource* > dépôt GitHub `beaudelaire1/weska_-ink` (via la GitHub App Coolify), branche `main`.
+1. *New Resource* > dépôt GitHub `beaudelaire1/weska_-ink` (via la GitHub App Coolify), branche `main`, *Auto deploy* sur « Deploy on push » : chaque commit fusionné dans `main` est mis en ligne.
 2. *Build Pack* : **Docker Compose**, fichier `/docker-compose.coolify.yml`.
 3. Domaines : service `web` → `https://weska-ink.fr`, service `media` →
    `https://media.weska-ink.fr:8080`. Le `:8080` indique à Coolify le port interne du serveur
