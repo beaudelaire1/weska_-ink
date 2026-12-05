@@ -23,6 +23,7 @@
         <p class="bo-eyebrow">{% icon "lock" %}<span>Accès réservé à l'équipe</span></p>
         <h1>Connexion</h1>
         <p>Catalogue, commandes, stocks et factures.</p>
+        {% if request.GET.expiree %}<div class="bo-messages"><div class="bo-alert tone-warning" role="status">{% icon "clock" %}<div><p>Tu as été déconnecté après {{ idle_minutes }} minute{{ idle_minutes|pluralize }} sans activité, pour protéger la boutique. Reconnecte-toi pour reprendre.</p></div></div></div>{% endif %}
         <form method="post" class="bo-form" novalidate>
           {% csrf_token %}
           {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}

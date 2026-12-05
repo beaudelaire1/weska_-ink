@@ -1,11 +1,14 @@
 from django.urls import path
 
+from core.idle import session_status
+
 from . import views, views_catalog_io, views_messages, views_sales, views_settings
 
 app_name = "backoffice"
 urlpatterns = [
     path("connexion/", views.staff_login, name="login"),
     path("deconnexion/", views.sign_out, name="logout"),
+    path("session/", session_status, name="session"),
     path("", views.dashboard, name="dashboard"),
     path("notifications/", views.notification_list, name="notifications"),
     path("messages/", views_messages.contact_message_list, name="contact_messages"),

@@ -247,6 +247,14 @@ base principale (`restore.sh db <horodatage>`), puis redémarre.
 **Teste une restauration chaque trimestre** (dans `weska_restore`) et note la date : une
 sauvegarde jamais restaurée n'est pas une sauvegarde.
 
+## Déconnexion automatique de l'équipe
+
+Les comptes de l'équipe (gestion, caisse, stock, administration technique) sont déconnectés
+après **15 minutes sans activité**. L'échéance est tenue par le serveur et repart à chaque
+page ou action ; une minute avant, une fenêtre propose « Rester connecté ». Les comptes
+clients ne sont pas concernés (leur panier et leur paiement ne sont jamais interrompus).
+Pour changer la durée : `WESKA_STAFF_IDLE_TIMEOUT_SECONDS` (en secondes, `0` désactive).
+
 ## E-mail (Hostinger)
 
 Le site envoie depuis la boîte Hostinger `contact@weska-ink.fr`, par `smtp.hostinger.com`

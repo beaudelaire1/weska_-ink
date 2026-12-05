@@ -16,6 +16,7 @@ x-app-environment: &app-environment
   # Cloudflare, then Coolify's Traefik. Set to 1 if the domain is not proxied by Cloudflare.
   WESKA_TRUSTED_PROXY_COUNT: ${WESKA_TRUSTED_PROXY_COUNT:-2}
   WESKA_EMAIL_DELIVERY: worker
+  WESKA_STAFF_IDLE_TIMEOUT_SECONDS: ${WESKA_STAFF_IDLE_TIMEOUT_SECONDS:-900}
   WESKA_MONITOR_BACKUPS: "True"
   WESKA_HEALTH_TOKEN: ${SERVICE_PASSWORD_HEALTHTOKEN}
   WESKA_ADMIN_USERNAME: ${WESKA_ADMIN_USERNAME:-weska}
