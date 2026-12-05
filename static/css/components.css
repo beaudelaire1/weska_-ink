@@ -619,11 +619,17 @@ body::after {
   .primary-nav-menu { position: static; flex-basis: 100%; min-width: 0; margin: 0 0 14px; padding: 4px; box-shadow: none; background: rgb(255 255 255 / .5) }
   .primary-nav-mobile-only { display: flex }
   .hero { grid-template-columns: 1fr; min-height: 0; gap: 40px }
-  .hero-showcase { height: clamp(340px, 88vw, 500px) }
+  /* Sur une colonne, l'éventail se dimensionne sur sa propre largeur (carré, 520 px au plus) :
+     les cartes finissent toujours vers 84 % de la hauteur, et le badge passe en pastille
+     horizontale centrée dans la bande libre du bas, sans jamais recouvrir une carte. */
+  .hero-showcase { width: 100%; max-width: 520px; height: auto; aspect-ratio: 1; margin-inline: auto }
   .hero { padding-top: 36px; gap: 28px }
   .hero-trust { margin-top: 24px }
-  .hero-badge { padding: 10px 14px }
-  .hero-badge strong { font-size: 28px }
+  .hero-badge {
+    top: auto; right: auto; bottom: 0; left: 50%; transform: translateX(-50%);
+    grid-auto-flow: column; align-items: baseline; gap: 8px; padding: 8px 16px; border-radius: var(--radius-pill); white-space: nowrap;
+  }
+  .hero-badge strong { font-size: 24px }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .footer-brand { grid-column: 1 / -1 }
 }

@@ -105,6 +105,26 @@ class BrowserTests(StaticLiveServerTestCase):
         expect(page.get_by_role("dialog")).to_be_visible()
         expect(page.locator("[data-cart-count]")).to_have_text("1")
 
+    def test_hero_badge_never_covers_the_cards(self):
+        # Le badge « N motifs disponibles » recouvrait la carte centrale sur téléphone.
+        for index in range(2):
+            make_product(name=f"Motif {index}")
+        overlap = """() => {
+            const badge = document.querySelector('.hero-badge').getBoundingClientRect();
+            return [...document.querySelectorAll('.hero-card')].map(card => {
+                const box = card.getBoundingClientRect();
+                const width = Math.min(badge.right, box.right) - Math.max(badge.left, box.left);
+                const height = Math.min(badge.bottom, box.bottom) - Math.max(badge.top, box.top);
+                return Math.max(0, width) * Math.max(0, height);
+            });
+        }"""
+        for width in (320, 390, 412, 768):
+            with self.subTest(width=width):
+                page = self.page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+                page.goto(self.live_server_url + "/")
+                self.assertEqual(page.locator(".hero-card").count(), 3)
+                self.assertEqual(page.evaluate(overlap), [0, 0, 0])
+
     def test_product_cards_appear_on_scroll_and_stay_visible_without_motion(self):
         for index in range(12):
             make_product(name=f"Motif {index}")
