@@ -1,4 +1,21 @@
-{% extends "customer_portal/base.html" %}
-{% load money %}
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
 {% block title %}Mes commandes · WESKA INK{% endblock %}
-{% block content %}<section class="customer-dashboard"><div class="customer-welcome"><span class="eyebrow">ESPACE CLIENT</span><h1>Bonjour{% if request.user.first_name %} {{ request.user.first_name }}{% endif %}<em>.</em></h1><p>Voici tes commandes WESKA INK et leur statut.</p></div><div class="customer-layout"><aside class="customer-menu"><a class="is-active" href="{% url 'customer_portal:orders' %}">Mes commandes</a><form method="post" action="{% url 'customer_portal:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form></aside><div class="customer-orders">{% for order in orders %}<article class="customer-order"><div class="customer-order-head"><div><span class="eyebrow">{{ order.get_channel_display|upper }} · {{ order.created_at|date:"d/m/Y" }}</span><h2>{{ order.number }}</h2></div><span class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</span></div><div class="customer-order-foot"><span>{{ order.items.count }} article{{ order.items.count|pluralize }} · {{ order.get_fulfillment_display }}</span><strong>{{ order.total_cents|money }}</strong><a href="{% url 'customer_portal:order_detail' order.number %}">Voir le détail ↗</a></div></article>{% empty %}<div class="customer-empty"><span>✳</span><h2>Ton histoire commence ici.</h2><p>Les commandes liées à cette adresse apparaîtront ici après ton premier achat.</p><a class="button button-dark" href="{% url 'catalog:list' %}">Découvrir la boutique</a></div>{% endfor %}{% if page_obj.paginator.num_pages > 1 %}<nav class="customer-pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}</nav>{% endif %}</div></div></section>{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Mes commandes" ornament="package" lede="Suis chaque étape, retrouve tes factures et recommande en un geste." %}
+<nav class="account-tabs" aria-label="Filtrer les commandes">
+  {% for key, label, count in tabs %}<a href="{% if key %}?filtre={{ key }}{% else %}{% url 'customer_portal:orders' %}{% endif %}"{% if active_filter == key %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+</nav>
+{% if orders %}
+<div class="order-cards">{% for order in orders %}{% include "customer_portal/partials/order_card.html" %}{% endfor %}</div>
+{% if page_obj.has_other_pages %}<nav class="account-pagination" aria-label="Pages">
+  {% if page_obj.has_previous %}<a class="button button-outline" href="?{% if active_filter %}filtre={{ active_filter }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% icon "arrow-left" %}<span>Plus récentes</span></a>{% endif %}
+  <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="button button-outline" href="?{% if active_filter %}filtre={{ active_filter }}&amp;{% endif %}page={{ page_obj.next_page_number }}"><span>Plus anciennes</span>{% icon "arrow-right" %}</a>{% endif %}
+</nav>{% endif %}
+{% elif active_filter %}
+{% url 'customer_portal:orders' as all_url %}{% include "customer_portal/partials/empty.html" with icon="funnel" title="Aucune commande dans cette catégorie" text="Les autres onglets regroupent le reste de tes commandes." action_url=all_url action_label="Voir toutes mes commandes" %}
+{% else %}
+{% url 'catalog:list' as shop_url %}{% include "customer_portal/partials/empty.html" with icon="shopping-bag" script="Ton histoire commence ici" title="Pas encore de commande" text="Tes commandes, leur suivi et tes factures apparaîtront ici après ton premier achat." action_url=shop_url action_label="Découvrir la boutique" %}
+{% endif %}
+{% endblock %}

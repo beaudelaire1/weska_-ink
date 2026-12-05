@@ -1,0 +1,16 @@
+{% load money %}
+<ul class="summary-lines">
+  {% for item in order.items.all %}
+  <li class="summary-line">
+    <span class="summary-thumb">{% include "orders/partials/thumb.html" with product=item.product %}<b>{{ item.quantity }}</b></span>
+    <span class="summary-name">{{ item.product_name }}<small>{{ item.unit_price_cents|money }} l'unité</small></span>
+    <span class="summary-price">{{ item.line_total_cents|money }}</span>
+  </li>
+  {% endfor %}
+</ul>
+<dl class="summary-totals">
+  <div><dt>Sous-total</dt><dd>{{ order.subtotal_cents|money }}</dd></div>
+  {% if order.discount_cents %}<div><dt>Code {{ order.promo_code_label|default:"promo" }}</dt><dd>−{{ order.discount_cents|money }}</dd></div>{% endif %}
+  <div><dt>{% if order.fulfillment == 'PICKUP' %}Retrait{% else %}Livraison · {{ order.delivery_zone_name }}{% endif %}</dt><dd>{% if order.shipping_cents %}{{ order.shipping_cents|money }}{% else %}Gratuit{% endif %}</dd></div>
+  <div class="summary-grand"><dt>Total TTC</dt><dd>{{ order.total_cents|money }}</dd></div>
+</dl>

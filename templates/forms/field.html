@@ -1,0 +1,10 @@
+{% load icons %}{% with widget=field.widget_type %}<div class="form-field form-field-{{ widget }}{% if field.errors %} has-error{% endif %}">
+  {% if widget == "checkbox" %}
+  <label class="form-check" for="{{ field.auto_id }}">{{ field }}<span class="form-check-box" aria-hidden="true">{% icon "check" %}</span><span>{{ field.label }}</span></label>
+  {% else %}
+  {% if field.label %}<label class="form-label" for="{{ field.auto_id }}">{{ field.label }}{% if not field.field.required and not field.field.conditionally_required %} <span class="form-optional">facultatif</span>{% endif %}</label>{% endif %}
+  <div class="form-control">{{ field }}</div>
+  {% endif %}
+  {% if field.help_text %}<small class="form-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</small>{% endif %}
+  {% for error in field.errors %}<small class="form-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}
+</div>{% endwith %}

@@ -2,10 +2,12 @@ from decimal import Decimal
 
 from django import forms
 
+from core.form_rendering import BackofficeFormMixin
+
 from .models import Invoice, InvoiceSettings
 
 
-class InvoiceSettingsForm(forms.ModelForm):
+class InvoiceSettingsForm(BackofficeFormMixin, forms.ModelForm):
     class Meta:
         model = InvoiceSettings
         fields = (
@@ -58,7 +60,7 @@ class InvoiceSettingsForm(forms.ModelForm):
         return cleaned
 
 
-class InvoiceDraftForm(forms.ModelForm):
+class InvoiceDraftForm(BackofficeFormMixin, forms.ModelForm):
     class Meta:
         model = Invoice
         fields = ("buyer_type", "buyer_name", "buyer_address", "buyer_identifier", "shipping_tax_rate")
@@ -85,6 +87,6 @@ class InvoiceDraftForm(forms.ModelForm):
         return cleaned
 
 
-class CreditNoteForm(forms.Form):
+class CreditNoteForm(BackofficeFormMixin, forms.Form):
     amount_euros = forms.DecimalField(label="Montant de l'avoir TTC (€)", min_value=Decimal("0.01"), max_digits=9, decimal_places=2, widget=forms.NumberInput(attrs={"step": "0.01"}))
     reason = forms.CharField(label="Motif", max_length=255, widget=forms.TextInput(attrs={"placeholder": "Ex. Retour partiel"}))

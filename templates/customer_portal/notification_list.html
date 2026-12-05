@@ -1,15 +1,25 @@
-{% extends "customer_portal/base.html" %}
-{% block title %}Notifications · Mon compte WESKA INK{% endblock %}
-{% block content %}
-<section class="customer-dashboard customer-notification-page">
-  <a class="account-back" href="{% url 'customer_portal:orders' %}">← Mes commandes</a>
-  <div class="customer-welcome"><span class="eyebrow">ESPACE CLIENT</span><h1>Notifications<em>.</em></h1><p>Le suivi de tes commandes et de tes documents WESKA INK.</p></div>
-  {% if unread_count %}<form method="post" class="customer-notification-toolbar">{% csrf_token %}<input type="hidden" name="action" value="read_all"><button class="button button-outline" type="submit">Tout marquer comme lu</button></form>{% endif %}
-  <div class="customer-notification-list">{% for notification in notifications %}<article class="customer-order customer-notification-card{% if not notification.read_at %} is-unread{% endif %}"><div class="customer-notification-meta"><span class="eyebrow">{{ notification.get_kind_display|upper }}</span><time>{{ notification.created_at|date:"d/m/Y · H:i" }}</time></div><h2>{{ notification.title }}</h2><p>{{ notification.message }}</p>{% if notification.order %}<small>Commande {{ notification.order.number }}</small>{% endif %}<div class="customer-notification-actions">{% if notification.target_path %}<a href="{{ notification.target_path }}">Consulter ↗</a>{% endif %}{% if not notification.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><input type="hidden" name="notification" value="{{ notification.pk }}"><button type="submit">Marquer comme lue</button></form>{% endif %}</div></article>{% empty %}<div class="customer-empty"><span>✳</span><h2>Pas de nouvelle notification.</h2><p>Nous t'écrirons ici lorsque le statut de ta commande ou tes documents évolueront.</p><a class="button button-dark" href="{% url 'customer_portal:orders' %}">Voir mes commandes</a></div>{% endfor %}</div>
-  {% if page_obj.has_other_pages %}<nav class="customer-notification-pagination" aria-label="Pages de notifications">
-    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Plus récentes</a>{% endif %}
-    <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Plus anciennes →</a>{% endif %}
-  </nav>{% endif %}
-</section>
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}Notifications · WESKA INK{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Notifications" ornament="bell" lede="Chaque étape de tes commandes et tes nouveaux documents." %}
+{% if unread_count %}<form method="post" class="account-toolbar">{% csrf_token %}<input type="hidden" name="action" value="read_all"><span>{{ unread_count }} non lue{{ unread_count|pluralize }}</span><button class="button button-outline" type="submit">{% icon "check" %}<span>Tout marquer comme lu</span></button></form>{% endif %}
+{% if notifications %}
+<ul class="notice-list">{% for notification in notifications %}<li class="notice-card glass-panel{% if not notification.read_at %} is-unread{% endif %}">
+  <span class="notice-icon" aria-hidden="true">{% if notification.kind == "ORDER_CANCELLED" %}{% icon "circle-x" %}{% elif notification.kind == "DELIVERY_UPDATED" %}{% icon "truck" %}{% elif "INVOICE" in notification.kind or "CREDIT" in notification.kind %}{% icon "file-text" %}{% else %}{% icon "package" %}{% endif %}</span>
+  <div class="notice-body">
+    <p class="notice-meta">{% if not notification.read_at %}<span class="notice-dot">Nouveau</span>{% endif %}<time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:"j F Y · H:i" }}</time></p>
+    <h2>{{ notification.title }}</h2>
+    <p>{{ notification.message }}</p>
+    <div class="notice-actions">{% if notification.target_path %}<a class="account-link" href="{{ notification.target_path }}">Consulter</a>{% endif %}{% if not notification.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="account-link" type="submit">Marquer comme lue</button></form>{% endif %}</div>
+  </div>
+</li>{% endfor %}</ul>
+{% if page_obj.has_other_pages %}<nav class="account-pagination" aria-label="Pages de notifications">
+  {% if page_obj.has_previous %}<a class="button button-outline" href="?page={{ page_obj.previous_page_number }}">{% icon "arrow-left" %}<span>Plus récentes</span></a>{% endif %}
+  <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="button button-outline" href="?page={{ page_obj.next_page_number }}"><span>Plus anciennes</span>{% icon "arrow-right" %}</a>{% endif %}
+</nav>{% endif %}
+{% else %}
+{% url 'customer_portal:orders' as orders_url %}{% include "customer_portal/partials/empty.html" with icon="bell" title="Aucune notification" text="Nous te préviendrons ici à chaque étape de tes commandes." action_url=orders_url action_label="Voir mes commandes" %}
+{% endif %}
 {% endblock %}

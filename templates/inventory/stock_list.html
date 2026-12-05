@@ -1,18 +1,70 @@
 {% extends "backoffice/base.html" %}
-{% block title %}Stocks · Espace de gestion{% endblock %}
+{% load icons %}
+{% block title %}Stocks{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Stocks</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-stock-page">
-  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">INVENTAIRE</span><h1>Stocks<em>.</em></h1><p>Quantités disponibles, alertes et historique des opérations.</p></div>{% if can_adjust_stock %}<a class="bo-button bo-button-dark" href="#stock-movement">＋ Enregistrer une entrée</a>{% endif %}</div>
-  {% if low_stock %}<div class="bo-stock-alert"><span>!</span><div><b>{{ low_stock|length }} référence{{ low_stock|length|pluralize }} à réapprovisionner</b><small>Le stock disponible a atteint le seuil défini sur ces produits.</small></div><a href="?low=1">Afficher les alertes ↗</a></div>{% endif %}
-
-  <section class="bo-card bo-table-card">
-    <form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Nom du produit ou référence SKU"></label><button class="bo-button bo-button-light" type="submit">Rechercher</button>{% if low_only %}<input type="hidden" name="low" value="1"><a class="bo-reset-link" href="{% url 'inventory:list' %}">Tout l'inventaire</a>{% else %}<a class="bo-reset-link" href="?low=1">Alertes uniquement</a>{% endif %}<span class="bo-result-count">{{ stock_items|length }} référence{{ stock_items|length|pluralize }}</span></form>
-    <div class="bo-table-wrap"><table class="bo-table bo-stock-table"><thead><tr><th>PRODUIT</th><th>STOCK PHYSIQUE</th><th>RÉSERVÉ</th><th>DISPONIBLE</th><th>SEUIL D'ALERTE</th></tr></thead><tbody>{% for stock in stock_items %}<tr><td><div class="bo-product-cell">{% if stock.product.image %}<img src="{{ stock.product.image.url }}" alt="" loading="lazy">{% else %}<span class="bo-product-placeholder">◇</span>{% endif %}<span><b>{{ stock.product.name }}</b><small>{{ stock.product.sku }} · {{ stock.product.collection.name|default:"Sans collection" }}</small></span></div></td><td>{{ stock.quantity_on_hand }}</td><td>{{ stock.quantity_reserved }}</td><td><span class="bo-stock-badge{% if stock.available <= stock.alert_threshold %} is-low{% endif %}">{{ stock.available }} unité{{ stock.available|pluralize }}</span></td><td>{% if can_change_threshold %}<form method="post" action="{% url 'inventory:threshold' %}" class="bo-threshold-form">{% csrf_token %}<input type="hidden" name="stock" value="{{ stock.pk }}"><input type="number" name="threshold" value="{{ stock.alert_threshold }}" min="0" step="1" aria-label="Seuil d'alerte {{ stock.product.name }}"><button type="submit" aria-label="Enregistrer le seuil">✓</button></form>{% else %}{{ stock.alert_threshold }}{% endif %}</td></tr>{% empty %}<tr><td colspan="5"><div class="bo-empty"><span>▤</span><b>Aucun stock ne correspond</b><small>{% if low_only %}Aucune référence n'est sous son seuil d'alerte.{% else %}Les stocks des nouveaux produits apparaîtront ici.{% endif %}</small></div></td></tr>{% endfor %}</tbody></table></div>
-  </section>
-
-  <div class="bo-stock-tools">
-    {% if can_adjust_stock %}<section id="stock-movement" class="bo-card bo-movement-form-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">ENTRÉE / CORRECTION</span><h2>Enregistrer un mouvement</h2></div></div><p class="bo-form-intro">Chaque opération est datée et rattachée à ton compte utilisateur.</p><form method="post" action="{% url 'inventory:movement' %}" class="bo-stock-movement-form">{% csrf_token %}<label>Produit<select name="product" required>{% for product in products %}<option value="{{ product.pk }}">{{ product.name }} · {{ product.sku }}</option>{% endfor %}</select></label><label>Opération<select name="movement_type"><option value="RECEIPT">Réception fournisseur (+)</option><option value="ADJUSTMENT">Correction d'inventaire (±)</option><option value="RETURN">Retour client (+)</option></select></label><label>Variation<input name="quantity" type="number" step="1" required placeholder="Ex. 12 ou -1"></label><label>Motif<input name="reason" maxlength="240" required placeholder="Ex. Réception fournisseur"></label><button class="bo-button bo-button-dark" type="submit">Enregistrer le mouvement <span>↗</span></button></form></section>{% endif %}
-    <section class="bo-card bo-history-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">TRAÇABILITÉ</span><h2>Derniers mouvements</h2></div></div><div class="bo-history-list">{% for movement in movements %}<div class="bo-history-row"><span class="bo-history-mark{% if movement.quantity_delta < 0 %} is-out{% endif %}">{% if movement.quantity_delta < 0 %}−{% else %}+{% endif %}</span><span><b>{{ movement.stock_item.product.name }}</b><small>{{ movement.get_movement_type_display }} · {{ movement.created_at|date:"d/m/Y H:i" }}{% if movement.actor %} · {{ movement.actor.get_short_name|default:movement.actor.username }}{% endif %}</small></span><strong class="{% if movement.quantity_delta < 0 %}is-out{% endif %}">{{ movement.quantity_delta|stringformat:"+d" }}</strong></div>{% empty %}<div class="bo-empty bo-empty-inline"><span>◷</span><b>Aucun mouvement enregistré</b><small>Ajoute une réception ou une correction pour commencer le suivi.</small></div>{% endfor %}</div></section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "boxes" %}<span>Catalogue</span></p>
+    <h1>Stocks<em>.</em></h1>
+    <p class="bo-head-lead">Quantités en réserve, articles réservés par des paiements en cours et seuils d'alerte.</p>
   </div>
+  {% if can_adjust_stock %}<div class="bo-head-actions"><a class="bo-btn bo-btn-primary" href="#mouvement">{% icon "plus" %}<span>Enregistrer un mouvement</span></a></div>{% endif %}
+</header>
+
+{% if low_stock and not low_only %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "triangle-alert" %}<div><strong>{{ low_stock|length }} référence{{ low_stock|length|pluralize }} à réapprovisionner</strong><p>Le stock disponible a atteint le seuil d'alerte.</p></div><a class="bo-btn bo-btn-secondary bo-btn-sm bo-alert-action" href="?low=1">Afficher</a></div>{% endif %}
+
+<section class="bo-card" aria-label="Inventaire">
+  <nav class="bo-tabs" aria-label="Filtrer l'inventaire">
+    <a href="?{% if query %}q={{ query|urlencode }}{% endif %}"{% if not low_only %} aria-current="page"{% endif %}>Tout l'inventaire</a>
+    <a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}low=1"{% if low_only %} aria-current="page"{% endif %}>Stock bas<b>{{ low_stock|length }}</b></a>
+  </nav>
+  <form class="bo-toolbar" method="get" role="search">
+    {% if low_only %}<input type="hidden" name="low" value="1">{% endif %}
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher un produit</span><input type="search" name="q" value="{{ query }}" placeholder="Nom du produit ou référence"></label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "search" %}<span>Rechercher</span></button>
+      {% if query or low_only %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'inventory:list' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ stock_items|length }} référence{{ stock_items|length|pluralize }}</span>
+    </div>
+  </form>
+  {% if stock_items %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+    <thead><tr><th scope="col">Produit</th><th scope="col" class="is-num">En réserve</th><th scope="col" class="is-num">Réservé</th><th scope="col" class="is-num">Disponible</th><th scope="col">Alerte à partir de</th></tr></thead>
+    <tbody>{% for stock in stock_items %}<tr>
+      <td class="is-primary"><span class="bo-cell-media"><span class="bo-thumb">{% if stock.product.image %}<img src="{{ stock.product.image.url }}" alt="" loading="lazy" width="44" height="44">{% else %}{{ stock.product.name|slice:":1" }}{% endif %}</span><span>{% if perms.catalog.change_product %}<a class="bo-row-link" href="{% url 'backoffice:product_update' stock.product.pk %}">{{ stock.product.name }}</a>{% else %}<strong>{{ stock.product.name }}</strong>{% endif %}<small><span class="bo-mono">{{ stock.product.sku }}</span> · {{ stock.product.collection.name|default:"Sans collection" }}</small></span></span></td>
+      <td data-label="En réserve" class="is-num">{{ stock.quantity_on_hand }}</td>
+      <td data-label="Réservé" class="is-num">{{ stock.quantity_reserved }}</td>
+      <td data-label="Disponible" class="is-num">{% if stock.available <= stock.alert_threshold %}<span class="bo-badge tone-{% if stock.available <= 0 %}danger{% else %}attention{% endif %}">{{ stock.available }}</span>{% else %}<strong>{{ stock.available }}</strong>{% endif %}</td>
+      <td data-label="Alerte">{% if can_change_threshold %}<form method="post" action="{% url 'inventory:threshold' %}" class="bo-inline-form bo-threshold">{% csrf_token %}<input type="hidden" name="stock" value="{{ stock.pk }}"><span class="bo-field"><input type="number" name="threshold" value="{{ stock.alert_threshold }}" min="0" step="1" inputmode="numeric" aria-label="Seuil d'alerte pour {{ stock.product.name }}"></span><button class="bo-icon-button" type="submit" title="Enregistrer le seuil">{% icon "check" %}<span class="visually-hidden">Enregistrer le seuil de {{ stock.product.name }}</span></button></form>{% else %}{{ stock.alert_threshold }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% elif low_only %}{% include "backoffice/partials/empty.html" with icon="circle-check" title="Aucun stock bas" text="Aucune référence n'a atteint son seuil d'alerte." %}
+  {% else %}{% include "backoffice/partials/empty.html" with icon="boxes" title="Aucun stock" text="Les stocks des produits apparaîtront ici dès leur création." %}{% endif %}
 </section>
+
+<div class="bo-grid-2 bo-section-gap">
+  {% if can_adjust_stock %}
+  <section class="bo-card" id="mouvement" aria-labelledby="titre-mouvement">
+    <div class="bo-card-head"><div><h2 id="titre-mouvement">Enregistrer un mouvement</h2><p>Chaque opération est datée et rattachée à ton compte.</p></div></div>
+    <form method="post" action="{% url 'inventory:movement' %}" class="bo-card-body bo-form">{% csrf_token %}
+      <div class="bo-fields">
+        <div class="bo-field is-wide"><label class="bo-label" for="mvt-product">Produit</label><select id="mvt-product" name="product" required>{% for product in products %}<option value="{{ product.pk }}">{{ product.name }} · {{ product.sku }}</option>{% endfor %}</select></div>
+        <div class="bo-field"><label class="bo-label" for="mvt-type">Opération</label><select id="mvt-type" name="movement_type"><option value="RECEIPT">Réception fournisseur (+)</option><option value="RETURN">Retour client (+)</option><option value="ADJUSTMENT">Correction d'inventaire (+ ou −)</option></select></div>
+        <div class="bo-field"><label class="bo-label" for="mvt-qty">Quantité</label><input id="mvt-qty" name="quantity" type="number" step="1" required placeholder="12, ou -1 pour une correction" aria-describedby="mvt-qty-help"><small class="bo-help" id="mvt-qty-help">Négative uniquement pour une correction d'inventaire.</small></div>
+        <div class="bo-field is-wide"><label class="bo-label" for="mvt-reason">Motif</label><input id="mvt-reason" name="reason" maxlength="240" required placeholder="Ex. Réception de la commande fournisseur du 3 décembre"></div>
+      </div>
+      <button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>Enregistrer le mouvement</span></button>
+    </form>
+  </section>
+  {% endif %}
+  <section class="bo-card" aria-labelledby="titre-historique">
+    <div class="bo-card-head"><h2 id="titre-historique">Derniers mouvements</h2></div>
+    {% if movements %}<ul class="bo-list">{% for movement in movements %}<li><div class="bo-list-row">
+      <span class="bo-list-icon{% if movement.quantity_delta < 0 %} is-out{% endif %}">{% if movement.quantity_delta < 0 %}{% icon "arrow-up" %}{% else %}{% icon "arrow-down" %}{% endif %}</span>
+      <span><strong>{{ movement.stock_item.product.name }}</strong><span class="bo-sub">{{ movement.get_movement_type_display }} · {{ movement.created_at|date:"j M, H:i" }}{% if movement.actor %} · {{ movement.actor.get_short_name|default:movement.actor.username }}{% endif %}</span></span>
+      <span class="bo-list-end"><span class="{% if movement.quantity_delta < 0 %}bo-qty-out{% else %}bo-qty-in{% endif %}">{{ movement.quantity_delta|stringformat:"+d" }}</span></span>
+    </div></li>{% endfor %}</ul>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="boxes" title="Aucun mouvement" text="Enregistre une réception ou une correction pour commencer le suivi." %}{% endif %}
+  </section>
+</div>
 {% endblock %}

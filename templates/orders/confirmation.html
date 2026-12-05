@@ -1,4 +1,66 @@
 {% extends "base.html" %}
 {% load money %}
 {% block title %}Commande {{ order.number }} · WESKA INK{% endblock %}
-{% block content %}<section class="confirmation-page"><span class="confirmation-mark">✳</span><span class="eyebrow">MERCI POUR TA CONFIANCE</span><h1>Commande<br><em>{{ order.number }}</em></h1><p>{% if not payment_configured %}Ta commande est enregistrée et le stock est réservé. Le paiement en ligne sera disponible après configuration de Stripe.{% elif order.status == 'PENDING' and payment_started %}La commande est enregistrée. Nous vérifions la confirmation du paiement sécurisé.{% elif order.status == 'PENDING' %}La commande est enregistrée, mais le paiement n'a pas encore été lancé. Contacte WESKA INK avant de refaire la commande.{% else %}Ton paiement est confirmé. WESKA INK prépare la suite.{% endif %}</p><div class="confirmation-card"><div class="confirmation-status"><span class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</span><strong>{{ order.total_cents|money }}</strong></div>{% for item in order.items.all %}<div class="checkout-line"><div><strong>{{ item.quantity }} × {{ item.product_name }}</strong><span>{{ item.sku }}</span></div><b>{{ item.line_total_cents|money }}</b></div>{% endfor %}<div class="checkout-line"><div><strong>Mode de remise</strong><span>{% if order.fulfillment == 'PICKUP' %}Retrait · {{ pickup_instructions }}{% else %}Livraison · {{ order.delivery_zone_name }}{% endif %}</span></div><b>{{ order.shipping_cents|money }}</b></div></div><a class="button button-dark" href="{% url 'catalog:list' %}">Retour à la boutique <span>↗</span></a></section>{% endblock %}
+{% block extra_head %}{% if returning_from_stripe and order.status == 'PENDING' %}<meta http-equiv="refresh" content="4">{% endif %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="shop-page confirmation">
+  {% if can_pay or returning_from_stripe and order.status == 'PENDING' %}{% include "orders/partials/steps.html" with step=3 %}{% endif %}
+  <header class="confirmation-head">
+    {% if order.status == 'PENDING' and returning_from_stripe %}
+      <span class="confirmation-icon is-waiting" aria-hidden="true"></span>
+      <h1>Paiement en cours de vérification</h1>
+      <p>Stripe nous transmet la confirmation. Cette page se met à jour toute seule dans quelques secondes.</p>
+    {% elif can_pay %}
+      <span class="confirmation-icon is-waiting" aria-hidden="true"></span>
+      <h1>Il reste le paiement</h1>
+      <p>Ta commande est enregistrée et ton stock est réservé. Finalise le paiement pour la confirmer.</p>
+      <form method="post" action="{% url 'orders:pay' order.number %}" class="confirmation-pay" data-submit-once>{% csrf_token %}<button class="button button-dark button-lg" type="submit">Payer {{ order.total_cents|money }}</button></form>
+    {% elif order.status == 'PENDING' and not payment_configured %}
+      <span class="confirmation-icon is-done" aria-hidden="true"></span>
+      <h1>Commande enregistrée</h1>
+      <p>Ton stock est réservé. L'équipe WESKA INK te recontacte pour finaliser la commande.</p>
+    {% elif order.status == 'PENDING' %}
+      <span class="confirmation-icon is-off" aria-hidden="true"></span>
+      <h1>Réservation expirée</h1>
+      <p>Le paiement n'a pas été finalisé à temps et le stock a été libéré. Refais ton panier pour commander à nouveau.</p>
+    {% elif order.status == 'CANCELLED' %}
+      <span class="confirmation-icon is-off" aria-hidden="true"></span>
+      <h1>Commande annulée</h1>
+      <p>Cette commande a été annulée. Aucun montant n'a été encaissé, ou il a été remboursé.</p>
+    {% elif order.status == 'REFUNDED' %}
+      <span class="confirmation-icon is-off" aria-hidden="true"></span>
+      <h1>Commande remboursée</h1>
+      <p>Le remboursement a été envoyé sur ta carte. Il apparaît généralement sous quelques jours ouvrés.</p>
+    {% else %}
+      <span class="confirmation-icon is-done" aria-hidden="true"></span>
+      <h1>Merci, c'est confirmé</h1>
+      <p>Paiement reçu, un e-mail de confirmation t'a été envoyé. On te prévient dès que ta commande est {% if order.fulfillment == 'PICKUP' %}prête à être retirée{% else %}en route{% endif %}.</p>
+    {% endif %}
+  </header>
+
+  <section class="confirmation-card" aria-label="Détail de la commande">
+    <div class="confirmation-meta">
+      <div><span>Commande</span><strong class="order-number">{{ order.number }}</strong></div>
+      <div><span>Statut</span><strong><span class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</span></strong></div>
+      <div><span>Remise</span><strong>{% if order.fulfillment == 'PICKUP' %}Retrait{% else %}Livraison · {{ order.delivery_zone_name }}{% endif %}</strong></div>
+    </div>
+    <ul class="summary-lines">
+      {% for item in order.items.all %}
+      <li class="summary-line"><span class="summary-name">{{ item.product_name }}<small>{{ item.quantity }} × {{ item.unit_price_cents|money }}</small></span><span class="summary-price">{{ item.line_total_cents|money }}</span></li>
+      {% endfor %}
+    </ul>
+    <dl class="summary-totals">
+      <div><dt>Sous-total</dt><dd>{{ order.subtotal_cents|money }}</dd></div>
+      {% if order.discount_cents %}<div><dt>Code {{ order.promo_code_label|default:"promo" }}</dt><dd>−{{ order.discount_cents|money }}</dd></div>{% endif %}
+      <div><dt>{% if order.fulfillment == 'PICKUP' %}Retrait{% else %}Livraison{% endif %}</dt><dd>{% if order.shipping_cents %}{{ order.shipping_cents|money }}{% else %}Gratuit{% endif %}</dd></div>
+      <div class="summary-grand"><dt>Total TTC</dt><dd>{{ order.total_cents|money }}</dd></div>
+    </dl>
+    {% if order.fulfillment == 'PICKUP' %}<p class="confirmation-note">{{ pickup_instructions }}</p>{% endif %}
+  </section>
+
+  <div class="confirmation-actions">
+    <a class="button button-outline" href="{% url 'customer_portal:home' %}">Suivre mes commandes</a>
+    <a class="button button-dark" href="{% url 'catalog:list' %}">Retour à la boutique</a>
+  </div>
+</div>
+{% endblock %}

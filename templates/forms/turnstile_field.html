@@ -1,0 +1,6 @@
+{% load icons %}<div class="form-field bo-field is-wide form-turnstile{% if field.errors %} has-error{% endif %}" data-turnstile-field>
+  {{ field }}
+  <small class="form-help turnstile-status" data-turnstile-status role="status" hidden>{% icon "shield-check" %}<span>Vérification anti-robots en cours, ton envoi part dans un instant…</span></small>
+  <noscript><small class="form-help">Active JavaScript pour envoyer ce formulaire : la boutique vérifie ainsi que tu n'es pas un robot.</small></noscript>
+  {% for error in field.errors %}<small class="form-error bo-error" role="alert">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}
+</div>

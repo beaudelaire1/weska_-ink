@@ -1,0 +1,25 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}Réglages{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Réglages</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "settings" %}<span>Réglages</span></p>
+    <h1>Réglages<em>.</em></h1>
+    <p class="bo-head-lead">Livraisons, textes de la boutique, facturation et équipe.</p>
+  </div>
+</header>
+{% for section in sections %}
+<section class="bo-section-gap-b" aria-labelledby="reglages-{{ forloop.counter }}">
+  <h2 class="bo-section-title" id="reglages-{{ forloop.counter }}">{{ section.title }}</h2>
+  <div class="bo-tiles">{% for item in section.items %}<a class="bo-tile" href="{% url item.url %}">
+    <span class="bo-list-icon">{% icon item.icon %}</span>
+    <span><strong>{{ item.title }}</strong><span class="bo-sub">{{ item.text }}</span></span>
+    {% icon "chevron-right" %}
+  </a>{% endfor %}</div>
+</section>
+{% empty %}
+<section class="bo-card">{% include "backoffice/partials/empty.html" with icon="lock" title="Aucun réglage accessible" text="Ton rôle ne donne pas accès aux réglages. Demande à un administrateur si besoin." %}</section>
+{% endfor %}
+{% endblock %}

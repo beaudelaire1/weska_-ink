@@ -1,0 +1,11 @@
+{{ subject }}
+
+{{ message }}
+
+Ce n'est pas toi ? Réinitialise ton mot de passe tout de suite : {{ action_url }}
+Puis écris-nous : {{ contact_url }}
+
+À très vite,
+L'équipe WESKA INK
+
+WESKA INK · Change de style, pas de peau.

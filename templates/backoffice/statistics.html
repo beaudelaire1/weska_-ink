@@ -1,0 +1,56 @@
+{% extends "backoffice/base.html" %}
+{% load money icons %}
+{% block title %}Statistiques{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Statistiques</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "chart-column" %}<span>Pilotage</span></p>
+    <h1>Statistiques<em>.</em></h1>
+    <p class="bo-head-lead">Du {{ start_day|date:"j F Y" }} au {{ today|date:"j F Y" }}. Seules les commandes payées sont comptées.</p>
+  </div>
+  <nav class="bo-segmented" aria-label="Période">{% for value, label in periods.items %}<a href="?periode={{ value }}"{% if value == period %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+</header>
+
+<div class="bo-kpis">
+  <div class="bo-kpi is-dark"><span class="bo-kpi-label">Chiffre d'affaires {% icon "wallet" %}</span><span class="bo-kpi-value">{{ revenue|money }}</span><span class="bo-kpi-note">{% if trend is not None %}<span class="bo-trend {% if trend >= 0 %}is-up{% else %}is-down{% endif %}">{% if trend >= 0 %}+{% endif %}{{ trend }} %</span> par rapport à la période précédente{% else %}Pas de période précédente à comparer{% endif %}</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Commandes payées {% icon "shopping-bag" %}</span><span class="bo-kpi-value">{{ order_count }}</span><span class="bo-kpi-note">en ligne et en caisse</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Panier moyen {% icon "shopping-cart" %}</span><span class="bo-kpi-value">{{ average_basket|money }}</span><span class="bo-kpi-note">par commande payée</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Marge brute {% icon "trending-up" %}</span><span class="bo-kpi-value">{% if margin.rate is not None %}{{ margin.amount|money }}{% else %}—{% endif %}</span><span class="bo-kpi-note">{% if margin.rate is not None %}{{ margin.rate }} % des ventes, avant réductions{% if margin.coverage < 100 %} · coût connu sur {{ margin.coverage }} % des ventes{% endif %}{% else %}Renseigne le coût d'achat des produits{% endif %}</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Nouveaux clients {% icon "user-plus" %}</span><span class="bo-kpi-value">{{ new_customers }}</span><span class="bo-kpi-note">fiches créées sur la période</span></div>
+</div>
+
+<section class="bo-card" aria-labelledby="evolution">
+  <div class="bo-card-head"><div><h2 id="evolution">Évolution des ventes</h2><p>{% if bucket_step == 7 %}Par semaine{% else %}Par jour{% endif %}, en euros TTC.</p></div></div>
+  {% if revenue %}<div class="bo-chart bo-chart-dense" role="list" aria-label="Ventes {% if bucket_step == 7 %}par semaine{% else %}par jour{% endif %}">
+    {% for bucket in buckets %}<div class="bo-chart-col{% if not bucket.value %} is-zero{% endif %}{% if forloop.last %} is-today{% endif %}" role="listitem" style="--h: {{ bucket.height }}%" tabindex="0" aria-label="{% if bucket_step == 7 %}Semaine du {{ bucket.start|date:'j F' }}{% else %}{{ bucket.start|date:'l j F' }}{% endif %} : {{ bucket.value|money }}, {{ bucket.count }} commande{{ bucket.count|pluralize }}"><span class="bo-chart-tip" aria-hidden="true">{{ bucket.value|money }}</span><span class="bo-chart-bar"></span><span class="bo-chart-label" aria-hidden="true">{% if bucket_step == 7 or forloop.first or forloop.last or bucket.start.day == 1 or buckets|length <= 14 %}{{ bucket.start|date:"j/m" }}{% endif %}</span></div>{% endfor %}
+  </div>
+  {% else %}{% include "backoffice/partials/empty.html" with icon="chart-column" title="Pas de vente sur cette période" text="Choisis une période plus longue ou reviens après les premières commandes." %}{% endif %}
+</section>
+
+<div class="bo-grid-main bo-section-gap">
+  <section class="bo-card" aria-labelledby="meilleures-ventes">
+    <div class="bo-card-head"><h2 id="meilleures-ventes">Meilleures ventes</h2></div>
+    {% if top_products %}<div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+      <thead><tr><th scope="col">#</th><th scope="col">Produit</th><th scope="col" class="is-num">Quantité</th><th scope="col" class="is-num">Ventes</th></tr></thead>
+      <tbody>{% for row in top_products %}<tr><td data-label="Rang">{{ forloop.counter }}</td><td class="is-primary"><strong>{{ row.product_name }}</strong><small class="bo-mono">{{ row.sku }}</small></td><td data-label="Quantité" class="is-num">{{ row.units }}</td><td data-label="Ventes" class="is-num"><strong>{{ row.revenue|money }}</strong></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="package" title="Aucun article vendu" %}{% endif %}
+  </section>
+  <div class="bo-stack">
+    <section class="bo-card" aria-labelledby="canaux">
+      <div class="bo-card-head"><h2 id="canaux">Par canal</h2></div>
+      <div class="bo-card-body bo-stack">{% for channel in channels %}<div class="bo-share">
+        <p><strong>{{ channel.label }}</strong><span>{{ channel.revenue|money }} · {{ channel.count }} commande{{ channel.count|pluralize }}</span></p>
+        <div class="bo-meter" role="img" aria-label="{{ channel.share }} % du chiffre d'affaires"><span style="--w: {{ channel.share }}%"></span></div>
+      </div>{% endfor %}</div>
+    </section>
+    <section class="bo-card" aria-labelledby="codes">
+      <div class="bo-card-head"><h2 id="codes">Codes promo</h2>{% if perms.orders.view_promocode %}<a class="bo-link" href="{% url 'backoffice:promotions' %}">Gérer</a>{% endif %}</div>
+      {% if promo_usage %}<ul class="bo-list">{% for promo in promo_usage %}<li><div class="bo-list-row"><span class="bo-list-icon">{% icon "tag" %}</span><span><strong class="bo-mono">{{ promo.promo_code_label }}</strong><span class="bo-sub">{{ promo.count }} commande{{ promo.count|pluralize }}</span></span><span class="bo-list-end">−{{ promo.discount|money }}</span></div></li>{% endfor %}</ul>
+      <div class="bo-card-foot"><span>Total des réductions accordées</span><strong>{{ discount_total|money }}</strong></div>
+      {% else %}{% include "backoffice/partials/empty.html" with icon="percent" title="Aucun code utilisé" %}{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

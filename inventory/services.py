@@ -44,6 +44,56 @@ def reserve_order(order, expires_in_minutes=60):
 
 
 @transaction.atomic
+def extend_order_reservations(order, until):
+    """Keep the stock of a pending order reserved at least until ``until``.
+
+    Returns False when the order no longer holds a complete set of active reservations
+    (released by expiry or cancellation), in which case nothing is changed.
+    """
+    reservations = list(order.reservations.select_for_update().filter(status=StockReservation.Status.ACTIVE))
+    if not reservations or len(reservations) != order.items.count():
+        return False
+    for reservation in reservations:
+        if reservation.expires_at < until:
+            reservation.expires_at = until
+            reservation.save(update_fields=["expires_at"])
+    return True
+
+
+def expire_stale_reservations(now=None):
+    """Cancel pending web orders whose reservation has expired and give their stock back.
+
+    Each order is handled in its own transaction so one failure does not block the others.
+    Returns ``(orders_cancelled, reservations_released)``.
+    """
+    from backoffice.notifications import notify_order_status
+    from orders.models import Order, OrderStatusHistory
+
+    now = now or timezone.now()
+    order_ids = list(
+        StockReservation.objects.filter(status=StockReservation.Status.ACTIVE, expires_at__lte=now, order__status=Order.Status.PENDING)
+        .values_list("order_id", flat=True).distinct()
+    )
+    cancelled = released = 0
+    for order_id in order_ids:
+        with transaction.atomic():
+            order = Order.objects.select_for_update().filter(pk=order_id, status=Order.Status.PENDING).first()
+            if not order:
+                continue
+            # A reservation extended for a fresh payment attempt keeps the order alive.
+            if order.reservations.filter(status=StockReservation.Status.ACTIVE, expires_at__gt=now).exists():
+                continue
+            released += release_order_reservations(order)
+            order.status = Order.Status.CANCELLED
+            order.save(update_fields=["status", "updated_at"])
+            order.payments.filter(status="CREATED").update(status="FAILED")
+            history = OrderStatusHistory.objects.create(order=order, old_status=Order.Status.PENDING, new_status=Order.Status.CANCELLED, note="Réservation de stock expirée.")
+            notify_order_status(order, history)
+            cancelled += 1
+    return cancelled, released
+
+
+@transaction.atomic
 def release_order_reservations(order):
     reservations = list(order.reservations.select_for_update().filter(status=StockReservation.Status.ACTIVE).select_related("product").order_by("product_id"))
     for reservation in reservations:

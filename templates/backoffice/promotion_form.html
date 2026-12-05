@@ -1,0 +1,34 @@
+{% extends "backoffice/base.html" %}
+{% load money icons bo %}
+{% block title %}{% if is_new %}Nouveau code promo{% else %}{{ promo.code }}{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:promotions' %}">Codes promo</a></li><li><span aria-current="page">{% if is_new %}Nouveau code{% else %}{{ promo.code }}{% endif %}</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "percent" %}<span>Code promo</span></p>
+    <h1>{% if is_new %}Nouveau code<em>.</em>{% else %}<span class="bo-mono-title">{{ promo.code }}</span>{% endif %}</h1>
+    {% if not is_new %}<div class="bo-head-meta"><strong>{{ promo.label }}</strong><span>{{ promo.use_count }} utilisation{{ promo.use_count|pluralize }}</span></div>{% else %}<p class="bo-head-lead">La réduction s'applique au montant des articles, hors frais de livraison.</p>{% endif %}
+  </div>
+</header>
+<div class="{% if is_new %}{% else %}bo-grid-main{% endif %}">
+  <form method="post" class="bo-card" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="bo-card-body">{% include "backoffice/forms/non_field_errors.html" %}</div>{% endif %}
+    <section class="bo-form-section" aria-labelledby="sec-code">
+      <div class="bo-form-section-intro"><h2 id="sec-code">Réduction</h2><p>Le code est converti en majuscules. Les clients peuvent le saisir en minuscules.</p></div>
+      <div class="bo-fields">{{ form.code.as_field_group }}{{ form.kind.as_field_group }}{{ form.amount.as_field_group }}{{ form.minimum_euros.as_field_group }}{{ form.description.as_field_group }}</div>
+    </section>
+    <section class="bo-form-section" aria-labelledby="sec-limites">
+      <div class="bo-form-section-intro"><h2 id="sec-limites">Validité</h2><p>Dates à l'heure de Guyane. Les commandes annulées ne comptent pas dans la limite.</p></div>
+      <div class="bo-fields">{{ form.starts_at.as_field_group }}{{ form.ends_at.as_field_group }}{{ form.max_uses.as_field_group }}{{ form.is_active.as_field_group }}</div>
+    </section>
+    <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:promotions' %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>{% if is_new %}Créer le code{% else %}Enregistrer{% endif %}</span></button></div>
+  </form>
+  {% if not is_new %}
+  <section class="bo-card" aria-labelledby="commandes-code">
+    <div class="bo-card-head"><h2 id="commandes-code">Dernières commandes</h2></div>
+    {% if recent_orders %}<ul class="bo-list">{% for order in recent_orders %}<li><a class="bo-list-row" href="{% url 'backoffice:order_detail' order.number %}"><span class="bo-list-icon">{% icon "shopping-bag" %}</span><span><strong>{{ order.customer.full_name|default:order.number }}</strong><span class="bo-sub">{{ order.number }} · {{ order.created_at|date:"j M Y" }}</span></span><span class="bo-list-end">{% badge order.status order.get_status_display %}<span>−{{ order.discount_cents|money }}</span></span></a></li>{% endfor %}</ul>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="shopping-bag" title="Pas encore utilisé" %}{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

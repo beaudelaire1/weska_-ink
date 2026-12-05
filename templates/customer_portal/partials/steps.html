@@ -1,0 +1,6 @@
+{% load icons %}{% if steps %}<ol class="order-steps{% if compact %} is-compact{% endif %}" aria-label="Avancement de la commande">
+  {% for step in steps %}<li class="is-{{ step.state }}"{% if step.state == "current" %} aria-current="step"{% endif %}>
+    <span class="order-step-dot" aria-hidden="true">{% if step.state == "done" %}{% icon "check" %}{% endif %}</span>
+    <span class="order-step-text"><b>{{ step.label }}</b>{% if not compact %}<small>{% if step.date %}{{ step.date|date:"j b · H:i" }}{% elif step.state == "upcoming" %}À venir{% endif %}</small>{% endif %}</span>
+  </li>{% endfor %}
+</ol>{% endif %}

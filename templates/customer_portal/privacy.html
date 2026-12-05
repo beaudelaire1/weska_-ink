@@ -1,0 +1,25 @@
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}Mes données · WESKA INK{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Mes données" ornament="lock" lede="Tu gardes la main sur tes informations : les consulter, les emporter ou les effacer." %}
+<div class="settings-stack">
+  <section class="settings-section glass-panel" aria-labelledby="export">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "download" %}</span><div><h2 id="export">Télécharger mes données</h2><p>Un fichier lisible (JSON) avec tout ce que WESKA INK conserve sur toi.</p></div></div>
+    <ul class="data-list"><li>Compte et coordonnées</li><li>Adresses enregistrées</li><li>Préférences et consentements</li><li>Commandes et leur suivi</li><li>Factures et avoirs</li><li>Notifications</li></ul>
+    <div class="account-form-actions"><a class="button button-dark" href="{% url 'customer_portal:privacy_export' %}">{% icon "download" %}<span>Télécharger le fichier</span></a></div>
+  </section>
+
+  <section class="settings-section settings-danger glass-panel" aria-labelledby="effacement">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "trash-2" %}</span><div><h2 id="effacement">Supprimer mon compte</h2><p>Ton compte, tes coordonnées, tes adresses et tes notifications sont supprimés. Les factures déjà émises restent conservées dix ans, comme l'impose la loi, et tes commandes restent dans la comptabilité sans tes coordonnées.</p></div></div>
+    {% if has_open_order %}<p class="account-notice-inline" role="status">{% icon "clock" %}<span>Une commande est en cours : la suppression sera possible une fois qu'elle sera terminée ou annulée.</span></p>
+    {% else %}<details class="settings-disclosure"{% if open_panel %} open{% endif %}>
+      <summary>{% icon "trash-2" %}<span>Je veux supprimer mon compte</span></summary>
+      <form method="post" class="glass-form" data-submit-once data-confirm="Supprimer définitivement ton compte WESKA INK ?" novalidate>{% csrf_token %}
+        {{ form }}
+        <div class="account-form-actions"><button class="button button-danger" type="submit">{% icon "trash-2" %}<span>Supprimer définitivement</span></button></div>
+      </form>
+    </details>{% endif %}
+  </section>
+</div>
+{% endblock %}

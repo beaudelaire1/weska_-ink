@@ -3,9 +3,14 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 .env
-media/
-staticfiles/
+.env.*
+!.env.example
+*.env
+!*.env.example
+/media/
+/staticfiles/
 outputs/
 .pytest_cache/
 .coverage
 .DS_Store
+node_modules/

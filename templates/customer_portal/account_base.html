@@ -1,0 +1,28 @@
+{% extends "customer_portal/base.html" %}
+{% load icons %}
+{% block body_class %}account-body{% endblock %}
+{% block content %}
+<div class="account glass-stage">
+  <div class="account-shell">
+    <aside class="account-side" aria-label="Mon compte">
+      <div class="account-id">
+        <span class="account-avatar" aria-hidden="true">{{ request.user.first_name|default:request.user.email|first|upper }}</span>
+        <span class="account-id-text"><b>{{ request.user.first_name|default:"Mon compte" }}</b><small>{{ request.user.email }}</small></span>
+      </div>
+      <nav class="account-nav glass-panel" aria-label="Espace client">
+        <a href="{% url 'customer_portal:home' %}"{% if account_active == "home" %} aria-current="page"{% endif %}>{% icon "layout-dashboard" %}<span>Accueil</span></a>
+        <a href="{% url 'customer_portal:orders' %}"{% if account_active == "orders" %} aria-current="page"{% endif %}>{% icon "package" %}<span>Commandes</span></a>
+        <a href="{% url 'customer_portal:addresses' %}"{% if account_active == "addresses" %} aria-current="page"{% endif %}>{% icon "map-pin" %}<span>Adresses</span></a>
+        <a href="{% url 'customer_portal:profile' %}"{% if account_active == "profile" %} aria-current="page"{% endif %}>{% icon "shield-check" %}<span>Profil et sécurité</span></a>
+        <a href="{% url 'customer_portal:preferences' %}"{% if account_active == "preferences" %} aria-current="page"{% endif %}>{% icon "sliders-horizontal" %}<span>Préférences</span></a>
+        <a href="{% url 'customer_portal:notifications' %}"{% if account_active == "notifications" %} aria-current="page"{% endif %}>{% icon "bell" %}<span>Notifications</span>{% if account_unread %}<b class="account-nav-count" aria-label="{{ account_unread }} non lue{{ account_unread|pluralize }}">{{ account_unread }}</b>{% endif %}</a>
+        <a href="{% url 'customer_portal:privacy' %}"{% if account_active == "privacy" %} aria-current="page"{% endif %}>{% icon "lock" %}<span>Mes données</span></a>
+        <form method="post" action="{% url 'customer_portal:logout' %}" class="account-nav-logout">{% csrf_token %}<button type="submit">{% icon "log-out" %}<span>Déconnexion</span></button></form>
+      </nav>
+    </aside>
+    <div class="account-main">
+      {% block account_content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

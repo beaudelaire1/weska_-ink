@@ -1,0 +1,23 @@
+{% load money icons %}{% include "orders/partials/mini_cart.html" with count=cart.count %}
+<div id="cart-drawer-body" hx-swap-oob="innerHTML">
+  <header class="drawer-head">
+    <h2 id="cart-drawer-title">{% if added %}<span class="drawer-check" aria-hidden="true">{% icon "check" %}</span>Ajouté au panier{% else %}Stock maximum atteint{% endif %}</h2>
+    <button type="button" class="drawer-close" data-drawer-close aria-label="Fermer">{% icon "x" %}</button>
+  </header>
+  {% if line %}
+  <div class="drawer-line">
+    <span class="drawer-thumb">{% include "orders/partials/thumb.html" with product=line.product %}</span>
+    <div>
+      <strong>{{ line.product.name }}</strong>
+      <span>{% if line.product.collection %}{{ line.product.collection.name }} · {% endif %}{{ line.unit_price_cents|money }}</span>
+      <span>Quantité dans le panier : {{ line.quantity }}{% if line.at_max %} (maximum disponible){% endif %}</span>
+    </div>
+  </div>
+  {% endif %}
+  <dl class="drawer-total"><dt>Sous-total · {{ cart.count }} article{{ cart.count|pluralize }}</dt><dd>{{ cart.total|money }}</dd></dl>
+  <div class="drawer-actions">
+    <a class="button button-dark button-wide" href="{% url 'orders:checkout' %}">Valider ma commande</a>
+    <a class="button button-outline button-wide" href="{% url 'orders:cart' %}">Voir le panier</a>
+    <button type="button" class="text-button" data-drawer-close>Continuer mes achats</button>
+  </div>
+</div>

@@ -1,5 +1,6 @@
 """Django settings for WESKA INK. Secrets and deploy-specific values come from env."""
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -34,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.sitemaps",
+    "django.forms",
     "axes",
     "django_htmx",
     "backoffice",
@@ -73,6 +75,7 @@ TEMPLATES = [{
             "django.contrib.auth.context_processors.auth",
             "django.contrib.messages.context_processors.messages",
             "core.context_processors.store_context",
+            "backoffice.context_processors.management_counters",
         ],
     },
 }]
@@ -95,6 +98,13 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# Behind a reverse proxy every request comes from the proxy's address. Set the number of
+# trusted proxies in front of the app (1 for Caddy/Traefik, platform-specific otherwise) so
+# axes reads the client address from X-Forwarded-For instead of locking accounts globally.
+WESKA_TRUSTED_PROXY_COUNT = int(os.environ.get("WESKA_TRUSTED_PROXY_COUNT", "0"))
+if WESKA_TRUSTED_PROXY_COUNT:
+    AXES_IPWARE_PROXY_COUNT = WESKA_TRUSTED_PROXY_COUNT
+    AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]
 
 LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "America/Cayenne"
@@ -133,7 +143,9 @@ if AWS_STORAGE_BUCKET_NAME:
             "file_overwrite": False,
         },
     }
-MEDIA_URL = "/media/"
+# Uploaded files. In production they are served by the dedicated "media" service on its own
+# domain (e.g. https://media.example.com/), or by S3 when AWS_STORAGE_BUCKET_NAME is set.
+MEDIA_URL = os.environ.get("WESKA_MEDIA_URL", "/media/").rstrip("/") + "/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -153,15 +165,59 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend")
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+# Default: the Hostinger mailbox contact@weska-ink.fr, implicit TLS on port 465.
+# For STARTTLS on 587 set EMAIL_PORT=587, EMAIL_USE_SSL=False, EMAIL_USE_TLS=True.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.hostinger.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "contact@weska-ink.fr")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
+if EMAIL_USE_SSL and EMAIL_USE_TLS:
+    raise ImproperlyConfigured("EMAIL_USE_SSL (port 465) et EMAIL_USE_TLS (port 587) ne peuvent pas être activés ensemble.")
+# Seconds before an unreachable SMTP server counts as a failure (the worker retries it).
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
 DEFAULT_CHARSET = "utf-8"
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "boutique@weska-ink.fr")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "WESKA INK <contact@weska-ink.fr>")
+SERVER_EMAIL = os.environ.get("SERVER_EMAIL", EMAIL_HOST_USER or "contact@weska-ink.fr")
 WESKA_SITE_URL = os.environ.get("WESKA_SITE_URL", "http://127.0.0.1:8000").rstrip("/")
+# "immediate": send right after the transaction commits (development, no worker).
+# "worker": leave e-mails to the background scheduler (production with the worker service).
+WESKA_EMAIL_DELIVERY = os.environ.get("WESKA_EMAIL_DELIVERY", "immediate").strip().lower()
+if WESKA_EMAIL_DELIVERY not in {"immediate", "worker"}:
+    raise ImproperlyConfigured("WESKA_EMAIL_DELIVERY doit valoir « immediate » ou « worker ».")
+WESKA_JOB_INTERVALS = {
+    "expire_reservations": int(os.environ.get("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", "300")),
+    "send_notification_emails": int(os.environ.get("WESKA_JOB_SEND_EMAILS_SECONDS", "60")),
+    "purge_personal_data": int(os.environ.get("WESKA_JOB_PURGE_SECONDS", str(24 * 3600))),
+    # Run by the separate "backup" container; only monitored here.
+    "backup": int(os.environ.get("WESKA_BACKUP_INTERVAL_SECONDS", str(24 * 3600))),
+}
+# Set to False where backups are handled outside the stack (e.g. a managed database).
+WESKA_MONITOR_BACKUPS = env_bool("WESKA_MONITOR_BACKUPS", not DEBUG)
+WESKA_RELEASE = os.environ.get("WESKA_RELEASE", "dev")
+# Optional shared secret giving monitoring tools the detailed /sante/ report.
+WESKA_HEALTH_TOKEN = os.environ.get("WESKA_HEALTH_TOKEN", "")
 WESKA_ADMIN_EMAILS = [email.strip() for email in os.environ.get("WESKA_ADMIN_EMAILS", "").split(",") if email.strip()]
+
+# Cloudflare Turnstile (bot check on public forms). Empty keys disable it (development, tests).
+# Cloudflare test keys: site 1x00000000000000000000AA / secret 1x0000000000000000000000000000000AA.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+TURNSTILE_TIMEOUT = int(os.environ.get("TURNSTILE_TIMEOUT", "8"))
+# "always": the Cloudflare box is always shown (it ticks itself for most visitors);
+# "interaction-only": hidden unless Cloudflare needs the visitor to click.
+TURNSTILE_APPEARANCE = os.environ.get("TURNSTILE_APPEARANCE", "always").strip().lower()
+if TURNSTILE_APPEARANCE not in {"always", "interaction-only"}:
+    raise ImproperlyConfigured("TURNSTILE_APPEARANCE doit valoir « always » ou « interaction-only ».")
+if bool(TURNSTILE_SITE_KEY) != bool(TURNSTILE_SECRET_KEY):
+    raise ImproperlyConfigured("TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY se renseignent ensemble.")
+if DEBUG:
+    # Development: no bot check. Production keys only work on the domains declared at
+    # Cloudflare, and the server-side check needs Cloudflare reachable from the machine, so on
+    # localhost every protected form (logins included) would be refused. Production (DEBUG
+    # off) keeps the keys from the environment.
+    TURNSTILE_SITE_KEY = TURNSTILE_SECRET_KEY = ""
 
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "")
@@ -169,15 +225,48 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 WESKA_PICKUP_INSTRUCTIONS = os.environ.get("WESKA_PICKUP_INSTRUCTIONS", "Les informations de retrait seront communiquées après validation de la commande.")
 POS_PAYMENT_METHODS = [value.strip().upper() for value in os.environ.get("WESKA_POS_PAYMENT_METHODS", "CASH,CARD").split(",") if value.strip()]
 
+TESTING = sys.argv[1:2] == ["test"]
+LOG_FORMAT = os.environ.get("DJANGO_LOG_FORMAT", "text").strip().lower()
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"standard": {"format": "{levelname} {asctime} {name}: {message}", "style": "{"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
-    "root": {"handlers": ["console"], "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+    "formatters": {
+        "text": {"format": "{levelname} {asctime} {name}: {message}", "style": "{"},
+        "json": {"()": "core.logging.JsonFormatter"},
+    },
+    "handlers": {"console": {
+        "class": "logging.StreamHandler",
+        "formatter": "json" if LOG_FORMAT == "json" else "text",
+        "level": "CRITICAL" if TESTING else "NOTSET",
+    }},
+    "root": {"handlers": ["console"], "level": "CRITICAL" if TESTING else os.environ.get("DJANGO_LOG_LEVEL", "INFO")},
+    "loggers": {"axes": {"level": os.environ.get("AXES_LOG_LEVEL", "WARNING")}},
 }
 
+# Error tracking (Sentry or a compatible service such as GlitchTip). Disabled without a DSN.
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+if SENTRY_DSN and not TESTING:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "production" if not DEBUG else "development"),
+        release=os.environ.get("WESKA_RELEASE") or None,
+        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0")),
+        send_default_pii=False,
+    )
 
 JAZZMIN_SETTINGS = {
-
+    "site_title": "WESKA INK",
+    "site_header": "WESKA INK",
+    "site_brand": "WESKA INK",
+    "welcome_sign": "Administration technique WESKA INK",
+    "copyright": "WESKA INK",
+    "search_model": ["orders.Order", "orders.Customer", "catalog.Product"],
+    "topmenu_links": [
+        {"name": "Espace de gestion", "url": "backoffice:dashboard"},
+        {"name": "Boutique", "url": "home", "new_window": True},
+    ],
+    "show_ui_builder": False,
+    "related_modal_active": True,
 }

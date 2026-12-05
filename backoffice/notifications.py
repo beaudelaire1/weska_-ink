@@ -14,11 +14,16 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from orders.progress import order_steps
+
 from .models import Notification
 
-
 logger = logging.getLogger(__name__)
-MAX_EMAIL_ATTEMPTS = 5
+MAX_EMAIL_ATTEMPTS = 8
+# Délai minimal avant la tentative suivante, selon le nombre de tentatives déjà faites : une panne
+# de messagerie de plusieurs heures (blocage SMTP, maintenance) ne fait pas perdre l'e-mail.
+EMAIL_RETRY_DELAYS = [timedelta(0), timedelta(minutes=2), timedelta(minutes=10), timedelta(minutes=30),
+                      timedelta(hours=1), timedelta(hours=3), timedelta(hours=6), timedelta(hours=12)]
 SENDING_TIMEOUT = timedelta(minutes=10)
 
 
@@ -36,15 +41,6 @@ def _customer_email(order):
     if not order.customer_id:
         return ""
     return order.customer.email or (order.customer.user.email if order.customer.user_id else "")
-
-
-def _site_visual_name(product):
-    """Use the same fallback illustration as the storefront product templates."""
-    if product.pk and product.pk % 3 == 0:
-        return "flash-sun"
-    if product.pk and product.pk % 2 == 0:
-        return "flash-moth"
-    return "flash-rose"
 
 
 def _attach_inline_site_visuals(email, context):
@@ -67,7 +63,7 @@ def _attach_inline_site_visuals(email, context):
         attached.add(image_name)
 
 
-def _create_notification(*, event_key, audience, kind, title, message, target_path, order=None, product=None, recipient_user=None, recipient_email=""):
+def _create_notification(*, event_key, audience, kind, title, message, target_path, order=None, product=None, recipient_user=None, recipient_email="", reply_to=""):
     if recipient_user is None and not recipient_email:
         return None
     identity = f"user:{recipient_user.pk}" if recipient_user else f"email:{recipient_email.strip().casefold()}"
@@ -84,9 +80,12 @@ def _create_notification(*, event_key, audience, kind, title, message, target_pa
             "product": product,
             "recipient_user": recipient_user,
             "recipient_email": recipient_email.strip(),
+            "reply_to": reply_to.strip(),
         },
     )
-    if created and notification.recipient_email:
+    if created and notification.recipient_email and settings.WESKA_EMAIL_DELIVERY == "immediate":
+        # In "worker" mode the background scheduler sends it within a minute, so requests
+        # (checkout, Stripe webhook) never wait on the mail server.
         transaction.on_commit(lambda notification_id=notification.pk: deliver_notification_email(notification_id))
     return notification
 
@@ -114,20 +113,43 @@ def _email_context(notification):
                 "line_total": _money(item.line_total_cents),
                 **image_context,
             })
+    low_stock = notification.kind == Notification.Kind.LOW_STOCK and bool(notification.product_id)
     product_visual = None
-    if not order and notification.product_id:
+    if (not order or low_stock) and notification.product_id:
         product_visual = {
             "name": notification.product.name,
             "sku": notification.product.sku,
             **_product_image_context(notification.product),
         }
+    stock_figures = []
+    if low_stock:
+        stock = getattr(notification.product, "stock", None)
+        if stock is not None:
+            stock_figures = [
+                ("Disponible", stock.available, stock.available <= stock.alert_threshold),
+                ("Seuil d'alerte", stock.alert_threshold, False),
+                ("En stock", stock.quantity_on_hand, False),
+                ("Réservé", stock.quantity_reserved, False),
+            ]
     site_url = settings.WESKA_SITE_URL.rstrip("/")
+    customer_facing = notification.audience == Notification.Audience.CUSTOMER
+    headline = _headline(notification, order) if customer_facing else _strip_order_number(notification.title, order)
+    if stock_figures:
+        available = stock_figures[0][1]
+        headline = f"{notification.product.name} : plus que {available} disponible{'s' if available > 1 else ''}." if available > 0 else f"{notification.product.name} est en rupture."
     return {
+        "headline": headline,
+        "steps": order_steps(order) if order and customer_facing and notification.kind in STEP_KINDS else [],
+        "pickup_instructions": settings.WESKA_PICKUP_INSTRUCTIONS,
+        "customer_facing": customer_facing,
+        "contact_url": f"{site_url}{reverse('contact')}",
         "notification": notification,
         "order": order,
         "order_items": items,
         "product_visual": product_visual,
-        "show_order_summary": bool(order) and notification.kind != Notification.Kind.CREDIT_NOTE_ISSUED,
+        "show_order_summary": bool(order) and notification.kind not in (Notification.Kind.CREDIT_NOTE_ISSUED, Notification.Kind.LOW_STOCK),
+        "low_stock": low_stock,
+        "stock_figures": stock_figures,
         "subtotal_display": _money(order.subtotal_cents) if order else "",
         "discount_display": _money(order.discount_cents) if order else "",
         "shipping_display": _money(order.shipping_cents) if order else "",
@@ -135,6 +157,42 @@ def _email_context(notification):
         "target_url": f"{site_url}{notification.target_path}" if notification.target_path else "",
         "site_url": site_url,
     }
+
+
+STEP_KINDS = {Notification.Kind.ORDER_RECEIVED, Notification.Kind.PAYMENT_CONFIRMED, Notification.Kind.ORDER_STATUS, Notification.Kind.DELIVERY_UPDATED}
+
+
+def _strip_order_number(title, order):
+    """Staff titles end with " · <number>"; the e-mail already shows the number above the title."""
+    suffix = f" · {order.number}" if order else ""
+    return title[: -len(suffix)] if suffix and title.endswith(suffix) else title
+
+
+def _headline(notification, order):
+    """Short, warm title for customer e-mails; the subject line keeps the order number."""
+    kind = notification.kind
+    if kind == Notification.Kind.PAYMENT_CONFIRMED:
+        return "Merci, ta commande est confirmée."
+    if kind == Notification.Kind.ORDER_RECEIVED:
+        return "Ta commande est bien reçue." if order and order.status != order.Status.PENDING else "Ta commande attend son paiement."
+    if kind == Notification.Kind.ORDER_CANCELLED:
+        return "Ta commande a été annulée."
+    if kind == Notification.Kind.ORDER_REFUNDED:
+        return "Ton remboursement est en route."
+    if kind == Notification.Kind.DELIVERY_UPDATED:
+        return "Ton colis est en route."
+    if kind == Notification.Kind.INVOICE_ISSUED:
+        return "Ta facture est disponible."
+    if kind == Notification.Kind.CREDIT_NOTE_ISSUED:
+        return "Ton avoir est disponible."
+    if order and kind == Notification.Kind.ORDER_STATUS:
+        delivery = order.fulfillment == order.Fulfillment.DELIVERY
+        return {
+            order.Status.PROCESSING: "Ta commande est en préparation.",
+            order.Status.READY: "Ta commande est prête à partir." if delivery else "Ta commande t'attend.",
+            order.Status.COMPLETED: "Ta commande est livrée. Belle pose !" if delivery else "Ta commande est remise. Belle pose !",
+        }.get(order.status, notification.title)
+    return notification.title
 
 
 def _product_image_context(product, image_field=None, image_alt=None):
@@ -147,12 +205,7 @@ def _product_image_context(product, image_field=None, image_alt=None):
     image_cid = ""
     if image_url and not image_url.startswith(("http://", "https://")):
         image_url = urljoin(f"{settings.WESKA_SITE_URL.rstrip('/')}/", image_url.lstrip("/"))
-    if not image_url:
-        inline_image_name = _site_visual_name(product)
-        image_path = Path(settings.BASE_DIR) / "static" / "images" / "email" / f"{inline_image_name}.png"
-        if image_path.is_file():
-            image_cid = f"weska-{inline_image_name}"
-            image_url = f"cid:{image_cid}"
+    # No photo: the e-mail shows no picture rather than an illustration passed off as the product.
     return {
         "image_url": image_url,
         "image_alt": image_alt,
@@ -207,6 +260,7 @@ def deliver_notification_email(notification_id):
             body=_email_body(context),
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[notification.recipient_email],
+            reply_to=[notification.reply_to] if notification.reply_to else None,
         )
         message.encoding = "utf-8"
         message.attach_alternative(render_to_string("emails/notification.html", context), "text/html")
@@ -220,6 +274,16 @@ def deliver_notification_email(notification_id):
             email_status=Notification.EmailStatus.FAILED,
             email_error=str(error)[:4000],
         )
+        if notification.email_attempts >= MAX_EMAIL_ATTEMPTS and notification.kind != Notification.Kind.OPERATIONS_ALERT:
+            notify_operations_alert(
+                event_key=f"email-exhausted:{notification.pk}",
+                title="E-mail non distribué",
+                message=(
+                    f"L'e-mail « {notification.title} » destiné à {notification.recipient_email} a échoué "
+                    f"{MAX_EMAIL_ATTEMPTS} fois et ne sera plus relancé automatiquement. Dernière erreur : {str(error)[:300]}"
+                ),
+                email_staff=False,
+            )
         return False
 
     Notification.objects.filter(pk=notification.pk).update(
@@ -230,24 +294,43 @@ def deliver_notification_email(notification_id):
     return True
 
 
+def _team_emails():
+    return [email.strip() for email in getattr(settings, "WESKA_ADMIN_EMAILS", []) if email.strip()]
+
+
 def retry_pending_notification_emails(limit=100):
     now = timezone.now()
+    if _team_emails():
+        # Alerts queued for a staff account's personal address before the team
+        # mailbox rule existed stay in the app and are never e-mailed.
+        Notification.objects.filter(
+            audience=Notification.Audience.STAFF, recipient_user__isnull=False, recipient_email__gt="",
+        ).exclude(email_status=Notification.EmailStatus.SENT).update(recipient_email="", email_status=Notification.EmailStatus.PENDING, email_error="")
     stale_sending = Q(email_status=Notification.EmailStatus.SENDING, email_last_attempt_at__lte=now - SENDING_TIMEOUT)
     pending = Notification.objects.filter(recipient_email__gt="", email_attempts__lt=MAX_EMAIL_ATTEMPTS).filter(
         Q(email_status__in=[Notification.EmailStatus.PENDING, Notification.EmailStatus.FAILED]) | stale_sending
     ).order_by("created_at", "pk")
-    ids = list(pending.values_list("pk", flat=True)[:limit])
+    ids = [
+        pk for pk, attempts, last_attempt in pending.values_list("pk", "email_attempts", "email_last_attempt_at")
+        if last_attempt is None or last_attempt <= now - EMAIL_RETRY_DELAYS[min(attempts, len(EMAIL_RETRY_DELAYS) - 1)]
+    ][:limit]
     sent = sum(1 for notification_id in ids if deliver_notification_email(notification_id))
     return sent, len(ids)
 
 
-def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True):
+def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True, reply_to=""):
     User = get_user_model()
     seen_emails = set()
+    team_emails = _team_emails()
+    # When a team mailbox is configured, staff e-mails go there only: the
+    # personal addresses of staff accounts keep the in-app notification but
+    # receive no e-mail. Without a team mailbox, accounts are the fallback so
+    # that alerts never disappear silently.
+    email_accounts = email_staff and not team_emails
     for user in User.objects.filter(is_active=True, is_staff=True).iterator():
         if not (user.is_superuser or user.has_perm(permission)):
             continue
-        email = user.email.strip() if email_staff else ""
+        email = user.email.strip() if email_accounts else ""
         if email:
             seen_emails.add(email.casefold())
         _create_notification(
@@ -261,13 +344,12 @@ def _notify_staff(*, event_key, kind, title, message, target_path, order=None, p
             product=product,
             recipient_user=user,
             recipient_email=email,
+            reply_to=reply_to,
         )
 
     if email_staff:
-        extra_emails = getattr(settings, "WESKA_ADMIN_EMAILS", [])
-        for email in extra_emails:
-            email = email.strip()
-            if email and email.casefold() not in seen_emails:
+        for email in team_emails:
+            if email.casefold() not in seen_emails:
                 _create_notification(
                     event_key=event_key,
                     audience=Notification.Audience.STAFF,
@@ -278,6 +360,7 @@ def _notify_staff(*, event_key, kind, title, message, target_path, order=None, p
                     order=order,
                     product=product,
                     recipient_email=email,
+                    reply_to=reply_to,
                 )
 
 
@@ -471,4 +554,71 @@ def notify_low_stock(stock, event_key, order=None, actor=None, reason=""):
         order=order,
         product=product,
         permission="inventory.view_stockitem",
+    )
+
+
+def notify_order_refunded(order, history, refund_label):
+    """Tell the customer and the team that a paid order was cancelled and refunded."""
+    event_key = f"order:{order.pk}:refunded:{history.pk}"
+    products = _order_product_summary(order)
+    reason = (history.note or "").strip() or "Motif non renseigné."
+    _notify_customer(
+        order=order,
+        event_key=event_key,
+        kind=Notification.Kind.ORDER_REFUNDED,
+        title=f"Commande annulée et remboursée · {order.number}",
+        message=(
+            f"La commande {order.number} ({products}) a été annulée. "
+            f"Remboursement de {_money(order.total_cents)} : {refund_label}"
+        ),
+        target_path=reverse("customer_portal:order_detail", kwargs={"number": order.number}),
+    )
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.ORDER_REFUNDED,
+        title=f"Commande remboursée · {order.number}",
+        message=f"La commande {order.number} a été annulée et remboursée ({refund_label}) Motif : {reason}",
+        target_path=reverse("backoffice:order_detail", kwargs={"number": order.number}),
+        order=order,
+    )
+
+
+def notify_payment_attention(*, event_key, title, message, order=None):
+    """Money moved without a matching order state: someone must reconcile it by hand."""
+    target = reverse("backoffice:order_detail", kwargs={"number": order.number}) if order else reverse("backoffice:notifications")
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.PAYMENT_ATTENTION,
+        title=title,
+        message=message,
+        target_path=target,
+        order=order,
+    )
+
+
+def notify_operations_alert(*, event_key, title, message, email_staff=True):
+    """Technical alert for the team (failed webhook, exhausted e-mail retries, stalled jobs)."""
+    _notify_staff(
+        event_key=event_key,
+        kind=Notification.Kind.OPERATIONS_ALERT,
+        title=title,
+        message=message,
+        target_path=reverse("backoffice:notifications"),
+        permission="orders.change_order",
+        email_staff=email_staff,
+    )
+
+
+def notify_contact_message(contact):
+    """Nouveau message du formulaire de contact : boîte de réception de la gestion et e-mail à
+    l'équipe (relancé automatiquement), avec « Répondre » adressé directement au visiteur."""
+    excerpt = " ".join(contact.message.split())
+    _notify_staff(
+        event_key=f"contact:{contact.pk}",
+        kind=Notification.Kind.CONTACT_MESSAGE,
+        title=f"Message de {contact.full_name} · {contact.subject_label}"[:180],
+        message=f"{contact.email}{' · ' + contact.phone if contact.phone else ''}\n\n{excerpt[:1500]}",
+        target_path=reverse("backoffice:contact_message", args=[contact.pk]),
+        permission="core.view_contactmessage",
+        reply_to=contact.email,
     )

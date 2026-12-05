@@ -1,0 +1,14 @@
+{% extends "customer_portal/base.html" %}
+{% block content %}
+<section class="glass-stage auth-page" aria-labelledby="auth-title">
+  <div class="auth-intro">
+    <p class="kicker">{% block kicker %}Espace client{% endblock %}</p>
+    <h1 id="auth-title">{% block heading %}{% endblock %}</h1>
+    <p class="auth-lede">{% block lede %}{% endblock %}</p>
+  </div>
+  <div class="glass-orbit">
+    {% include "partials/glass_orbs.html" %}
+    <div class="glass-panel auth-panel">{% block panel %}{% endblock %}</div>
+  </div>
+</section>
+{% endblock %}

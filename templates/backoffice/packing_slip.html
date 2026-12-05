@@ -1,0 +1,36 @@
+{% load static assets money icons %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bon de préparation {{ order.number }} · WESKA INK</title>
+  <link rel="stylesheet" href="{% asset 'vendor/fonts/fonts.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/backoffice.css' %}">
+</head>
+<body class="bo-body bo-slip-body">
+  <nav class="bo-slip-tools bo-no-print" aria-label="Actions du bon">
+    <a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:order_detail' order.number %}">{% icon "arrow-left" %}<span>Retour à la commande</span></a>
+    <button class="bo-btn bo-btn-primary bo-btn-sm" type="button" data-bo-print>{% icon "printer" %}<span>Imprimer</span></button>
+  </nav>
+  <main class="bo-slip">
+    <header class="bo-slip-head">
+      <div><p class="bo-brand-name">WESKA INK</p><h1>Bon de préparation</h1></div>
+      <div class="bo-slip-number"><p class="bo-mono">{{ order.number }}</p><p class="bo-sub">{{ order.created_at|date:"j F Y, H:i" }}</p></div>
+    </header>
+    <section class="bo-slip-grid">
+      <div><h2>Client</h2><p><strong>{{ order.customer.full_name|default:"Vente en boutique" }}</strong></p>{% if order.customer.phone %}<p>{{ order.customer.phone }}</p>{% endif %}{% if order.customer.email %}<p>{{ order.customer.email }}</p>{% endif %}</div>
+      <div><h2>{{ order.get_fulfillment_display }}</h2>{% if order.fulfillment == "DELIVERY" %}<p>{{ order.shipping_address }}</p><p>{{ order.shipping_postal_code }} {{ order.shipping_city }}</p><p class="bo-sub">Zone : {{ order.delivery_zone_name|default:"—" }}</p>{% else %}<p>Retrait en boutique</p>{% endif %}</div>
+    </section>
+    <table class="bo-table bo-slip-table">
+      <thead><tr><th scope="col" class="is-check"><span class="visually-hidden">Préparé</span></th><th scope="col">Article</th><th scope="col">Référence</th><th scope="col" class="is-num">Quantité</th></tr></thead>
+      <tbody>{% for item in order.items.all %}<tr><td class="is-check"><span class="bo-slip-box" aria-hidden="true"></span></td><td><strong>{{ item.product_name }}</strong></td><td class="bo-mono">{{ item.sku }}</td><td class="is-num"><strong>{{ item.quantity }}</strong></td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="bo-slip-total">{{ item_count }} article{{ item_count|pluralize }} au total</p>
+    {% if order.notes %}<section class="bo-slip-notes"><h2>Notes de l'équipe</h2><p>{{ order.notes|linebreaksbr }}</p></section>{% endif %}
+    <footer class="bo-slip-foot"><span>Préparé par : ____________________</span><span>Date : ____ / ____ / ________</span></footer>
+  </main>
+  <script src="{% asset 'js/backoffice.js' %}" defer></script>
+</body>
+</html>

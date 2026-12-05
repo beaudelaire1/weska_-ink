@@ -1,16 +1,76 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Commandes · Espace de gestion{% endblock %}
+{% load money icons bo %}
+{% block title %}Commandes{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Commandes</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page">
-  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">SUIVI DES VENTES</span><h1>Commandes<em>.</em></h1><p>Retrouve les achats en ligne et les ventes en boutique, puis ouvre une commande pour la traiter.</p></div>{% if perms.orders.add_order %}<a class="bo-button bo-button-dark" href="{% url 'pos:sale' %}">＋ Nouvelle vente</a>{% endif %}</div>
-  <section class="bo-card bo-table-card">
-    <form method="get" class="bo-filterbar"><label class="bo-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Numéro, nom ou e-mail du client"></label><label class="bo-select-label"><span>Canal</span><select name="channel"><option value="">Tous</option>{% for value,label in channels %}<option value="{{ value }}"{% if selected_channel == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><label class="bo-select-label"><span>Statut</span><select name="status"><option value="">Tous</option>{% for value,label in statuses %}<option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="bo-button bo-button-light" type="submit">Filtrer</button>{% if query or selected_channel or selected_status %}<a class="bo-reset-link" href="{% url 'backoffice:orders' %}">Effacer</a>{% endif %}<span class="bo-result-count">{{ page_obj.paginator.count }} commande{{ page_obj.paginator.count|pluralize }}</span></form>
-    <div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>COMMANDE</th><th>DATE</th><th>CLIENT</th><th>CANAL</th><th>REMISE / LIVRAISON</th><th>RÉDUCTION</th><th>TOTAL TTC</th><th>STATUT</th><th></th></tr></thead><tbody>
-      {% for order in orders %}<tr><td><b>{{ order.number }}</b></td><td>{{ order.created_at|date:"d/m/Y · H:i" }}</td><td>{% if order.customer %}<a class="bo-table-link" href="{% url 'backoffice:customer_detail' order.customer_id %}">{{ order.customer.full_name }}</a><small>{{ order.customer.email|default:order.customer.phone|default:"Client sans coordonnées" }}</small>{% else %}Vente sans client{% endif %}</td><td>{{ order.get_channel_display }}</td><td>{{ order.get_fulfillment_display }}{% if order.shipping_city %}<small>{{ order.shipping_city }}</small>{% endif %}</td><td>{% if order.discount_cents %}{{ order.discount_cents|money }}{% else %}—{% endif %}</td><td class="bo-price">{{ order.total_cents|money }}</td><td><span class="bo-status bo-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></td><td><a class="bo-row-action" href="{% url 'backoffice:order_detail' order.number %}">Détails ↗</a></td></tr>
-      {% empty %}<tr><td colspan="9"><div class="bo-empty"><span>↗</span><b>Aucune commande trouvée</b><small>{% if query or selected_channel or selected_status %}Modifie tes filtres puis relance la recherche.{% else %}Les commandes et ventes apparaîtront ici.{% endif %}</small></div></td></tr>{% endfor %}
-    </tbody></table></div>
-    {% if page_obj.has_other_pages %}<nav class="bo-pagination" aria-label="Pages commandes">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&channel={{ selected_channel|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>{% else %}<span></span>{% endif %}<small>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</small>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&channel={{ selected_channel|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>{% else %}<span></span>{% endif %}</nav>{% endif %}
-  </section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "shopping-bag" %}<span>Ventes</span></p>
+    <h1>Commandes<em>.</em></h1>
+    <p class="bo-head-lead">Boutique en ligne et caisse au même endroit. Ouvre une commande pour la traiter.</p>
+  </div>
+  <div class="bo-head-actions">
+    <a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:order_export' %}{% if export_query %}?{{ export_query }}{% endif %}">{% icon "download" %}<span>Exporter en CSV</span></a>
+    {% if perms.orders.add_order %}<a class="bo-btn bo-btn-primary" href="{% url 'pos:sale' %}">{% icon "plus" %}<span>Nouvelle vente</span></a>{% endif %}
+  </div>
+</header>
+
+<section class="bo-card" aria-label="Liste des commandes">
+  <nav class="bo-tabs" aria-label="Filtrer par statut">
+    {% for value, label, count in status_tabs %}<a href="?{% if filters.query %}q={{ filters.query|urlencode }}&amp;{% endif %}{% if filters.channel %}channel={{ filters.channel }}&amp;{% endif %}{% if filters.start %}du={{ filters.start|date:'Y-m-d' }}&amp;{% endif %}{% if filters.end %}au={{ filters.end|date:'Y-m-d' }}&amp;{% endif %}status={{ value }}"{% if filters.status == value %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+  </nav>
+  <form class="bo-toolbar" method="get" role="search" data-bo-autosubmit>
+    <input type="hidden" name="status" value="{{ filters.status }}">
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher une commande</span><input type="search" name="q" value="{{ filters.query }}" placeholder="Numéro, client, e-mail…"></label>
+    <label class="bo-filter"><span class="visually-hidden">Canal</span><select name="channel"><option value="">Tous les canaux</option>{% for value, label in channels %}<option value="{{ value }}"{% if filters.channel == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% icon "chevron-down" %}</label>
+    <label class="bo-filter"><span class="bo-filter-label">Du</span><input type="date" name="du" value="{{ filters.start|date:'Y-m-d' }}"></label>
+    <label class="bo-filter"><span class="bo-filter-label">au</span><input type="date" name="au" value="{{ filters.end|date:'Y-m-d' }}"></label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "funnel" %}<span>Filtrer</span></button>
+      {% if filters.query or filters.channel or filters.start or filters.end or filters.status %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:orders' %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ page_obj.paginator.count }} commande{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+  </form>
+
+  {% if orders %}
+  <form method="post" action="{% url 'backoffice:order_bulk' %}" data-bo-bulk="f">
+    {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="bo-table-wrap">
+      <table class="bo-table bo-table-cards">
+        <thead><tr>
+          {% if can_change_order %}<th scope="col" class="is-check"><input class="bo-check-input" type="checkbox" data-bo-select-all aria-label="Sélectionner toutes les commandes de la page"></th>{% endif %}
+          {% sort_header "Commande" "number" %}
+          {% sort_header "Date" "date" %}
+          {% sort_header "Client" "customer" %}
+          <th scope="col">Canal et remise</th>
+          <th scope="col">Statut</th>
+          {% sort_header "Total TTC" "total" True %}
+        </tr></thead>
+        <tbody>
+        {% for order in orders %}<tr>
+          {% if can_change_order %}<td class="is-check"><input class="bo-check-input" type="checkbox" name="selected" value="{{ order.number }}" data-bo-select aria-label="Sélectionner la commande {{ order.number }}"></td>{% endif %}
+          <td class="is-primary"><a class="bo-row-link bo-mono" href="{% url 'backoffice:order_detail' order.number %}">{{ order.number }}</a>{% if order.promo_code_label %}<small>{% icon "tag" %} {{ order.promo_code_label }}</small>{% endif %}</td>
+          <td data-label="Date" class="is-date">{{ order.created_at|date:"j M Y" }}<small>{{ order.created_at|date:"H:i" }}</small></td>
+          <td data-label="Client">{% if order.customer %}{{ order.customer.full_name }}<small>{{ order.customer.email|default:order.customer.phone }}</small>{% else %}<span class="bo-sub">Vente sans fiche client</span>{% endif %}</td>
+          <td data-label="Canal"><span class="bo-tag">{% if order.channel == "POS" %}{% icon "store" %}{% else %}{% icon "shopping-bag" %}{% endif %}{{ order.get_channel_display }}</span><small>{{ order.get_fulfillment_display }}{% if order.shipping_city %} · {{ order.shipping_city }}{% endif %}</small></td>
+          <td data-label="Statut">{% badge order.status order.get_status_display %}</td>
+          <td data-label="Total" class="is-num"><strong>{{ order.total_cents|money }}</strong>{% if order.discount_cents %}<small>−{{ order.discount_cents|money }}</small>{% endif %}</td>
+        </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if can_change_order %}<div class="bo-bulkbar" data-bo-bulkbar hidden>
+      <strong data-bo-selected-count>0 sélectionnée</strong>
+      <label class="visually-hidden" for="order-bulk-action">Action à appliquer</label>
+      <select id="order-bulk-action" name="action">{% for key, action in bulk_actions.items %}<option value="{{ key }}">{{ action.0 }}</option>{% endfor %}</select>
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit" data-bo-confirm="Appliquer cette action aux commandes sélectionnées ? Seules celles dont le statut le permet seront modifiées." data-bo-confirm-label="Appliquer">{% icon "check" %}<span>Appliquer</span></button>
+    </div>{% endif %}
+  </form>
+  {% include "backoffice/partials/pagination.html" %}
+  {% elif filters.query or filters.channel or filters.start or filters.end or filters.status %}
+  {% include "backoffice/partials/empty.html" with icon="search" title="Aucune commande ne correspond" text="Modifie ou efface les filtres pour élargir la recherche." %}
+  {% else %}
+  {% include "backoffice/partials/empty.html" with icon="shopping-bag" title="Pas encore de commande" text="Les commandes de la boutique en ligne et les ventes en caisse apparaîtront ici." %}
+  {% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,15 @@
+{% load icons %}{% with widget=field.widget_type %}<div class="bo-field bo-field-{{ widget }}{% if field.errors %} has-error{% endif %}{% if field.field.widget.attrs.wide or widget == 'textarea' %} is-wide{% endif %}">
+  {% if widget == "checkbox" %}
+  <label class="bo-check" for="{{ field.auto_id }}">{{ field }}<span class="bo-check-box" aria-hidden="true">{% icon "check" %}</span><span>{{ field.label }}</span></label>
+  {% elif widget == "clearablefile" or widget == "file" %}
+  <span class="bo-label" id="{{ field.auto_id }}_label">{{ field.label }}{% if not field.field.required %} <span class="bo-optional">facultatif</span>{% endif %}</span>
+  {% if field.value and field.value.url %}<span class="bo-file-current"><img src="{{ field.value.url }}" alt="" loading="lazy"><span>Visuel actuel</span></span>{% endif %}
+  <label class="bo-file" for="{{ field.auto_id }}"><input type="file" name="{{ field.html_name }}" id="{{ field.auto_id }}" accept="{{ field.field.widget.attrs.accept|default:'image/*' }}"{% if field.field.widget.attrs.multiple %} multiple{% endif %} aria-labelledby="{{ field.auto_id }}_label"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}><span class="bo-file-button">{% icon field.field.widget.attrs.choose_icon|default:"image-plus" %}<span>{% if field.field.widget.attrs.choose_label %}{{ field.field.widget.attrs.choose_label }}{% elif field.field.widget.attrs.multiple %}Choisir des images{% else %}Choisir une image{% endif %}</span></span><span class="bo-file-name" data-file-name>Aucun fichier choisi</span></label>
+  {% if field.value and not field.field.required %}<label class="bo-check bo-check-sm" for="{{ field.html_name }}-clear_id"><input type="checkbox" name="{{ field.html_name }}-clear" id="{{ field.html_name }}-clear_id"><span class="bo-check-box" aria-hidden="true">{% icon "check" %}</span><span>Retirer le visuel actuel</span></label>{% endif %}
+  {% else %}
+  {% if field.label %}<label class="bo-label" for="{{ field.auto_id }}">{{ field.label }}{% if not field.field.required %} <span class="bo-optional">facultatif</span>{% endif %}</label>{% endif %}
+  {{ field }}
+  {% endif %}
+  {% if field.help_text %}<small class="bo-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</small>{% endif %}
+  {% for error in field.errors %}<small class="bo-error">{% icon "circle-alert" %}<span>{{ error }}</span></small>{% endfor %}
+</div>{% endwith %}

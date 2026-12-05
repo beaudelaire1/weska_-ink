@@ -1,14 +1,29 @@
 {% extends "base.html" %}
-{% load money %}
-{% block title %}{% if active_collection %}{{ active_collection.name }} · {% endif %}La boutique WESKA INK{% endblock %}
+{% load money icons %}
+{% block title %}{% if active_collection %}{{ active_collection.name }} · {% endif %}Boutique · WESKA INK{% endblock %}
+{% block meta_description %}{% if active_collection.description %}{{ active_collection.description }}{% else %}Tous les tatouages temporaires WESKA INK, à commander en ligne en Guyane.{% endif %}{% endblock %}
 {% block content %}
-<section class="page-intro"><span class="eyebrow">WESKA INK · SHOP</span><h1>{% if active_collection %}{{ active_collection.name }}{% else %}La <em>boutique.</em>{% endif %}</h1><p>Choisis le dessin qui te ressemble aujourd'hui.</p></section>
-<section class="catalog-layout">
-  <aside class="catalog-sidebar"><form method="get" action="{% url 'catalog:list' %}" hx-get="{% url 'catalog:list' %}" hx-target="#product-grid" hx-push-url="true" hx-trigger="change, keyup changed delay:350ms from:input[name=q]">
-    <label class="filter-label" for="catalog-search">Chercher</label><div class="search-field"><input id="catalog-search" name="q" type="search" value="{{ query }}" placeholder="Un motif, une idée…"><button aria-label="Rechercher">⌕</button></div>
-    <span class="filter-label">Prix TTC · en euros</span><div class="price-range"><label>De<input type="number" name="min_price" min="0" step="1" value="{{ request.GET.min_price }}" placeholder="0"></label><label>À<input type="number" name="max_price" min="0" step="1" value="{{ request.GET.max_price }}" placeholder="—"></label></div><span class="filter-label">Collection</span><div class="filter-options"><label><input type="radio" name="collection" value="" {% if not selected_collection %}checked{% endif %}><span>Toutes les pièces</span></label>{% for collection in collections %}<label><input type="radio" name="collection" value="{{ collection.id }}" {% if selected_collection == collection.id|stringformat:'s' %}checked{% endif %}><span>{{ collection.name }}</span></label>{% endfor %}</div>
-    <label class="filter-check"><input type="checkbox" name="availability" value="in_stock" {% if request.GET.availability %}checked{% endif %}><span>Disponibles maintenant</span></label>
-  </form><p class="sidebar-note">Chaque pièce est pensée pour être facile à poser et confortable à porter.</p></aside>
-  <div class="catalog-main"><div class="catalog-toolbar"><span>{{ products|length }} pièce{{ products|length|pluralize:"s" }}</span><span class="sort-note">Dessiné pour changer avec toi <b>✳</b></span></div><div id="product-grid">{% include "catalog/partials/product_grid.html" %}</div></div>
-</section>
+<div class="shop-page">
+  {% if active_collection %}<nav class="breadcrumbs" aria-label="Fil d'Ariane"><a href="{% url 'catalog:list' %}">Boutique</a><span aria-hidden="true">/</span><span>{{ active_collection.name }}</span></nav>{% endif %}
+  <header class="shop-page-head catalog-head">
+    <p class="kicker kicker-ornament">{% icon "sparkle" %}{% if active_collection %}Collection{% else %}Tatouages temporaires{% endif %}</p>
+    <h1>{% if active_collection %}{{ active_collection.name }}{% else %}La boutique{% endif %}</h1>
+    <p>{% if active_collection.description %}{{ active_collection.description }}{% else %}Tatouages temporaires à poser toi-même. Dimensions, tenue et notice sur chaque fiche.{% endif %}</p>
+  </header>
+  <form class="catalog-filters glass-panel" method="get" action="{% url 'catalog:list' %}" hx-get="{% url 'catalog:list' %}" hx-target="#product-grid" hx-push-url="true" hx-indicator="#product-grid" hx-trigger="change, keyup changed delay:350ms from:input[name=q]">
+    <div class="search-field">{% icon "search" %}<label class="visually-hidden" for="catalog-search">Chercher un motif</label><input id="catalog-search" name="q" type="search" value="{{ query }}" placeholder="Chercher un motif" autocomplete="off"></div>
+    <div class="filter-chips" role="radiogroup" aria-label="Collection">
+      <label class="chip"><input type="radio" name="collection" value="" {% if not selected_collection %}checked{% endif %}><span>Tout</span></label>
+      {% for collection in collections %}<label class="chip"><input type="radio" name="collection" value="{{ collection.id }}" {% if selected_collection == collection.id|stringformat:'s' %}checked{% endif %}><span>{{ collection.name }}</span></label>{% endfor %}
+    </div>
+    <div class="filter-row">
+      <label class="chip chip-check"><input type="checkbox" name="availability" value="in_stock" {% if request.GET.availability %}checked{% endif %}><span>Disponibles</span></label>
+      <details class="price-filter"><summary>Prix</summary><div class="price-range"><label>De<input type="number" name="min_price" min="0" step="1" value="{{ request.GET.min_price }}" placeholder="0" inputmode="numeric"></label><label>à<input type="number" name="max_price" min="0" step="1" value="{{ request.GET.max_price }}" placeholder="—" inputmode="numeric"></label><span>€</span></div></details>
+      <label class="sort-select"><span class="visually-hidden">Trier</span><select name="tri">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+  </form>
+  <p class="catalog-count" id="catalog-count" aria-live="polite">{{ products|length }} motif{{ products|length|pluralize }}</p>
+  <h2 class="visually-hidden">Motifs</h2>
+  <div id="product-grid" class="catalog-results">{% include "catalog/partials/product_grid.html" %}</div>
+</div>
 {% endblock %}

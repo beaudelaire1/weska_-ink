@@ -1,9 +1,21 @@
 {% extends "backoffice/base.html" %}
-{% block title %}Modifier {{ collection.name }} · Collections{% endblock %}
+{% load icons %}
+{% block title %}{{ collection.name }}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:collections' %}">Collections</a></li><li><span aria-current="page">{{ collection.name }}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-form-page">
-  <a class="bo-back-link" href="{% url 'backoffice:collections' %}">← Retour aux collections</a>
-  <div class="bo-page-heading"><span class="bo-eyebrow">ORGANISATION DU CATALOGUE</span><h1>{{ collection.name }}<em>.</em></h1><p>Modifie son nom, sa description ou sa visibilité dans la boutique.</p></div>
-  <form method="post" enctype="multipart/form-data" class="bo-card bo-product-form">{% csrf_token %}<div class="bo-form-section"><div class="bo-form-grid">{% for field in form %}<div class="bo-field{% if field.name == 'description' or field.name == 'cover' %} bo-field-wide{% endif %}{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}</div></div><div class="bo-form-actions"><a class="bo-button bo-button-light" href="{% url 'backoffice:collections' %}">Annuler</a><button class="bo-button bo-button-dark" type="submit">Enregistrer la collection <span>↗</span></button></div></form>
-</section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "layers" %}<span>Collection</span></p>
+    <h1>{{ collection.name }}</h1>
+    <p class="bo-head-lead">Nom, description, visuel et visibilité dans la boutique.</p>
+  </div>
+  <div class="bo-head-actions"><a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:products' %}?collection={{ collection.pk }}">{% icon "package" %}<span>Voir ses produits</span></a></div>
+</header>
+<form method="post" enctype="multipart/form-data" class="bo-card" novalidate>{% csrf_token %}
+  <section class="bo-form-section" aria-labelledby="sec-collection">
+    <div class="bo-form-section-intro"><h2 id="sec-collection">Informations</h2><p>Une collection masquée disparaît de la boutique, ses produits restent accessibles.</p></div>
+    {{ form }}
+  </section>
+  <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:collections' %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>Enregistrer</span></button></div>
+</form>
 {% endblock %}

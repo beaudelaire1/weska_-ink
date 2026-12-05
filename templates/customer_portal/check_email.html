@@ -1,3 +1,13 @@
-{% extends "customer_portal/base.html" %}
+{% extends "customer_portal/auth_base.html" %}
+{% load icons %}
 {% block title %}Vérifie ton adresse · WESKA INK{% endblock %}
-{% block content %}<section class="account-message-page"><span class="account-message-mark">✉</span><span class="eyebrow">DERNIÈRE ÉTAPE</span><h1>Vérifie ta<br><em>messagerie.</em></h1><p>Un lien d'activation vient d'être envoyé à <b>{{ email }}</b>. Il est valable 24 heures. Ton espace sera activé après confirmation de l'adresse.</p><a class="button button-dark" href="{% url 'customer_portal:login' %}">Retour à la connexion</a><a class="account-help" href="{% url 'customer_portal:resend_verification' %}">Pas reçu ? Renvoyer un lien</a></section>{% endblock %}
+{% block kicker %}Dernière étape{% endblock %}
+{% block heading %}Vérifie ta messagerie.{% endblock %}
+{% block lede %}Ton espace sera activé dès que tu auras confirmé ton adresse.{% endblock %}
+{% block panel %}
+<span class="glass-badge">{% icon "mail" %}</span>
+<h2 class="glass-title">Lien envoyé</h2>
+<p class="glass-text">Un lien d'activation vient d'être envoyé à <b>{{ email }}</b>. Il est valable 24 heures.</p>
+<a class="button button-dark button-wide button-lg" href="{% url 'customer_portal:login' %}">Retour à la connexion</a>
+<div class="glass-foot"><p><a href="{% url 'customer_portal:resend_verification' %}">Pas reçu ? Renvoyer un lien</a></p></div>
+{% endblock %}

@@ -1,33 +1,43 @@
 from datetime import datetime, time, timedelta
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import slugify
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
-from catalog.models import Collection, Product
 from billing.models import Invoice
+from catalog.models import Collection, Product, ProductImage
 from core.permissions import staff_with
+from customer_portal.privacy import ERASED_NAME, erase_customer_profile
 from inventory.models import StockItem, StockMovement
 from inventory.services import adjust_stock
 from orders.models import Customer, DeliveryZone, Order
-from orders.services import ALLOWED_TRANSITIONS, transition_order
+from orders.services import ALLOWED_TRANSITIONS, REFUNDABLE_STATUSES, cancel_and_refund_order, transition_order
 
+from .forms import (
+    CollectionForm,
+    CustomerForm,
+    DeliveryZoneForm,
+    GalleryUploadForm,
+    OrderOperationsForm,
+    OrderRefundForm,
+    OrderStatusForm,
+    ProductForm,
+    ProductImageFormSet,
+    StaffAuthenticationForm,
+)
 from .models import Notification
 from .notifications import deliver_notification_email
-from .forms import (
-    CollectionForm, CustomerForm, DeliveryZoneForm, OrderOperationsForm,
-    OrderStatusForm, ProductForm, StaffAuthenticationForm,
-)
 
 
 def _can_view_backoffice(user):
@@ -86,14 +96,13 @@ def dashboard(request):
     can_customers = request.user.is_superuser or request.user.has_perm("orders.view_customer")
     can_billing = request.user.is_superuser or request.user.has_perm("billing.view_invoice")
 
-    paid_statuses = [Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED]
-    paid_orders = Order.objects.filter(status__in=paid_statuses) if can_orders else Order.objects.none()
+    paid_orders = Order.objects.filter(status__in=Order.PAID_STATUSES) if can_orders else Order.objects.none()
     start_today = timezone.make_aware(datetime.combine(today, time.min))
     today_orders = paid_orders.filter(created_at__gte=start_today)
 
     low_stock = StockItem.objects.select_related("product").annotate(
-        available=F("quantity_on_hand") - F("quantity_reserved"),
-    ).filter(available__lte=F("alert_threshold")).order_by("available", "product__name") if can_stock else StockItem.objects.none()
+        available_qty=F("quantity_on_hand") - F("quantity_reserved"),
+    ).filter(available_qty__lte=F("alert_threshold")).order_by("available_qty", "product__name") if can_stock else StockItem.objects.none()
 
     week_start = today - timedelta(days=6)
     week_start_dt = timezone.make_aware(datetime.combine(week_start, time.min))
@@ -142,25 +151,85 @@ def dashboard(request):
     return render(request, "backoffice/dashboard.html", context)
 
 
+PRODUCT_SORTS = {"name": "name", "price": "price", "stock": "available_qty", "updated": "updated_at", "sku": "sku"}
+
+
+def _sorted(queryset, request, allowed, default):
+    """Apply ``?sort=field`` or ``?sort=-field`` when ``field`` is whitelisted in ``allowed``."""
+    requested = request.GET.get("sort", "")
+    key = requested.lstrip("-")
+    if key in allowed:
+        field = allowed[key]
+        return queryset.order_by(f"-{field}" if requested.startswith("-") else field, "pk")
+    return queryset.order_by(*default)
+
+
 @user_passes_test(staff_with("catalog.view_product"))
 def product_list(request):
-    products = Product.objects.select_related("collection", "stock").all()
+    products = Product.objects.select_related("collection", "stock").annotate(
+        available_qty=F("stock__quantity_on_hand") - F("stock__quantity_reserved"),
+        gallery_count=Count("images", distinct=True),
+    )
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "")
+    collection = request.GET.get("collection", "")
     if query:
         products = products.filter(Q(name__icontains=query) | Q(sku__icontains=query))
+    if collection == "none":
+        products = products.filter(collection__isnull=True)
+    elif collection.isdigit():
+        products = products.filter(collection_id=int(collection))
+    status_counts = dict(products.values_list("status").annotate(total=Count("pk")).values_list("status", "total"))
     if status in dict(Product.Status.choices):
         products = products.filter(status=status)
+    elif status == "low":
+        products = products.filter(available_qty__lte=F("stock__alert_threshold"))
+    products = _sorted(products, request, PRODUCT_SORTS, ("name",))
     page = Paginator(products, 25).get_page(request.GET.get("page"))
     return render(request, "backoffice/product_list.html", {
         "page_obj": page,
         "products": page.object_list,
         "query": query,
         "selected_status": status,
-        "statuses": Product.Status.choices,
-        "can_add_product": request.user.is_superuser or request.user.has_perm("catalog.add_product"),
-        "can_change_product": request.user.is_superuser or request.user.has_perm("catalog.change_product"),
+        "selected_collection": collection,
+        "status_tabs": [(value, label, status_counts.get(value, 0)) for value, label in Product.Status.choices],
+        "total_count": sum(status_counts.values()),
+        "collections": Collection.objects.order_by("display_order", "name"),
+        "can_add_product": request.user.has_perm("catalog.add_product"),
+        "can_change_product": request.user.has_perm("catalog.change_product"),
+        "can_import": request.user.has_perm("catalog.add_product") and request.user.has_perm("catalog.change_product"),
+        "bulk_actions": PRODUCT_BULK_ACTIONS,
     })
+
+
+PRODUCT_BULK_ACTIONS = {
+    "publish": ("Publier", Product.Status.PUBLISHED),
+    "unavailable": ("Marquer indisponibles", Product.Status.UNAVAILABLE),
+    "draft": ("Passer en non publié", Product.Status.DRAFT),
+    "archive": ("Archiver", Product.Status.ARCHIVED),
+}
+
+
+@user_passes_test(staff_with("catalog.change_product"))
+@require_POST
+def product_bulk(request):
+    action = request.POST.get("action", "")
+    ids = [int(pk) for pk in request.POST.getlist("selected") if pk.isdigit()]
+    if action not in PRODUCT_BULK_ACTIONS or not ids:
+        messages.error(request, "Choisis au moins un produit et une action.")
+    else:
+        label, status = PRODUCT_BULK_ACTIONS[action]
+        updated = Product.objects.filter(pk__in=ids).exclude(status=status).update(status=status, updated_at=timezone.now())
+        messages.success(request, f"{updated} produit{'s' if updated > 1 else ''} mis à jour : {label.lower()}.")
+    return redirect(_safe_back(request, "backoffice:products"))
+
+
+def _safe_back(request, fallback):
+    """Return to the list the action was launched from, with its filters, when the address is local."""
+    back = request.POST.get("next", "")
+    if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return back
+    return reverse(fallback)
 
 
 @user_passes_test(staff_with("catalog.add_product"))
@@ -177,25 +246,35 @@ def product_create(request):
             initial_stock = form.cleaned_data.get("initial_stock") or 0
             if initial_stock:
                 adjust_stock(product, initial_stock, StockMovement.Type.RECEIPT, "Stock initial à la création du produit", request.user)
-        messages.success(request, f"{product.name} a été ajouté au catalogue.")
-        return redirect("backoffice:products")
+        messages.success(request, f"{product.name} a été ajouté au catalogue. Tu peux maintenant ajouter ses photos.")
+        return redirect("backoffice:product_update", pk=product.pk)
     return render(request, "backoffice/product_form.html", {"form": form, "is_new": True})
 
 
 @user_passes_test(staff_with("catalog.change_product"))
 def product_update(request, pk):
-    product = get_object_or_404(Product, pk=pk)
+    product = get_object_or_404(Product.objects.select_related("stock", "collection"), pk=pk)
     form = ProductForm(request.POST or None, request.FILES or None, instance=product)
     form.fields.pop("initial_stock")
-    if request.method == "POST" and form.is_valid():
+    if not request.POST:
+        form.initial["alert_threshold"] = getattr(getattr(product, "stock", None), "alert_threshold", 3)
+    gallery = ProductImageFormSet(request.POST or None, request.FILES or None, instance=product, prefix="gallery")
+    upload = GalleryUploadForm(request.POST or None, request.FILES or None, prefix="upload")
+    if request.method == "POST" and form.is_valid() and gallery.is_valid() and upload.is_valid():
         with transaction.atomic():
             product = form.save()
+            gallery.save()
+            next_order = (product.images.aggregate(top=Max("display_order"))["top"] or 0) + 1
+            for offset, photo in enumerate(upload.cleaned_data["photos"]):
+                ProductImage.objects.create(product=product, image=photo, display_order=next_order + offset, alt_text=product.name)
             stock, _ = StockItem.objects.get_or_create(product=product)
             stock.alert_threshold = form.cleaned_data["alert_threshold"]
             stock.save(update_fields=["alert_threshold", "updated_at"])
         messages.success(request, f"Les informations de {product.name} ont été enregistrées.")
-        return redirect("backoffice:products")
-    return render(request, "backoffice/product_form.html", {"form": form, "product": product, "is_new": False})
+        return redirect("backoffice:product_update", pk=product.pk)
+    return render(request, "backoffice/product_form.html", {
+        "form": form, "product": product, "is_new": False, "gallery": gallery, "upload": upload,
+    })
 
 
 @user_passes_test(staff_with("catalog.view_collection"))
@@ -272,47 +351,6 @@ def stock_overview(request):
     return redirect("inventory:list")
 
 
-@user_passes_test(staff_with("orders.view_customer"))
-def customer_list(request):
-    query = request.GET.get("q", "").strip()
-    customers = Customer.objects.annotate(
-        order_count=Count("orders", distinct=True),
-        lifetime_value=Sum("orders__total_cents", filter=Q(orders__status__in=[Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED])),
-    )
-    if query:
-        customers = customers.filter(Q(full_name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
-    page = Paginator(customers, 25).get_page(request.GET.get("page"))
-    return render(request, "backoffice/customer_list.html", {"customers": page.object_list, "page_obj": page, "query": query})
-
-
-@user_passes_test(staff_with("orders.view_order"))
-def order_list(request):
-    orders = Order.objects.select_related("customer").prefetch_related("items")
-    query = request.GET.get("q", "").strip()
-    channel = request.GET.get("channel", "")
-    status = request.GET.get("status", "")
-    if query:
-        orders = orders.filter(
-            Q(number__icontains=query)
-            | Q(customer__full_name__icontains=query)
-            | Q(customer__email__icontains=query)
-        )
-    if channel in dict(Order.Channel.choices):
-        orders = orders.filter(channel=channel)
-    if status in dict(Order.Status.choices):
-        orders = orders.filter(status=status)
-    page = Paginator(orders, 25).get_page(request.GET.get("page"))
-    return render(request, "backoffice/order_list.html", {
-        "orders": page.object_list,
-        "page_obj": page,
-        "query": query,
-        "selected_channel": channel,
-        "selected_status": status,
-        "channels": Order.Channel.choices,
-        "statuses": Order.Status.choices,
-    })
-
-
 @user_passes_test(staff_with("orders.view_order"))
 def order_detail(request, number):
     order = get_object_or_404(
@@ -327,6 +365,7 @@ def order_detail(request, number):
     ]
     status_form = OrderStatusForm(choices=status_choices, initial={"status": order.status})
     operations_form = OrderOperationsForm(instance=order)
+    refund_form = OrderRefundForm()
 
     if request.method == "POST":
         if not can_change:
@@ -345,6 +384,16 @@ def order_detail(request, number):
                     else:
                         messages.success(request, "Le statut de la commande a été mis à jour.")
                         return redirect("backoffice:order_detail", number=order.number)
+        elif request.POST.get("action") == "refund":
+            refund_form = OrderRefundForm(request.POST)
+            if refund_form.is_valid():
+                try:
+                    cancel_and_refund_order(order, request.user, refund_form.cleaned_data["reason"], restock=refund_form.cleaned_data["restock"])
+                except ValidationError as error:
+                    refund_form.add_error(None, error.messages[0] if error.messages else str(error))
+                else:
+                    messages.success(request, "La commande a été annulée et remboursée.")
+                    return redirect("backoffice:order_detail", number=order.number)
         elif request.POST.get("action") == "operations":
             operations_form = OrderOperationsForm(request.POST, instance=order)
             if operations_form.is_valid():
@@ -363,6 +412,9 @@ def order_detail(request, number):
         "order": order,
         "status_form": status_form,
         "operations_form": operations_form,
+        "refund_form": refund_form,
+        "can_refund": can_change and order.status in REFUNDABLE_STATUSES,
+        "refund_locked": can_change and order.status in {Order.Status.PROCESSING, Order.Status.READY},
         "can_change": can_change,
         "invoice": invoice,
         "can_view_invoice": request.user.is_superuser or request.user.has_perm("billing.view_invoice"),
@@ -379,7 +431,10 @@ def order_update(request, number):
     except ValidationError as error:
         messages.error(request, error.messages[0] if error.messages else str(error))
     else:
-        messages.success(request, "Le statut de la commande a été mis à jour.")
+        messages.success(request, f"Commande {order.number} : {order.get_status_display().lower()}.")
+    back = request.POST.get("next", "")
+    if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(back)
     return redirect("backoffice:order_detail", number=order.number)
 
 
@@ -388,6 +443,17 @@ def customer_detail(request, pk):
     customer = get_object_or_404(Customer.objects.select_related("user"), pk=pk)
     can_change = request.user.is_superuser or request.user.has_perm("orders.change_customer")
     form = CustomerForm(instance=customer)
+    can_erase = request.user.is_superuser or request.user.has_perm("orders.delete_customer")
+    if request.method == "POST" and request.POST.get("action") == "erase":
+        if not can_erase:
+            raise PermissionDenied
+        try:
+            erase_customer_profile(customer)
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
+        else:
+            messages.success(request, "Les données personnelles du client ont été effacées. Les factures émises restent conservées.")
+        return redirect("backoffice:customer_detail", pk=customer.pk)
     if request.method == "POST":
         if not can_change:
             raise PermissionDenied
@@ -397,15 +463,15 @@ def customer_detail(request, pk):
             messages.success(request, "Les coordonnées du client ont été mises à jour.")
             return redirect("backoffice:customer_detail", pk=customer.pk)
 
-    paid_statuses = [Order.Status.PAID, Order.Status.PROCESSING, Order.Status.READY, Order.Status.COMPLETED]
     orders = customer.orders.select_related("delivery_zone").prefetch_related("items")
     return render(request, "backoffice/customer_detail.html", {
         "customer": customer,
         "orders": orders,
         "order_count": orders.count(),
-        "lifetime_value": orders.filter(status__in=paid_statuses).aggregate(value=Sum("total_cents"))["value"] or 0,
+        "lifetime_value": orders.filter(status__in=Order.PAID_STATUSES).aggregate(value=Sum("total_cents"))["value"] or 0,
         "form": form,
         "can_change": can_change,
+        "can_erase": can_erase and customer.full_name != ERASED_NAME,
     })
 
 
@@ -449,9 +515,26 @@ def notification_list(request):
             raise PermissionDenied
         return redirect("backoffice:notifications")
 
-    page_obj = Paginator(notification_query.select_related("order"), 30).get_page(request.GET.get("page"))
+    unread_count = notification_query.filter(read_at__isnull=True).count()
+    failed = Q(email_error__gt="") & ~Q(email_status=Notification.EmailStatus.SENT)
+    view = request.GET.get("vue", "")
+    kind = request.GET.get("type", "")
+    shown = notification_query
+    if kind in Notification.Kind.values:
+        shown = shown.filter(kind=kind)
+    tabs = [("", "Toutes", shown.count()), ("unread", "Non lues", shown.filter(read_at__isnull=True).count()), ("email_failed", "E-mail en échec", shown.filter(failed).count())]
+    if view == "unread":
+        shown = shown.filter(read_at__isnull=True)
+    elif view == "email_failed":
+        shown = shown.filter(failed)
+    present = set(notification_query.values_list("kind", flat=True).distinct())
+    page_obj = Paginator(shown.select_related("order"), 30).get_page(request.GET.get("page"))
     return render(request, "backoffice/notification_list.html", {
         "notifications": page_obj.object_list,
         "page_obj": page_obj,
-        "unread_count": notification_query.filter(read_at__isnull=True).count(),
+        "unread_count": unread_count,
+        "view_tabs": tabs,
+        "selected_view": view,
+        "selected_kind": kind,
+        "kinds": [(value, label) for value, label in Notification.Kind.choices if value in present or value == kind],
     })

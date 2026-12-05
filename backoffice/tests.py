@@ -7,10 +7,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from backoffice.models import Notification
-from backoffice.notifications import notify_order_created, notify_order_status, notify_payment_confirmed
+from backoffice.notifications import notify_order_created, notify_payment_confirmed
 from orders.models import Customer, Order, OrderItem, OrderStatusHistory
 from orders.services import transition_order
-
 
 User = get_user_model()
 TEST_STORAGES = {

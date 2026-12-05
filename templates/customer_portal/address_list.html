@@ -1,0 +1,23 @@
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}Mes adresses · WESKA INK{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Mes adresses" ornament="map-pin" lede="L'adresse par défaut est proposée automatiquement au moment du paiement." %}
+{% if addresses %}
+<div class="address-grid">
+  {% for address in addresses %}<article class="address-card glass-panel{% if address.is_default %} is-default{% endif %}">
+    <div class="address-card-head"><h2>{{ address.label }}</h2>{% if address.is_default %}<span class="status-chip status-default">Par défaut</span>{% endif %}</div>
+    <address>{{ address.recipient_name }}<br>{{ address.address }}<br>{{ address.postal_code }} {{ address.city }}{% if address.phone %}<br>{{ address.phone }}{% endif %}</address>
+    {% if address.delivery_zone %}<p class="account-muted">{% icon "truck" %} Zone {{ address.delivery_zone.name }}</p>{% endif %}
+    <div class="address-actions">
+      <a class="account-link" href="{% url 'customer_portal:address_update' address.pk %}">{% icon "pencil" %}<span>Modifier</span></a>
+      {% if not address.is_default %}<form method="post" action="{% url 'customer_portal:address_default' address.pk %}">{% csrf_token %}<button class="account-link" type="submit">{% icon "check" %}<span>Par défaut</span></button></form>{% endif %}
+      <form method="post" action="{% url 'customer_portal:address_delete' address.pk %}" data-confirm="Supprimer l'adresse « {{ address.label }} » ?">{% csrf_token %}<button class="account-link is-danger" type="submit">{% icon "trash-2" %}<span>Supprimer</span></button></form>
+    </div>
+  </article>{% endfor %}
+  {% if can_add %}<a class="address-card address-add" href="{% url 'customer_portal:address_create' %}">{% icon "plus" %}<b>Ajouter une adresse</b><small>Jusqu'à {{ max_addresses }} adresses</small></a>{% endif %}
+</div>
+{% else %}
+{% url 'customer_portal:address_create' as add_url %}{% include "customer_portal/partials/empty.html" with icon="map-pin" script="Chez toi, au travail…" title="Aucune adresse enregistrée" text="Enregistre tes adresses de livraison : la bonne sera déjà remplie au paiement." action_url=add_url action_label="Ajouter une adresse" %}
+{% endif %}
+{% endblock %}

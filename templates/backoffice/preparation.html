@@ -1,0 +1,39 @@
+{% extends "backoffice/base.html" %}
+{% load money icons bo %}
+{% block title %}À préparer{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:orders' %}">Commandes</a></li><li><span aria-current="page">À préparer</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "clipboard-list" %}<span>Ventes</span></p>
+    <h1>À préparer<em>.</em></h1>
+    <p class="bo-head-lead">Les commandes payées, de la plus ancienne à la plus récente. Fais-les avancer étape par étape jusqu'à la remise au client.</p>
+  </div>
+</header>
+
+{% if total %}
+<div class="bo-board">
+  {% for column in columns %}
+  <section class="bo-card bo-board-col" aria-labelledby="col-{{ column.status|lower }}">
+    <div class="bo-card-head"><div><h2 id="col-{{ column.status|lower }}">{{ column.title }}</h2><p>{{ column.hint }}</p></div><span class="bo-badge tone-{{ column.status|tone }}">{{ column.orders|length }}</span></div>
+    {% if column.orders %}<ul class="bo-list">{% for order in column.orders %}<li class="bo-board-item">
+      <div class="bo-board-top">
+        <a class="bo-row-link bo-mono" href="{% url 'backoffice:order_detail' order.number %}">{{ order.number }}</a>
+        <time class="bo-sub" datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:"j M, H:i" }}</time>
+      </div>
+      <p><strong>{{ order.customer.full_name|default:"Vente en boutique" }}</strong></p>
+      <p class="bo-sub">{% if order.fulfillment == "DELIVERY" %}{% icon "truck" %} Livraison · {{ order.delivery_zone_name|default:order.shipping_city }}{% else %}{% icon "store" %} Retrait en boutique{% endif %}</p>
+      <ul class="bo-board-lines">{% for item in order.items.all %}<li><b>{{ item.quantity }} ×</b> {{ item.product_name }}</li>{% endfor %}</ul>
+      <div class="bo-board-actions">
+        <a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:packing_slip' order.number %}">{% icon "printer" %}<span>Bon</span></a>
+        {% if can_change_order %}<form method="post" action="{% url 'backoffice:order_update' order.number %}">{% csrf_token %}<input type="hidden" name="status" value="{{ column.next_status }}"><input type="hidden" name="next" value="{{ request.path }}"><button class="bo-btn bo-btn-primary bo-btn-sm" type="submit">{% icon "arrow-right" %}<span>{{ column.next_label }}</span></button></form>{% endif %}
+      </div>
+    </li>{% endfor %}</ul>
+    {% else %}{% include "backoffice/partials/empty.html" with icon="circle-check" title="Rien ici" %}{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<section class="bo-card">{% include "backoffice/partials/empty.html" with icon="circle-check" title="Tout est préparé" text="Aucune commande payée n'attend d'être préparée ou remise." %}</section>
+{% endif %}
+{% endblock %}

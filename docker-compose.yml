@@ -1,3 +1,26 @@
+# Local production-like stack: PostgreSQL, a one-shot migration job, the web app and the
+# background worker. Production runs on Coolify with docker-compose.coolify.yml, which adds
+# HTTPS through Coolify's proxy, the media file server and encrypted off-site backups.
+x-app: &app
+  build:
+    context: .
+    args:
+      WESKA_RELEASE: ${WESKA_RELEASE:-dev}
+  image: weska-ink:${WESKA_RELEASE:-dev}
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://weska:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting the stack}@db:5432/weska
+    DJANGO_DEBUG: "False"
+    WESKA_EMAIL_DELIVERY: worker
+    WESKA_MONITOR_BACKUPS: "False"
+    DJANGO_LOG_FORMAT: ${DJANGO_LOG_FORMAT:-json}
+  volumes:
+    - media_data:/app/media
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:17-alpine
@@ -13,20 +36,36 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py setup_roles"]
+    healthcheck:
+      disable: true
+
   web:
-    build: .
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      DATABASE_URL: postgres://weska:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting the stack}@db:5432/weska
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
-    ports:
-      - "8000:8000"
+    <<: *app
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - media_data:/app/media
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "run_scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+    stop_grace_period: 30s
+
 volumes:
   postgres_data:
   media_data:

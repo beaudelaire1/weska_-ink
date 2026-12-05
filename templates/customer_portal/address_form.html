@@ -1,0 +1,22 @@
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}{% if address %}Modifier une adresse{% else %}Nouvelle adresse{% endif %} · WESKA INK{% endblock %}
+{% block account_content %}
+{% url 'customer_portal:addresses' as back %}
+{% if address %}{% include "customer_portal/partials/head.html" with back_url=back back_label="Mes adresses" kicker="Adresses" title="Modifier l'adresse" ornament="map-pin" %}
+{% else %}{% include "customer_portal/partials/head.html" with back_url=back back_label="Mes adresses" kicker="Adresses" title="Nouvelle adresse" ornament="map-pin" %}{% endif %}
+<form method="post" class="glass-panel glass-form account-form" data-submit-once novalidate>
+  {% csrf_token %}
+  {% include "forms/non_field_errors.html" %}
+  {{ form.label.as_field_group }}
+  <div class="form-row">{{ form.recipient_name.as_field_group }}{{ form.phone.as_field_group }}</div>
+  {{ form.address.as_field_group }}
+  <div class="form-row">{{ form.postal_code.as_field_group }}{{ form.city.as_field_group }}</div>
+  {% if form.delivery_zone %}{{ form.delivery_zone.as_field_group }}{% endif %}
+  {{ form.is_default.as_field_group }}
+  <div class="account-form-actions">
+    <a class="button button-outline" href="{{ back }}">Annuler</a>
+    <button class="button button-dark" type="submit">{% icon "check" %}<span>Enregistrer l'adresse</span></button>
+  </div>
+</form>
+{% endblock %}

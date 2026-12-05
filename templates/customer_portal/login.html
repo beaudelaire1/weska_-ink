@@ -1,3 +1,19 @@
-{% extends "customer_portal/base.html" %}
+{% extends "customer_portal/auth_base.html" %}
+{% load icons %}
 {% block title %}Connexion client · WESKA INK{% endblock %}
-{% block content %}<section class="account-page"><div class="account-intro"><span class="eyebrow">TON ESPACE PERSONNEL</span><h1>Bon retour<br><em>parmi nous.</em></h1><p>Retrouve tes commandes et tes factures en un seul endroit.</p></div><div class="account-panel"><span class="account-step">CONNEXION</span><h2>Se connecter</h2><form method="post" class="account-form">{% csrf_token %}{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}{% if form.non_field_errors %}<div class="account-errors">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="account-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<a class="account-forgot" href="{% url 'customer_portal:password_reset' %}">Mot de passe oublié ?</a><button class="button button-dark" type="submit">Accéder à mon compte <span>↗</span></button></form><p class="account-switch">Pas encore de compte ? <a href="{% url 'customer_portal:signup' %}">Créer mon espace</a></p><p class="account-help"><a href="{% url 'customer_portal:resend_verification' %}">Renvoyer l'e-mail de confirmation</a></p></div></section>{% endblock %}
+{% block heading %}Bon retour.{% endblock %}
+{% block lede %}Retrouve tes commandes, leur suivi et tes factures.{% endblock %}
+{% block panel %}
+<h2 class="glass-title">Se connecter</h2>
+<form method="post" class="glass-form" data-submit-once novalidate>
+  {% csrf_token %}
+  {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+  {{ form }}
+  <a class="form-link form-link-end" href="{% url 'customer_portal:password_reset' %}">Mot de passe oublié ?</a>
+  <button class="button button-dark button-wide button-lg" type="submit">Accéder à mon compte {% icon "arrow-right" %}</button>
+</form>
+<div class="glass-foot">
+  <p>Pas encore de compte ? <a href="{% url 'customer_portal:signup' %}">Créer mon espace</a></p>
+  <p><a href="{% url 'customer_portal:resend_verification' %}">Renvoyer l'e-mail de confirmation</a></p>
+</div>
+{% endblock %}

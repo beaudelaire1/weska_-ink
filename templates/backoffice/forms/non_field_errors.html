@@ -1,0 +1,1 @@
+{% load icons %}{% if form.non_field_errors %}<div class="bo-alert tone-danger" role="alert">{% icon "circle-alert" %}<div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div></div>{% endif %}

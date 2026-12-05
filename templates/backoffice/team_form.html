@@ -1,0 +1,29 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}{% if is_new %}Ajouter une personne{% else %}{{ member.get_full_name|default:member.username }}{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><a href="{% url 'backoffice:team' %}">Équipe</a></li><li><span aria-current="page">{% if is_new %}Nouvelle personne{% else %}{{ member.get_full_name|default:member.username }}{% endif %}</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "user-cog" %}<span>Équipe</span></p>
+    <h1>{% if is_new %}Ajouter une personne<em>.</em>{% else %}{{ member.get_full_name|default:member.username }}{% endif %}</h1>
+    <p class="bo-head-lead">{% if is_new %}Le compte donne accès à l'espace de gestion selon le rôle choisi.{% else %}Dernière connexion : {% if member.last_login %}{{ member.last_login|date:"j F Y à H:i" }}{% else %}jamais{% endif %}.{% endif %}</p>
+  </div>
+</header>
+<form method="post" class="bo-card" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="bo-card-body">{% include "backoffice/forms/non_field_errors.html" %}</div>{% endif %}
+  <section class="bo-form-section" aria-labelledby="sec-personne">
+    <div class="bo-form-section-intro"><h2 id="sec-personne">Personne</h2><p>L'identifiant sert à se connecter.</p></div>
+    <div class="bo-fields">{{ form.first_name.as_field_group }}{{ form.last_name.as_field_group }}{{ form.username.as_field_group }}{{ form.email.as_field_group }}</div>
+  </section>
+  <section class="bo-form-section" aria-labelledby="sec-acces">
+    <div class="bo-form-section-intro"><h2 id="sec-acces">Rôle et accès</h2><p>Retirer l'accès garde l'historique des ventes et des mouvements de la personne.</p></div>
+    <div class="bo-fields">{{ form.role.as_field_group }}{{ form.is_active.as_field_group }}</div>
+  </section>
+  <section class="bo-form-section" aria-labelledby="sec-mdp">
+    <div class="bo-form-section-intro"><h2 id="sec-mdp">Mot de passe</h2><p>{% if is_new %}Au moins 8 caractères, pas uniquement des chiffres ni un mot de passe courant.{% else %}Remplis ces champs seulement pour en définir un nouveau.{% endif %}</p></div>
+    <div class="bo-fields">{{ form.password1.as_field_group }}{{ form.password2.as_field_group }}</div>
+  </section>
+  <div class="bo-form-actions"><a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:team' %}">Annuler</a><button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>{% if is_new %}Créer le compte{% else %}Enregistrer{% endif %}</span></button></div>
+</form>
+{% endblock %}

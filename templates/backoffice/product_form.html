@@ -1,21 +1,71 @@
 {% extends "backoffice/base.html" %}
-{% block title %}{% if is_new %}Nouveau produit{% else %}Modifier {{ product.name }}{% endif %} · Espace de gestion{% endblock %}
+{% load icons bo %}
+{% block title %}{% if is_new %}Nouveau produit{% else %}{{ product.name }}{% endif %}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:products' %}">Produits</a></li><li><span aria-current="page">{% if is_new %}Nouveau produit{% else %}{{ product.name }}{% endif %}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-form-page">
-  <a class="bo-back-link" href="{% url 'backoffice:products' %}">← Retour au catalogue</a>
-  <div class="bo-page-heading"><span class="bo-eyebrow">{% if is_new %}NOUVELLE RÉFÉRENCE{% else %}MODIFICATION DU CATALOGUE{% endif %}</span><h1>{% if is_new %}Ajouter un produit<em>.</em>{% else %}{{ product.name }}<em>.</em>{% endif %}</h1><p>Les montants se saisissent en euros. Le stock reste suivi dans son historique de mouvements.</p></div>
-  <form method="post" enctype="multipart/form-data" class="bo-card bo-product-form" novalidate>
-    {% csrf_token %}{% if form.non_field_errors %}<div class="bo-form-errors">{{ form.non_field_errors }}</div>{% endif %}
-    <div class="bo-form-section"><div class="bo-form-section-heading"><span>01</span><div><h2>Informations produit</h2><p>Les informations visibles par tes clients.</p></div></div><div class="bo-form-grid">
-      {% for field in form %}{% if field.name == 'name' or field.name == 'sku' or field.name == 'collection' or field.name == 'short_description' or field.name == 'description' or field.name == 'image' %}<div class="bo-field{% if field.name == 'description' or field.name == 'short_description' %} bo-field-wide{% endif %}{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
-    </div></div>
-    <div class="bo-form-section"><div class="bo-form-section-heading"><span>02</span><div><h2>Prix et disponibilité</h2><p>Prix affichés et stock d'alerte.</p></div></div><div class="bo-form-grid">
-      {% for field in form %}{% if field.name == 'price' or field.name == 'cost' or field.name == 'initial_stock' or field.name == 'alert_threshold' or field.name == 'status' or field.name == 'is_featured' %}<div class="bo-field{% if field.field.widget.input_type == 'checkbox' %} bo-checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
-    </div></div>
-    <details class="bo-optional-fields"><summary>Caractéristiques et conseils client <span>＋</span></summary><div class="bo-form-grid">
-      {% for field in form %}{% if field.name == 'dimensions' or field.name == 'wear_duration' or field.name == 'application_instructions' or field.name == 'precautions' %}<div class="bo-field{% if field.name == 'application_instructions' or field.name == 'precautions' %} bo-field-wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endif %}{% endfor %}
-    </div></details>
-    <div class="bo-form-actions"><a class="bo-button bo-button-light" href="{% url 'backoffice:products' %}">Annuler</a><button class="bo-button bo-button-dark" type="submit">{% if is_new %}Créer le produit{% else %}Enregistrer les modifications{% endif %} <span>↗</span></button></div>
-  </form>
-</section>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "package" %}<span>{% if is_new %}Nouvelle référence{% else %}Fiche produit{% endif %}</span></p>
+    <h1>{% if is_new %}Ajouter un produit<em>.</em>{% else %}{{ product.name }}{% endif %}</h1>
+    {% if not is_new %}<div class="bo-head-meta">{% badge product.status product.get_status_display %}<span class="bo-mono">{{ product.sku }}</span><span>Modifié le {{ product.updated_at|date:"j F Y à H:i" }}</span></div>
+    {% else %}<p class="bo-head-lead">Les montants se saisissent en euros. Tu pourras ajouter d'autres photos juste après la création.</p>{% endif %}
+  </div>
+  {% if not is_new %}<div class="bo-head-actions">
+    {% if product.status == "PUBLISHED" %}<a class="bo-btn bo-btn-secondary" href="{{ product.get_absolute_url }}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir dans la boutique</span></a>{% endif %}
+    {% if perms.inventory.view_stockitem %}<a class="bo-btn bo-btn-secondary" href="{% url 'inventory:list' %}?q={{ product.sku|urlencode }}">{% icon "boxes" %}<span>Stock</span></a>{% endif %}
+  </div>{% endif %}
+</header>
+
+<form method="post" enctype="multipart/form-data" class="bo-card" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="bo-card-body">{% include "backoffice/forms/non_field_errors.html" %}</div>{% endif %}
+
+  <section class="bo-form-section" aria-labelledby="sec-infos">
+    <div class="bo-form-section-intro"><h2 id="sec-infos">Informations</h2><p>Ce que tes clients lisent sur la fiche produit.</p></div>
+    <div class="bo-fields">{{ form.name.as_field_group }}{{ form.sku.as_field_group }}{{ form.collection.as_field_group }}{{ form.short_description.as_field_group }}{{ form.description.as_field_group }}</div>
+  </section>
+
+  <section class="bo-form-section" aria-labelledby="sec-photos">
+    <div class="bo-form-section-intro"><h2 id="sec-photos">Photos</h2><p>Le visuel principal apparaît dans les listes. Les photos de la galerie s'affichent sur la fiche produit, dans l'ordre choisi.</p></div>
+    <div class="bo-stack">
+      <div class="bo-fields">{{ form.image.as_field_group }}</div>
+      {% if gallery %}
+        {{ gallery.management_form }}
+        {% if gallery.non_form_errors %}<div class="bo-alert tone-danger" role="alert">{% icon "circle-alert" %}<div>{% for error in gallery.non_form_errors %}<p>{{ error }}</p>{% endfor %}</div></div>{% endif %}
+        {% if gallery.forms %}<div class="bo-gallery">{% for photo in gallery.forms %}
+          <div class="bo-gallery-item">
+            {% for hidden in photo.hidden_fields %}{{ hidden }}{% endfor %}
+            {% if photo.instance.image %}<img src="{{ photo.instance.image.url }}" alt="{{ photo.instance.alt_text }}" loading="lazy">{% endif %}
+            {{ photo.alt_text.as_field_group }}
+            {{ photo.display_order.as_field_group }}
+            {{ photo.DELETE.as_field_group }}
+          </div>
+        {% endfor %}</div>{% endif %}
+        <div class="bo-fields">{{ upload.photos.as_field_group }}</div>
+      {% else %}
+        <p class="bo-help">{% icon "info" %} La galerie sera disponible dès que le produit sera créé.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="bo-form-section" aria-labelledby="sec-prix">
+    <div class="bo-form-section-intro"><h2 id="sec-prix">Prix et stock</h2><p>Le coût d'achat reste interne et sert au calcul de ta marge.</p></div>
+    <div class="bo-fields">{{ form.price.as_field_group }}{{ form.cost.as_field_group }}{% if form.initial_stock %}{{ form.initial_stock.as_field_group }}{% endif %}{{ form.alert_threshold.as_field_group }}</div>
+  </section>
+
+  <section class="bo-form-section" aria-labelledby="sec-visibilite">
+    <div class="bo-form-section-intro"><h2 id="sec-visibilite">Visibilité</h2><p>Seul « Publié » rend le produit visible sur le site. « Non publié » : en préparation. « Indisponible » : retiré pour un temps. « Archivé » : plus vendu. Dans ces trois cas, le produit reste dans la base mais n'apparaît pas aux clients.</p></div>
+    <div class="bo-fields">{{ form.status.as_field_group }}{{ form.is_featured.as_field_group }}</div>
+  </section>
+
+  <section class="bo-form-section" aria-labelledby="sec-details">
+    <div class="bo-form-section-intro"><h2 id="sec-details">Caractéristiques et conseils</h2><p>Facultatif. Affiché dans les onglets de la fiche produit.</p></div>
+    <div class="bo-fields">{{ form.dimensions.as_field_group }}{{ form.wear_duration.as_field_group }}{{ form.application_instructions.as_field_group }}{{ form.precautions.as_field_group }}</div>
+  </section>
+
+  <div class="bo-form-actions">
+    <a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:products' %}">Annuler</a>
+    <button class="bo-btn bo-btn-primary" type="submit">{% icon "check" %}<span>{% if is_new %}Créer le produit{% else %}Enregistrer{% endif %}</span></button>
+  </div>
+</form>
 {% endblock %}

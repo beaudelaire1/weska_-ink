@@ -1,0 +1,57 @@
+/* ==========================================================================
+   WESKA INK · jetons de la charte graphique (v1.0)
+   Seul fichier du site public où une couleur est écrite en hexadécimal.
+   Toute autre feuille de style utilise ces variables.
+   ========================================================================== */
+:root {
+  /* 03 · Palette chromatique : les six couleurs de la marque. */
+  --noir: #171312;   /* structure, textes, logo sur fond clair */
+  --creme: #f6f0e8;  /* fond principal */
+  --nude: #d9c2ae;   /* fonds secondaires et encarts */
+  --brun: #765344;   /* titres secondaires et accents textuels */
+  --cuivre: #b77b61; /* filets, détails, repères (jamais de petit texte) */
+  --rose: #c98f91;   /* accent ponctuel (jamais de texte) */
+
+  /* Dérivés : uniquement des mélanges des couleurs ci-dessus. */
+  --creme-clair: #faf8f4;  /* crème 50 % + blanc : surfaces de cartes et champs */
+  --creme-fonce: #eaded1;  /* crème 60 % + nude 40 % : encarts */
+  --filet: #e0cebc;        /* nude 75 % + crème 25 % : filets et bordures */
+  --noir-doux: #383432;    /* noir 85 % + crème : texte courant secondaire (10,9:1) */
+  --noir-attenue: #5a5552; /* noir 70 % + crème : mentions, légendes (6,5:1 sur crème) */
+
+  /* États fonctionnels (hors palette de marque, uniquement pour les erreurs). */
+  --erreur: #9b3a2a;
+  --erreur-fond: #f4e3dc;
+
+  /* 04 · Typographie */
+  --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: var(--sans);
+
+  /* 05 · Composition : une grille commune */
+  --page: 1280px;
+  --pad: clamp(22px, 5.6vw, 88px);
+  --content: calc(var(--page) - 2 * var(--pad));
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Noms historiques utilisés par site.css, rattachés à la charte. */
+  --paper: var(--creme);
+  --paper-dark: var(--creme-fonce);
+  --ink: var(--noir);
+  --ink-soft: var(--noir-doux);
+  --muted: var(--noir-attenue);
+  --line: var(--filet);
+  --rust: var(--cuivre);
+  --rust-dark: var(--brun);
+  --brown: var(--brun);
+  --copper: var(--cuivre);
+  --cream: var(--creme-clair);
+  --white: var(--creme-clair);
+  --nude-soft: var(--creme-fonce);
+  --green: var(--noir);
+  --ok: var(--brun);
+  --warn: var(--brun);
+  --danger: var(--erreur);
+  --shadow-lg: 0 24px 60px rgb(23 19 18 / .12);
+  --focus: 0 0 0 3px rgb(183 123 97 / .4);
+}

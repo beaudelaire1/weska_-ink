@@ -1,4 +1,6 @@
 from django.contrib.sitemaps import Sitemap
+from django.urls import reverse
+
 from .models import Collection, Product
 
 
@@ -19,3 +21,14 @@ class CollectionsSitemap(Sitemap):
 
     def items(self):
         return Collection.objects.filter(is_active=True)
+
+
+class StaticPagesSitemap(Sitemap):
+    changefreq = "monthly"
+    priority = 0.5
+
+    def items(self):
+        return ["home", "catalog:list", "about", "faq", "contact", "legal"]
+
+    def location(self, item):
+        return reverse(item)

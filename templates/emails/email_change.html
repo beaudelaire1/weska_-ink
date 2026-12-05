@@ -1,0 +1,12 @@
+{% extends "emails/base.html" %}
+{% block email_title %}Confirme ta nouvelle adresse e-mail · WESKA INK{% endblock %}
+{% block preheader %}Confirme la nouvelle adresse de ton espace client WESKA INK.{% endblock %}
+{% block content %}
+{% include "emails/partials/heading.html" with eyebrow="Ton profil" title="Confirme ta nouvelle adresse." %}
+<p style="margin:0 0 26px;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">Tu as demandé à utiliser <strong style="color:#171312;">{{ new_email }}</strong> pour ton espace client WESKA INK. Confirme-la pour y recevoir tes prochaines commandes et factures.</p>
+{% include "emails/partials/button.html" with url=confirm_url label="Confirmer cette adresse" %}
+{% include "emails/partials/link_fallback.html" with url=confirm_url %}
+<p style="margin:22px 0 0;padding:14px 16px;border-radius:12px;background-color:#f6f0e8;color:#383432;font-family:Inter,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">Ce lien est valable 24 heures. Si tu n'es pas à l'origine de cette demande, ignore cet e-mail : ton adresse actuelle reste en place.</p>
+{% include "emails/partials/signature.html" %}
+{% endblock %}
+{% block footer_note %}Message automatique de changement d'adresse.{% endblock %}

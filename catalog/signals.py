@@ -5,7 +5,8 @@ from .models import Product
 
 
 @receiver(post_save, sender=Product)
-def ensure_stock_item(sender, instance, created, **kwargs):
-    if created:
+def ensure_stock_item(sender, instance, created, raw=False, **kwargs):
+    # raw : chargement de données (loaddata, import_shop_data), le stock arrive avec le produit.
+    if created and not raw:
         from inventory.models import StockItem
         StockItem.objects.get_or_create(product=instance)

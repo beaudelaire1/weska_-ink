@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Page introuvable · WESKA INK{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="shop-page status-page">
+  <p class="status-code">404</p>
+  <h1>Cette page n'existe pas.</h1>
+  <p>Le lien est peut-être ancien, ou le motif n'est plus en ligne.</p>
+  <div class="confirmation-actions"><a class="button button-dark" href="{% url 'catalog:list' %}">Voir la boutique</a><a class="button button-outline" href="{% url 'home' %}">Accueil</a></div>
+</div>
+{% endblock %}

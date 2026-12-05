@@ -1,50 +1,96 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}Vue d'ensemble · WESKA INK{% endblock %}
+{% load money icons bo %}
+{% block title %}Vue d'ensemble{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Vue d'ensemble</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-dashboard">
-  <div class="bo-page-heading bo-heading-with-action">
-    <div><span class="bo-eyebrow">{{ today|date:"l d F Y"|upper }}</span><h1>Bonjour {{ request.user.get_short_name|default:request.user.username }}<em>.</em></h1><p>Voici ce qui se passe dans ta boutique aujourd'hui.</p></div>
-    <div class="bo-heading-actions">{% if can_products %}<a class="bo-button bo-button-light" href="{% url 'backoffice:products' %}">Gérer le catalogue <span>↗</span></a>{% endif %}{% if perms.catalog.add_product %}<a class="bo-button bo-button-dark" href="{% url 'backoffice:product_create' %}">＋ Ajouter un produit</a>{% endif %}</div>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "calendar" %}<span>{{ today|date:"l j F Y" }}</span></p>
+    <h1>Bonjour {{ request.user.get_short_name|default:request.user.username }}<em>.</em></h1>
+    <p class="bo-head-lead">Voici l'essentiel de la boutique aujourd'hui.</p>
   </div>
-  <div class="bo-kpis">
-    {% if can_orders %}<article class="bo-kpi bo-kpi-featured"><div class="bo-kpi-top"><span>CHIFFRE DU JOUR</span><span class="bo-kpi-mark">€</span></div><strong>{{ today_revenue|money }}</strong><small>{{ today_order_count }} commande{{ today_order_count|pluralize }} payée{{ today_order_count|pluralize }}</small></article>{% endif %}
-    {% if can_orders %}<article class="bo-kpi"><div class="bo-kpi-top"><span>COMMANDES OUVERTES</span><span class="bo-kpi-mark">↗</span></div><strong>{{ active_order_count|stringformat:"02d" }}</strong><small>en attente, préparation ou remise</small></article>{% endif %}
-    {% if can_stock %}<article class="bo-kpi {% if low_stock_count %}bo-kpi-alert{% endif %}"><div class="bo-kpi-top"><span>STOCK À SURVEILLER</span><span class="bo-kpi-mark">▤</span></div><strong>{{ low_stock_count|stringformat:"02d" }}</strong><small>référence{{ low_stock_count|pluralize }} au seuil d'alerte</small></article>{% endif %}
-    {% if can_products %}<article class="bo-kpi"><div class="bo-kpi-top"><span>PRODUITS EN LIGNE</span><span class="bo-kpi-mark">◇</span></div><strong>{{ published_product_count|stringformat:"02d" }}</strong><small>références publiées</small></article>{% endif %}
-    {% if can_customers %}<article class="bo-kpi"><div class="bo-kpi-top"><span>CLIENTS</span><span class="bo-kpi-mark">♧</span></div><strong>{{ customer_count|stringformat:"02d" }}</strong><small>dans le fichier clients</small></article>{% endif %}
-    {% if can_billing %}<article class="bo-kpi{% if draft_invoice_count %} bo-kpi-alert{% endif %}"><div class="bo-kpi-top"><span>FACTURES À FINALISER</span><span class="bo-kpi-mark">▧</span></div><strong>{{ draft_invoice_count|stringformat:"02d" }}</strong><small>{{ invoice_month_total|money }} émises ce mois</small></article>{% endif %}
+  <div class="bo-head-actions">
+    {% if perms.orders.add_order %}<a class="bo-btn bo-btn-secondary" href="{% url 'pos:sale' %}">{% icon "store" %}<span>Ouvrir la caisse</span></a>{% endif %}
+    {% if perms.catalog.add_product %}<a class="bo-btn bo-btn-primary" href="{% url 'backoffice:product_create' %}">{% icon "plus" %}<span>Ajouter un produit</span></a>{% endif %}
   </div>
+</header>
 
-  <div class="bo-dashboard-grid">
-    {% if can_orders %}<section class="bo-card bo-revenue-card">
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">LES 7 DERNIERS JOURS</span><h2>Ventes encaissées</h2></div><span class="bo-card-note">{{ today|date:"F Y" }}</span></div>
-      <div class="bo-chart" role="img" aria-label="Chiffre d'affaires encaissé par jour sur les sept derniers jours">
-        {% for day in revenue_days %}<div class="bo-chart-column" title="{{ day.date|date:'d/m' }} · {{ day.value|money }}"><div class="bo-chart-bar-wrap"><span class="bo-chart-value">{% if day.value %}{{ day.value|money }}{% endif %}</span><div class="bo-chart-bar{% if day.is_today %} is-today{% endif %}" style="--bar-height:{{ day.height }}%;--bar-delay:{{ forloop.counter0 }}0ms"></div></div><small{% if day.is_today %} class="is-today"{% endif %}>{{ day.label }}</small></div>{% endfor %}
+<div class="bo-kpis">
+  {% if can_orders %}
+  <div class="bo-kpi is-dark"><span class="bo-kpi-label">Encaissé aujourd'hui {% icon "wallet" %}</span><span class="bo-kpi-value">{{ today_revenue|money }}</span><span class="bo-kpi-note">{{ today_order_count }} commande{{ today_order_count|pluralize }} payée{{ today_order_count|pluralize }}</span></div>
+  <a class="bo-kpi{% if preparation_count %} is-alert{% endif %}" href="{% url 'backoffice:preparation' %}"><span class="bo-kpi-label">À préparer {% icon "clipboard-list" %}</span><span class="bo-kpi-value">{{ preparation_count|default:0 }}</span><span class="bo-kpi-note">{{ active_order_count }} commande{{ active_order_count|pluralize }} en cours au total</span></a>
+  {% endif %}
+  {% if can_stock %}<a class="bo-kpi{% if low_stock_count %} is-alert{% endif %}" href="{% url 'inventory:list' %}?low=1"><span class="bo-kpi-label">Stock à surveiller {% icon "boxes" %}</span><span class="bo-kpi-value">{{ low_stock_count }}</span><span class="bo-kpi-note">référence{{ low_stock_count|pluralize }} au seuil d'alerte</span></a>{% endif %}
+  {% if can_products %}<a class="bo-kpi" href="{% url 'backoffice:products' %}?status=PUBLISHED"><span class="bo-kpi-label">Produits en ligne {% icon "package" %}</span><span class="bo-kpi-value">{{ published_product_count }}</span><span class="bo-kpi-note">visibles dans la boutique</span></a>{% endif %}
+  {% if can_billing %}<a class="bo-kpi{% if draft_invoice_count %} is-alert{% endif %}" href="{% url 'billing:list' %}?status=DRAFT"><span class="bo-kpi-label">Factures à finaliser {% icon "receipt" %}</span><span class="bo-kpi-value">{{ draft_invoice_count }}</span><span class="bo-kpi-note">{{ invoice_month_total|money }} émis ce mois</span></a>{% endif %}
+</div>
+
+<div class="bo-grid-main">
+  <div class="bo-stack">
+    {% if can_orders %}
+    <section class="bo-card" aria-labelledby="ventes-semaine">
+      <div class="bo-card-head"><div><h2 id="ventes-semaine">Ventes des 7 derniers jours</h2><p>Montant des commandes payées, boutique en ligne et caisse.</p></div><a class="bo-btn bo-btn-ghost bo-btn-sm" href="{% url 'backoffice:statistics' %}">{% icon "chart-column" %}<span>Statistiques</span></a></div>
+      <div class="bo-chart" role="list" aria-label="Ventes par jour">
+        {% for day in revenue_days %}<div class="bo-chart-col{% if day.is_today %} is-today{% endif %}{% if not day.value %} is-zero{% endif %}" role="listitem" style="--h: {{ day.height|default:0 }}%" tabindex="0" aria-label="{{ day.date|date:'l j F' }} : {{ day.value|money }}"><span class="bo-chart-tip" aria-hidden="true">{{ day.value|money }}</span><span class="bo-chart-bar"></span><span class="bo-chart-label" aria-hidden="true">{{ day.label }} {{ day.date|date:"j" }}</span></div>{% endfor %}
       </div>
-      <div class="bo-chart-foot"><span>Chiffre enregistré sur les commandes payées</span><span>Dernière mise à jour · maintenant</span></div>
-    </section>{% endif %}
+    </section>
 
-    {% if can_orders %}<section class="bo-card bo-orders-card">
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">SUIVI DES VENTES</span><h2>Commandes récentes</h2></div><a class="bo-text-link" href="{% url 'backoffice:orders' %}">Tout voir <span>↗</span></a></div>
-      <div class="bo-order-list">{% for order in recent_orders %}<a class="bo-order-row" href="{% url 'backoffice:order_detail' order.number %}"><span class="bo-order-icon">{% if order.channel == 'POS' %}C{% else %}W{% endif %}</span><span class="bo-order-main"><b>{{ order.customer.full_name|default:"Vente en boutique" }}</b><small>{{ order.number }} · {{ order.created_at|date:"d/m · H:i" }}</small></span><span class="bo-order-state state-{{ order.status|lower }}">{{ order.get_status_display }}</span><strong>{{ order.total_cents|money }}</strong></a>{% empty %}<div class="bo-empty"><span>↗</span><b>Pas encore de commande</b><small>Les ventes apparaîtront ici.</small></div>{% endfor %}</div>
-    </section>{% endif %}
+    <section class="bo-card" aria-labelledby="commandes-recentes">
+      <div class="bo-card-head"><h2 id="commandes-recentes">Commandes récentes</h2><a class="bo-link" href="{% url 'backoffice:orders' %}">Toutes les commandes</a></div>
+      {% if recent_orders %}<ul class="bo-list">{% for order in recent_orders %}<li><a class="bo-list-row" href="{% url 'backoffice:order_detail' order.number %}">
+        <span class="bo-list-icon">{% if order.channel == "POS" %}{% icon "store" %}{% else %}{% icon "shopping-bag" %}{% endif %}</span>
+        <span><strong>{{ order.customer.full_name|default:"Vente en boutique" }}</strong><span class="bo-sub">{{ order.number }} · {{ order.created_at|date:"j M, H:i" }}</span></span>
+        <span class="bo-list-end">{% badge order.status order.get_status_display %}<strong>{{ order.total_cents|money }}</strong></span>
+      </a></li>{% endfor %}</ul>
+      {% else %}{% include "backoffice/partials/empty.html" with icon="shopping-bag" title="Pas encore de commande" text="Les ventes en ligne et en caisse apparaîtront ici." %}{% endif %}
+    </section>
+    {% endif %}
 
-    {% if can_stock %}<section class="bo-card bo-stock-card">
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">RÉAPPROVISIONNEMENT</span><h2>Stocks à surveiller</h2></div><a class="bo-text-link" href="{% url 'inventory:list' %}?low=1">Voir les stocks <span>↗</span></a></div>
-      <div class="bo-low-list">{% for stock in low_stock_items %}<div class="bo-low-row"><span class="bo-stock-symbol{% if stock.available == 0 %} is-empty{% endif %}">{% if stock.available == 0 %}!{% else %}·{% endif %}</span><span><b>{{ stock.product.name }}</b><small>{{ stock.product.sku }} · alerte à {{ stock.alert_threshold }}</small></span><strong class="{% if stock.available == 0 %}is-zero{% endif %}">{{ stock.available }} <small>dispo.</small></strong></div>{% empty %}<div class="bo-empty bo-empty-inline"><span>✓</span><b>Tout est sous contrôle</b><small>Aucun produit n'a atteint son seuil d'alerte.</small></div>{% endfor %}</div>
-    </section>{% endif %}
-
-    {% if can_stock %}<section class="bo-card bo-movement-card">
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">TRAÇABILITÉ</span><h2>Derniers mouvements</h2></div><a class="bo-text-link" href="{% url 'inventory:list' %}">Historique complet <span>↗</span></a></div>
-      <div class="bo-movement-list">{% for movement in recent_movements %}<div class="bo-movement-row"><span class="bo-movement-mark{% if movement.quantity_delta < 0 %} is-out{% endif %}">{% if movement.quantity_delta < 0 %}−{% else %}+{% endif %}</span><span><b>{{ movement.stock_item.product.name }}</b><small>{{ movement.get_movement_type_display }} · {{ movement.created_at|date:"d/m · H:i" }}</small></span><strong class="{% if movement.quantity_delta < 0 %}is-out{% endif %}">{{ movement.quantity_delta|stringformat:"+d" }}</strong></div>{% empty %}<div class="bo-empty bo-empty-inline"><span>◷</span><b>Aucun mouvement récent</b><small>Les entrées et sorties de stock seront historisées ici.</small></div>{% endfor %}</div>
-    </section>{% endif %}
-
-    {% if can_billing %}<section class="bo-card bo-orders-card bo-invoice-card">
-      <div class="bo-card-heading"><div><span class="bo-eyebrow">SUIVI ADMINISTRATIF</span><h2>Facturation récente</h2></div><a class="bo-text-link" href="{% url 'billing:list' %}">Ouvrir la facturation <span>↗</span></a></div>
-      <div class="bo-order-list">{% for invoice in recent_invoices %}<a class="bo-order-row" href="{% url 'billing:detail' invoice.pk %}"><span class="bo-order-icon">F</span><span class="bo-order-main"><b>{{ invoice.buyer_name|default:invoice.order.number }}</b><small>{% if invoice.number %}{{ invoice.number }}{% else %}Brouillon{% endif %} · {{ invoice.order.number }}</small></span><span class="bo-order-state state-{{ invoice.status|lower }}">{{ invoice.get_status_display }}</span><strong>{% if invoice.status == 'ISSUED' %}{{ invoice.total_incl_tax_cents|money }}{% else %}À finaliser{% endif %}</strong></a>{% empty %}<div class="bo-empty"><span>▧</span><b>Aucune facture</b><small>Crée un brouillon depuis une commande payée.</small><a class="bo-text-link" href="{% url 'billing:list' %}">Configurer la facturation ↗</a></div>{% endfor %}</div>
-    </section>{% endif %}
+    {% if can_billing %}
+    <section class="bo-card" aria-labelledby="factures-recentes">
+      <div class="bo-card-head"><h2 id="factures-recentes">Factures récentes</h2><a class="bo-link" href="{% url 'billing:list' %}">Factures et avoirs</a></div>
+      {% if recent_invoices %}<ul class="bo-list">{% for invoice in recent_invoices %}<li><a class="bo-list-row" href="{% url 'billing:detail' invoice.pk %}">
+        <span class="bo-list-icon">{% icon "receipt" %}</span>
+        <span><strong>{{ invoice.buyer_name|default:invoice.order.number }}</strong><span class="bo-sub">{{ invoice.number|default:"Brouillon" }} · commande {{ invoice.order.number }}</span></span>
+        <span class="bo-list-end">{% badge invoice.status invoice.get_status_display %}{% if invoice.status == "ISSUED" %}<strong>{{ invoice.total_incl_tax_cents|money }}</strong>{% endif %}</span>
+      </a></li>{% endfor %}</ul>
+      {% else %}{% include "backoffice/partials/empty.html" with icon="receipt" title="Aucune facture" text="Crée une facture depuis une commande payée." %}{% endif %}
+    </section>
+    {% endif %}
   </div>
-  <div class="bo-quick-actions"><span class="bo-eyebrow">RACCOURCIS</span>{% if can_products %}<a href="{% url 'backoffice:products' %}"><span>◇</span>Catalogue produits <i>↗</i></a>{% endif %}{% if can_stock %}<a href="{% url 'inventory:list' %}"><span>▤</span>Inventaire et mouvements <i>↗</i></a>{% endif %}{% if can_orders %}<a href="{% url 'backoffice:orders' %}"><span>↗</span>Commandes et préparation <i>↗</i></a>{% endif %}{% if can_customers %}<a href="{% url 'backoffice:customers' %}"><span>♧</span>Fichier clients <i>↗</i></a>{% endif %}{% if can_billing %}<a href="{% url 'billing:list' %}"><span>▧</span>Factures et avoirs <i>↗</i></a>{% endif %}</div>
-</section>
+
+  <div class="bo-stack">
+    {% if can_stock %}
+    <section class="bo-card" aria-labelledby="stock-alerte">
+      <div class="bo-card-head"><h2 id="stock-alerte">Stock à surveiller</h2><a class="bo-link" href="{% url 'inventory:list' %}?low=1">Voir</a></div>
+      {% if low_stock_items %}<ul class="bo-list">{% for stock in low_stock_items %}<li><div class="bo-list-row">
+        <span class="bo-list-icon{% if stock.available_qty <= 0 %} is-out{% endif %}">{% if stock.available_qty <= 0 %}{% icon "circle-alert" %}{% else %}{% icon "boxes" %}{% endif %}</span>
+        <span><strong>{{ stock.product.name }}</strong><span class="bo-sub">{{ stock.product.sku }} · alerte à {{ stock.alert_threshold }}</span></span>
+        <span class="bo-list-end"><span class="{% if stock.available_qty <= 0 %}bo-qty-out{% endif %}">{{ stock.available_qty }} dispo.</span></span>
+      </div></li>{% endfor %}</ul>
+      {% else %}{% include "backoffice/partials/empty.html" with icon="circle-check" title="Tout est en stock" text="Aucun produit n'a atteint son seuil d'alerte." %}{% endif %}
+    </section>
+
+    <section class="bo-card" aria-labelledby="mouvements">
+      <div class="bo-card-head"><h2 id="mouvements">Derniers mouvements</h2><a class="bo-link" href="{% url 'inventory:list' %}">Historique</a></div>
+      {% if recent_movements %}<ul class="bo-list">{% for movement in recent_movements %}<li><div class="bo-list-row">
+        <span class="bo-list-icon">{% if movement.quantity_delta < 0 %}{% icon "arrow-down" %}{% else %}{% icon "arrow-up" %}{% endif %}</span>
+        <span><strong>{{ movement.stock_item.product.name }}</strong><span class="bo-sub">{{ movement.get_movement_type_display }} · {{ movement.created_at|date:"j M, H:i" }}</span></span>
+        <span class="bo-list-end"><span class="{% if movement.quantity_delta < 0 %}bo-qty-out{% else %}bo-qty-in{% endif %}">{{ movement.quantity_delta|stringformat:"+d" }}</span></span>
+      </div></li>{% endfor %}</ul>
+      {% else %}{% include "backoffice/partials/empty.html" with icon="boxes" title="Aucun mouvement" text="Les entrées et sorties de stock seront listées ici." %}{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="bo-card" aria-labelledby="raccourcis">
+      <div class="bo-card-head"><h2 id="raccourcis">Raccourcis</h2></div>
+      <div class="bo-card-body bo-shortcuts">
+        {% if can_orders %}<a class="bo-shortcut" href="{% url 'backoffice:preparation' %}">{% icon "clipboard-list" %}<span>Préparer les commandes</span>{% icon "chevron-right" %}</a>{% endif %}
+        {% if perms.orders.view_promocode %}<a class="bo-shortcut" href="{% url 'backoffice:promotions' %}">{% icon "percent" %}<span>Codes promo</span>{% icon "chevron-right" %}</a>{% endif %}
+        {% if can_customers %}<a class="bo-shortcut" href="{% url 'backoffice:customers' %}">{% icon "users" %}<span>Fichier clients</span>{% icon "chevron-right" %}</a>{% endif %}
+        <a class="bo-shortcut" href="{% url 'backoffice:settings' %}">{% icon "settings" %}<span>Réglages</span>{% icon "chevron-right" %}</a>
+      </div>
+    </section>
+  </div>
+</div>
 {% endblock %}

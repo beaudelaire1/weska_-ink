@@ -1,0 +1,7 @@
+{% load icons %}<div class="account-empty glass-panel">
+  <span class="account-empty-icon" aria-hidden="true">{% icon icon %}</span>
+  {% if script %}<p class="script-note">{{ script }}</p>{% endif %}
+  <h2>{{ title }}</h2>
+  <p>{{ text }}</p>
+  {% if action_url %}<a class="button button-dark" href="{{ action_url }}">{{ action_label }} {% icon "arrow-right" %}</a>{% endif %}
+</div>

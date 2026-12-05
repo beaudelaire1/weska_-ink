@@ -1,0 +1,41 @@
+{% extends "customer_portal/account_base.html" %}
+{% load icons %}
+{% block title %}Profil et sécurité · WESKA INK{% endblock %}
+{% block account_content %}
+{% include "customer_portal/partials/head.html" with kicker="Espace client" title="Profil et sécurité" ornament="shield-check" lede="Tes informations servent à préparer tes commandes et à te prévenir. Elles ne sont jamais partagées." %}
+<div class="settings-stack">
+  <section class="settings-section glass-panel" aria-labelledby="infos">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "user" %}</span><div><h2 id="infos">Informations personnelles</h2><p>Le nom qui figure sur tes commandes et tes factures.</p></div></div>
+    <form method="post" class="glass-form" data-submit-once novalidate>{% csrf_token %}<input type="hidden" name="action" value="profile">
+      {% include "forms/non_field_errors.html" with form=profile_form %}
+      <div class="form-row">{{ profile_form.full_name.as_field_group }}{{ profile_form.phone.as_field_group }}</div>
+      <div class="account-form-actions"><button class="button button-dark" type="submit">{% icon "check" %}<span>Enregistrer</span></button></div>
+    </form>
+  </section>
+
+  <section class="settings-section glass-panel" aria-labelledby="email">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "mail" %}</span><div><h2 id="email">Adresse e-mail</h2><p>Actuelle : <b>{{ request.user.email }}</b>. C'est ton identifiant de connexion et l'adresse où arrivent tes confirmations.</p></div></div>
+    <details class="settings-disclosure"{% if open_panel == "email" %} open{% endif %}>
+      <summary>{% icon "pencil" %}<span>Changer d'adresse e-mail</span></summary>
+      <form method="post" class="glass-form" data-submit-once novalidate>{% csrf_token %}<input type="hidden" name="action" value="email">
+        <p class="account-muted">Nous enverrons un lien de confirmation à la nouvelle adresse. Rien ne change tant que tu ne l'as pas ouvert.</p>
+        <div class="form-row">{{ email_form.email.as_field_group }}{{ email_form.password.as_field_group }}</div>
+        <div class="account-form-actions"><button class="button button-dark" type="submit">{% icon "send" %}<span>Envoyer le lien</span></button></div>
+      </form>
+    </details>
+  </section>
+
+  <section class="settings-section glass-panel" aria-labelledby="mdp">
+    <div class="settings-intro"><span class="settings-icon" aria-hidden="true">{% icon "key-round" %}</span><div><h2 id="mdp">Mot de passe</h2><p>{% if request.user.last_login %}Dernière connexion le {{ request.user.last_login|date:"j F Y à H:i" }}.{% endif %} Un e-mail te prévient à chaque changement.</p></div></div>
+    <details class="settings-disclosure"{% if open_panel == "password" %} open{% endif %}>
+      <summary>{% icon "lock" %}<span>Changer de mot de passe</span></summary>
+      <form method="post" class="glass-form" data-submit-once novalidate>{% csrf_token %}<input type="hidden" name="action" value="password">
+        {% include "forms/non_field_errors.html" with form=password_form %}
+        {{ password_form.old_password.as_field_group }}
+        <div class="form-row">{{ password_form.new_password1.as_field_group }}{{ password_form.new_password2.as_field_group }}</div>
+        <div class="account-form-actions"><button class="button button-dark" type="submit">{% icon "check" %}<span>Changer le mot de passe</span></button></div>
+      </form>
+    </details>
+  </section>
+</div>
+{% endblock %}

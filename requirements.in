@@ -1,0 +1,17 @@
+# Direct dependencies. Edit this file, then regenerate the lock file:
+#   uv pip compile requirements.in --python-version 3.13 --generate-hashes -o requirements.txt
+Django>=5.2,<5.3
+django-jazzmin>=3.0,<4
+django-htmx>=1.26,<2
+dj-database-url>=2.3,<3
+python-dotenv>=1.0,<2
+django-storages[s3]>=1.14,<2
+django-axes[ipware]>=8,<10
+whitenoise>=6.8,<7
+Pillow>=13,<14
+stripe>=12,<14
+psycopg[binary]>=3.2,<4
+gunicorn>=23,<24
+reportlab>=4.2,<5
+sentry-sdk[django]>=2.20,<3
+openpyxl>=3.1,<4

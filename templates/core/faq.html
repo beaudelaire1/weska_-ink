@@ -1,3 +1,18 @@
 {% extends "base.html" %}
-{% block title %}FAQ · WESKA INK{% endblock %}
-{% block content %}<section class="editorial-page"><span class="eyebrow">LES PETITES QUESTIONS</span><h1>Tout ce qu'il<br><em>faut savoir.</em></h1><div class="faq-list"><details open><summary>Comment appliquer un tattoo temporaire ?</summary><p>La fiche produit précisera la méthode adaptée à chaque modèle. Suis toujours les instructions reçues avec ton tattoo et applique-le sur une peau propre et sèche.</p></details><details><summary>Combien de temps tient-il ?</summary><p>La durée dépend du motif et des conditions de port. La durée estimée sera indiquée sur chaque fiche produit.</p></details><details><summary>Où livrez-vous ?</summary><p>Les zones, tarifs et délais de livraison en Guyane seront affichés pendant la commande dès leur configuration.</p></details><details><summary>Comment récupérer ma commande ?</summary><p>Le retrait est proposé. Les informations pratiques seront communiquées avec la confirmation de commande.</p></details></div></section>{% endblock %}
+{% load money icons %}
+{% block title %}Questions fréquentes · WESKA INK{% endblock %}
+{% block content %}
+<div class="shop-page editorial">
+  <header class="shop-page-head"><p class="kicker kicker-ornament">{% icon "sprout" %}Avant de commander</p><h1>Questions <em>fréquentes</em></h1></header>
+  <div class="faq-list">
+    <details open><summary>Comment poser un tatouage temporaire ?</summary><p>Sur une peau propre et sèche. La méthode exacte dépend du motif : elle est indiquée sur sa fiche, rubrique « Comment le poser », et sur la notice fournie avec le tatouage.</p></details>
+    <details><summary>Combien de temps tient-il ?</summary><p>Cela dépend du motif, de l'endroit où il est posé et des frottements. La durée estimée est indiquée sur chaque fiche, rubrique « Durée de tenue ».</p></details>
+    <details><summary>Où livrez-vous et à quel prix ?</summary><p>{% if delivery_zones %}Nous livrons en Guyane dans ces zones :</p><ul>{% for zone in delivery_zones %}<li><strong>{{ zone.name }}</strong> ({{ zone.communes }}) : {{ zone.fee_cents|money }}</li>{% endfor %}</ul><p>Le tarif s'ajoute au moment de la commande, selon la zone choisie.{% else %}La livraison n'est pas encore ouverte. Le retrait est disponible pour toutes les commandes.{% endif %}</p></details>
+    <details><summary>Comment fonctionne le retrait ?</summary><p>Le retrait est gratuit. {{ pickup_instructions }}</p></details>
+    <details><summary>Comment payer ?</summary><p>{% if card_payment %}Par carte bancaire, sur la page de paiement sécurisée de Stripe. WESKA INK ne voit ni ne stocke tes numéros de carte.{% else %}Le paiement en ligne sera bientôt disponible. En attendant, l'équipe te recontacte après ta commande.{% endif %}</p></details>
+    <details><summary>Comment suivre ma commande ?</summary><p>Avec ton <a href="{% url 'customer_portal:home' %}">espace client</a>, créé avec la même adresse e-mail que ta commande. Tu y retrouves tes commandes, leur statut et tes factures.</p></details>
+    <details><summary>Je veux annuler ou j'ai un souci avec ma commande.</summary><p><a href="{% url 'contact' %}">Écris-nous</a> en indiquant le numéro de commande (il commence par WI-). Une commande annulée est remboursée sur la carte utilisée.</p></details>
+    {% for entry in extra_questions %}<details><summary>{{ entry.question }}</summary>{{ entry.answer|linebreaks }}</details>{% endfor %}
+  </div>
+</div>
+{% endblock %}

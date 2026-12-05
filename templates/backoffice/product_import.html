@@ -1,0 +1,77 @@
+{% extends "backoffice/base.html" %}
+{% load icons bo %}
+{% block title %}Importer des produits{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:products' %}">Produits</a></li><li><span aria-current="page">Import Excel</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "file-text" %}<span>Catalogue</span></p>
+    <h1>Importer depuis Excel<em>.</em></h1>
+    <p class="bo-head-lead">Une ligne par produit. Une référence déjà connue met le produit à jour, une nouvelle le crée. Rien n'est enregistré avant ta validation.</p>
+  </div>
+  <div class="bo-head-actions">
+    <a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:product_import_template' %}">{% icon "download" %}<span>Modèle vierge</span></a>
+    <a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:product_export' %}">{% icon "download" %}<span>Catalogue actuel</span></a>
+  </div>
+</header>
+
+{% if not rows %}
+<form method="post" enctype="multipart/form-data" class="bo-card" novalidate>
+  {% csrf_token %}
+  <section class="bo-form-section" aria-labelledby="sec-fichier">
+    <div class="bo-form-section-intro"><h2 id="sec-fichier">Ton fichier</h2><p>Pars du modèle vierge, ou exporte le catalogue actuel pour le modifier puis le réimporter.</p></div>
+    <div class="bo-stack">
+      <div class="bo-fields">{{ form.workbook.as_field_group }}</div>
+      <div class="bo-alert tone-info">{% icon "eye-off" %}<div><strong>Non publié par défaut.</strong><p>Un nouveau produit sans statut arrive « Non publié » : il est dans la base mais invisible sur le site jusqu'à ce que tu le publies. Les photos s'ajoutent ensuite dans chaque fiche.</p></div></div>
+    </div>
+  </section>
+  <div class="bo-form-actions">
+    <a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:products' %}">Annuler</a>
+    <button class="bo-btn bo-btn-primary" type="submit">{% icon "search" %}<span>Vérifier le fichier</span></button>
+  </div>
+</form>
+{% else %}
+<section class="bo-kpis" aria-label="Résumé de l'import">
+  <div class="bo-kpi is-dark"><span class="bo-kpi-label">À créer {% icon "plus" %}</span><span class="bo-kpi-value">{{ create_count }}</span><span class="bo-kpi-note">{% if draft_count %}dont {{ draft_count }} non publié{{ draft_count|pluralize }}{% else %}nouvelles références{% endif %}</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">À mettre à jour {% icon "pencil" %}</span><span class="bo-kpi-value">{{ update_count }}</span><span class="bo-kpi-note">produits déjà dans la base</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">Sans changement {% icon "check" %}</span><span class="bo-kpi-value">{{ unchanged_count }}</span><span class="bo-kpi-note">ignorés</span></div>
+  <div class="bo-kpi"><span class="bo-kpi-label">En erreur {% icon "circle-alert" %}</span><span class="bo-kpi-value">{{ error_count }}</span><span class="bo-kpi-note">{% if error_count %}ces lignes ne seront pas importées{% else %}tout est lisible{% endif %}</span></div>
+</section>
+
+{% if new_collections %}<div class="bo-alert tone-warning bo-section-gap-b" role="status">{% icon "layers" %}<div>{% if new_collections|length > 1 %}<strong>Nouvelles collections : {{ new_collections|join:", " }}.</strong><p>Elles seront créées masquées sur le site. Affiche-les depuis Collections quand tu es prêt.</p>{% else %}<strong>Nouvelle collection : {{ new_collections.0 }}.</strong><p>Elle sera créée masquée sur le site. Affiche-la depuis Collections quand tu es prêt.</p>{% endif %}</div></div>{% endif %}
+
+<section class="bo-card" aria-labelledby="apercu-titre">
+  <div class="bo-card-head"><div><h2 id="apercu-titre">Aperçu ligne par ligne</h2><p class="bo-mono">{{ filename }}</p></div></div>
+  <div class="bo-table-wrap">
+    <table class="bo-table bo-table-cards">
+      <thead><tr>
+        <th scope="col" class="is-num">Ligne</th>
+        <th scope="col">Produit</th>
+        <th scope="col">Action</th>
+        <th scope="col">Visibilité</th>
+        <th scope="col" class="is-num">Prix TTC</th>
+        <th scope="col" class="is-num">Stock</th>
+        <th scope="col">Détail</th>
+      </tr></thead>
+      <tbody>
+      {% for row in rows %}<tr>
+        <td data-label="Ligne" class="is-num bo-sub">{{ row.line }}</td>
+        <td class="is-primary"><strong>{{ row.name|default:"—" }}</strong><small class="bo-mono">{{ row.sku|default:"sans référence" }}</small></td>
+        <td data-label="Action">{% if not row.ok %}<span class="bo-badge tone-danger">Erreur</span>{% elif row.action == "create" %}<span class="bo-badge tone-ready">Création</span>{% elif row.changes %}<span class="bo-badge tone-info">Mise à jour</span>{% else %}<span class="bo-badge tone-muted">Inchangé</span>{% endif %}</td>
+        <td data-label="Visibilité">{% if not row.ok %}<span class="bo-sub">—</span>{% elif row.status_label %}{% badge row.values.status row.status_label %}{% else %}<span class="bo-sub">inchangée</span>{% endif %}</td>
+        <td data-label="Prix" class="is-num">{% if row.values.price %}{{ row.values.price|floatformat:"2g" }} €{% else %}<span class="bo-sub">—</span>{% endif %}</td>
+        <td data-label="Stock" class="is-num">{% if row.stock is not None %}{{ row.stock }}{% else %}<span class="bo-sub">—</span>{% endif %}</td>
+        <td data-label="Détail">{% if row.errors %}<ul class="bo-import-errors">{% for error in row.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% elif row.changes %}<span class="bo-sub">{{ row.changes|join:", " }}</span>{% elif row.new_collection %}<span class="bo-sub">Collection {{ row.new_collection }} (nouvelle)</span>{% endif %}</td>
+      </tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="{% url 'backoffice:product_import_confirm' %}" class="bo-form-actions bo-import-actions">
+    {% csrf_token %}
+    {% if error_count %}<p class="bo-form-actions-note bo-import-note">{% icon "info" %}<span>Corrige les lignes en erreur dans Excel puis réimporte, ou importe dès maintenant les lignes valides.</span></p>{% endif %}
+    <a class="bo-btn bo-btn-ghost" href="{% url 'backoffice:product_import' %}">{% icon "arrow-left" %}<span>Choisir un autre fichier</span></a>
+    {% with total=create_count|add:update_count %}<button class="bo-btn bo-btn-primary" type="submit"{% if not total %} disabled{% endif %}>{% icon "check" %}<span>{% if total %}Importer {{ total }} produit{{ total|pluralize }}{% else %}Rien à importer{% endif %}</span></button>{% endwith %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

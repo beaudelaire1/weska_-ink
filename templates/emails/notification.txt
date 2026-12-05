@@ -1,20 +1,31 @@
-{{ notification.get_kind_display }}{% if order %} · Commande {{ order.number }}{% endif %}
-{{ notification.title }}
+{% if order %}Commande {{ order.number }}{% else %}{{ notification.get_kind_display }}{% endif %}
+{{ headline }}
 
 {{ notification.message }}
-{% if product_visual %}
+{% if steps %}
+Suivi : {% for step in steps %}{% if step.state == "done" %}[x]{% elif step.state == "current" %}[>]{% else %}[ ]{% endif %} {{ step.label }}{% if not forloop.last %}  ·  {% endif %}{% endfor %}
+{% endif %}{% if order %}
+Passée le {{ order.created_at|date:"j F Y" }}
+{% if order.fulfillment == "DELIVERY" %}Livraison : {{ order.shipping_address }}{% if order.shipping_city %}, {{ order.shipping_postal_code }} {{ order.shipping_city }}{% endif %}
+{% if order.tracking_reference %}Référence de suivi : {{ order.tracking_reference }}
+{% endif %}{% elif customer_facing %}Retrait : {{ pickup_instructions }}
+{% endif %}{% endif %}{% if stock_figures %}
+{% for label, value, alert in stock_figures %}{{ label }} : {{ value }}
+{% endfor %}{% endif %}{% if product_visual %}
 Produit concerné : {{ product_visual.name }} ({{ product_visual.sku }})
-{% endif %}
-{% if show_order_summary %}
-Récapitulatif de commande
+{% endif %}{% if show_order_summary %}
+{% if customer_facing %}Ta sélection{% else %}Articles{% endif %}
 {% for item in order_items %}- {{ item.quantity }} × {{ item.name }} : {{ item.line_total }}
 {% endfor %}Sous-total : {{ subtotal_display }}
 {% if order.discount_cents %}Réduction : -{{ discount_display }}
 {% endif %}{% if order.shipping_cents %}Livraison : {{ shipping_display }}
 {% endif %}Total : {{ total_display }}
-{% endif %}
-{% if target_url %}
-Consulter : {{ target_url }}
-{% endif %}
+{% endif %}{% if target_url %}
+{% if customer_facing %}Voir en ligne{% else %}Ouvrir dans la gestion{% endif %} : {{ target_url }}
+{% endif %}{% if customer_facing %}
+Une question ? {{ contact_url }}
 
+À très vite,
+L'équipe WESKA INK
+{% endif %}
 WESKA INK · Change de style, pas de peau.

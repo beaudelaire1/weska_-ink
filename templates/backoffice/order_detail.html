@@ -1,22 +1,133 @@
 {% extends "backoffice/base.html" %}
-{% load money %}
-{% block title %}{{ order.number }} · Commandes{% endblock %}
+{% load money icons bo %}
+{% block title %}Commande {{ order.number }}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:orders' %}">Commandes</a></li><li><span aria-current="page">{{ order.number }}</span></li>{% endblock %}
 {% block content %}
-<section class="bo-page bo-detail-page">
-  <a class="bo-back-link" href="{% url 'backoffice:orders' %}">← Retour aux commandes</a>
-  <div class="bo-page-heading bo-heading-with-action"><div><span class="bo-eyebrow">{{ order.get_channel_display|upper }} · {{ order.created_at|date:"d F Y · H:i"|upper }}</span><h1>{{ order.number }}<em>.</em></h1><p>Commande de {% if order.customer %}{{ order.customer.full_name }}{% else %}client sans compte associé{% endif %}.</p></div><span class="bo-status bo-order-status status-{{ order.status|lower }}">{{ order.get_status_display }}</span></div>
-  <div class="bo-admin-detail-grid">
-    <div class="bo-admin-main-column">
-      <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">RÉCAPITULATIF</span><h2>Articles commandés</h2></div><span class="bo-card-note">{{ order.items.count }} ligne{{ order.items.count|pluralize }}</span></div><div class="bo-table-wrap"><table class="bo-table"><thead><tr><th>ARTICLE</th><th>RÉFÉRENCE</th><th>QUANTITÉ</th><th>PRIX UNITAIRE</th><th>TOTAL</th></tr></thead><tbody>{% for item in order.items.all %}<tr><td><b>{{ item.product_name }}</b></td><td>{{ item.sku|default:"—" }}</td><td>{{ item.quantity }}</td><td>{{ item.unit_price_cents|money }}</td><td class="bo-price">{{ item.line_total_cents|money }}</td></tr>{% endfor %}</tbody></table></div><div class="bo-order-totals"><div><span>Sous-total</span><b>{{ order.subtotal_cents|money }}</b></div>{% if order.discount_cents %}<div><span>Réduction</span><b>−{{ order.discount_cents|money }}</b></div>{% endif %}<div><span>Livraison</span><b>{{ order.shipping_cents|money }}</b></div><div class="bo-order-grand-total"><span>Total TTC</span><b>{{ order.total_cents|money }}</b></div></div></section>
-      <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">HISTORIQUE</span><h2>Étapes de la commande</h2></div></div><div class="bo-timeline">{% for event in order.status_history.all %}<article class="bo-timeline-item"><span class="bo-timeline-dot"></span><div><b>{{ event.get_new_status_display }}</b><small>{{ event.created_at|date:"d/m/Y · H:i" }}{% if event.actor %} · {{ event.actor.get_short_name|default:event.actor.username }}{% endif %}</small>{% if event.note %}<p>{{ event.note }}</p>{% endif %}</div></article>{% empty %}<p class="bo-inline-empty">Aucun événement enregistré.</p>{% endfor %}</div></section>
-    </div>
-    <aside class="bo-admin-side-column">
-      <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">CLIENT</span><h2>{% if order.customer %}{{ order.customer.full_name }}{% else %}Vente en boutique{% endif %}</h2></div></div>{% if order.customer %}<div class="bo-detail-facts"><p><span>E-mail</span><b>{{ order.customer.email|default:"Non renseigné" }}</b></p><p><span>Téléphone</span><b>{{ order.customer.phone|default:"Non renseigné" }}</b></p><a class="bo-text-link" href="{% url 'backoffice:customer_detail' order.customer_id %}">Ouvrir la fiche client ↗</a></div>{% else %}<p class="bo-inline-empty">Aucune fiche client associée.</p>{% endif %}</section>
-      <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">REMISE</span><h2>{{ order.get_fulfillment_display }}</h2></div></div><div class="bo-detail-facts">{% if order.fulfillment == 'DELIVERY' %}<p><span>Zone</span><b>{% if order.delivery_zone_name %}{{ order.delivery_zone_name }}{% elif order.delivery_zone %}{{ order.delivery_zone.name }}{% else %}—{% endif %}</b></p><p><span>Adresse</span><b>{{ order.shipping_address|default:"—" }}{% if order.shipping_postal_code %}, {{ order.shipping_postal_code }}{% endif %}{% if order.shipping_city %} {{ order.shipping_city }}{% endif %}</b></p>{% else %}<p><span>Mode de retrait</span><b>Retrait en boutique</b></p>{% endif %}<p><span>Paiement</span><b>{{ order.payment_method_label|default:"Paiement en ligne" }}</b></p><p><span>Enregistrée par</span><b>{% if order.created_by %}{{ order.created_by.get_short_name|default:order.created_by.username }}{% else %}Boutique en ligne{% endif %}</b></p></div></section>
-      {% if can_change %}<section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">TRAITEMENT</span><h2>Mettre à jour</h2></div></div><form method="post" class="bo-simple-form">{% csrf_token %}<input type="hidden" name="action" value="status"><div class="bo-field"><label for="{{ status_form.status.id_for_label }}">{{ status_form.status.label }}</label>{{ status_form.status }}{% if status_form.status.errors %}<div class="bo-field-errors">{{ status_form.status.errors }}</div>{% endif %}</div><div class="bo-field"><label for="{{ status_form.note.id_for_label }}">{{ status_form.note.label }}</label>{{ status_form.note }}{% if status_form.note.errors %}<div class="bo-field-errors">{{ status_form.note.errors }}</div>{% endif %}</div><button class="bo-button bo-button-dark" type="submit">Enregistrer le statut <span>↗</span></button></form></section>
-      <section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">SUIVI INTERNE</span><h2>Notes et livraison</h2></div></div><form method="post" class="bo-simple-form">{% csrf_token %}<input type="hidden" name="action" value="operations">{% for field in operations_form %}<div class="bo-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="bo-help">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="bo-field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}<button class="bo-button bo-button-light" type="submit">Enregistrer les notes</button></form></section>{% elif order.notes or order.tracking_reference %}<section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">SUIVI INTERNE</span><h2>Informations équipe</h2></div></div><div class="bo-detail-facts">{% if order.tracking_reference %}<p><span>Référence de suivi</span><b>{{ order.tracking_reference }}</b></p>{% endif %}{% if order.notes %}<p><span>Notes</span><b>{{ order.notes|linebreaksbr }}</b></p>{% endif %}</div></section>{% endif %}
-      {% if can_view_invoice %}<section class="bo-card bo-admin-card"><div class="bo-card-heading"><div><span class="bo-eyebrow">FACTURATION</span><h2>Document de vente</h2></div></div>{% if invoice %}<p class="bo-detail-invoice">{% if invoice.status == 'ISSUED' %}{{ invoice.number }} · facture émise{% else %}Brouillon de facture{% endif %}</p><a class="bo-button bo-button-light bo-button-full" href="{% url 'billing:detail' invoice.pk %}">Consulter la facture <span>↗</span></a>{% elif can_create_invoice and order.status != 'PENDING' and order.status != 'CANCELLED' and order.status != 'REFUNDED' %}<p class="bo-inline-empty">Aucune facture n'a encore été créée pour cette vente.</p><form method="post" action="{% url 'billing:from_order' order.number %}">{% csrf_token %}<button class="bo-button bo-button-light bo-button-full" type="submit">Créer un brouillon <span>↗</span></button></form>{% else %}<p class="bo-inline-empty">Aucun document de facturation associé.</p>{% endif %}</section>{% endif %}
-    </aside>
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% if order.channel == "POS" %}{% icon "store" %}{% else %}{% icon "shopping-bag" %}{% endif %}<span>{{ order.get_channel_display }}</span></p>
+    <h1 class="bo-mono-title">{{ order.number }}</h1>
+    <div class="bo-head-meta">{% badge order.status order.get_status_display %}<span>{{ order.created_at|date:"l j F Y à H:i" }}</span>{% if order.promo_code_label %}<span class="bo-tag">{% icon "tag" %}{{ order.promo_code_label }}</span>{% endif %}</div>
   </div>
-</section>
+  <div class="bo-head-actions">
+    <a class="bo-btn bo-btn-secondary" href="{% url 'backoffice:packing_slip' order.number %}">{% icon "printer" %}<span>Bon de préparation</span></a>
+    {% if order.channel == "POS" %}<a class="bo-btn bo-btn-secondary" href="{% url 'pos:receipt' order.number %}">{% icon "file-text" %}<span>Justificatif</span></a>{% endif %}
+  </div>
+</header>
+
+<div class="bo-grid-main">
+  <div class="bo-stack">
+    <section class="bo-card" aria-labelledby="articles">
+      <div class="bo-card-head"><h2 id="articles">Articles</h2><span class="bo-count">{{ order.items.all|length }} ligne{{ order.items.all|length|pluralize }}</span></div>
+      <div class="bo-table-wrap"><table class="bo-table bo-table-cards">
+        <thead><tr><th scope="col">Article</th><th scope="col">Référence</th><th scope="col" class="is-num">Quantité</th><th scope="col" class="is-num">Prix unitaire</th><th scope="col" class="is-num">Total</th></tr></thead>
+        <tbody>{% for item in order.items.all %}<tr>
+          <td class="is-primary"><strong>{{ item.product_name }}</strong></td>
+          <td data-label="Référence"><span class="bo-mono">{{ item.sku|default:"—" }}</span></td>
+          <td data-label="Quantité" class="is-num">{{ item.quantity }}</td>
+          <td data-label="Prix unitaire" class="is-num">{{ item.unit_price_cents|money }}</td>
+          <td data-label="Total" class="is-num"><strong>{{ item.line_total_cents|money }}</strong></td>
+        </tr>{% endfor %}</tbody>
+      </table></div>
+      <div class="bo-totals">
+        <div><span>Articles</span><span>{{ order.subtotal_cents|money }}</span></div>
+        {% if order.discount_cents %}<div><span>Réduction{% if order.promo_code_label %} ({{ order.promo_code_label }}){% endif %}</span><span>−{{ order.discount_cents|money }}</span></div>{% endif %}
+        <div><span>{% if order.fulfillment == "DELIVERY" %}Livraison{% else %}Retrait{% endif %}</span><span>{% if order.shipping_cents %}{{ order.shipping_cents|money }}{% else %}Offert{% endif %}</span></div>
+        <div class="is-total"><span>Total TTC</span><span>{{ order.total_cents|money }}</span></div>
+      </div>
+    </section>
+
+    <section class="bo-card" aria-labelledby="historique">
+      <div class="bo-card-head"><h2 id="historique">Historique</h2></div>
+      <div class="bo-card-body">
+        {% if order.status_history.all %}<ol class="bo-timeline">{% for event in order.status_history.all %}<li>
+          <strong>{{ event.get_new_status_display }}</strong>
+          <small>{{ event.created_at|date:"j M Y, H:i" }}{% if event.actor %} · {{ event.actor.get_short_name|default:event.actor.username }}{% endif %}</small>
+          {% if event.note %}<p>{{ event.note }}</p>{% endif %}
+        </li>{% endfor %}</ol>
+        {% else %}<p class="bo-sub">Aucune étape enregistrée.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+
+  <aside class="bo-stack" aria-label="Traitement de la commande">
+    {% if can_change and status_form.fields.status.choices|length > 1 %}
+    <section class="bo-card" aria-labelledby="statut">
+      <div class="bo-card-head"><h2 id="statut">Faire avancer</h2></div>
+      <form method="post" class="bo-card-body bo-form">{% csrf_token %}<input type="hidden" name="action" value="status">
+        <div class="bo-fields bo-fields-1">{{ status_form.status.as_field_group }}{{ status_form.note.as_field_group }}</div>
+        <button class="bo-btn bo-btn-primary bo-btn-block" type="submit">{% icon "check" %}<span>Enregistrer le statut</span></button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="bo-card" aria-labelledby="client">
+      <div class="bo-card-head"><h2 id="client">Client</h2>{% if order.customer %}<a class="bo-link" href="{% url 'backoffice:customer_detail' order.customer_id %}">Fiche client</a>{% endif %}</div>
+      <div class="bo-card-body">{% if order.customer %}<dl class="bo-facts">
+        <div><dt>Nom</dt><dd>{{ order.customer.full_name }}</dd></div>
+        <div><dt>E-mail</dt><dd>{% if order.customer.email %}<a class="bo-link" href="mailto:{{ order.customer.email }}">{{ order.customer.email }}</a>{% else %}Non renseigné{% endif %}</dd></div>
+        <div><dt>Téléphone</dt><dd>{% if order.customer.phone %}<a class="bo-link" href="tel:{{ order.customer.phone }}">{{ order.customer.phone }}</a>{% else %}Non renseigné{% endif %}</dd></div>
+      </dl>{% else %}<p class="bo-sub">Vente enregistrée sans fiche client.</p>{% endif %}</div>
+    </section>
+
+    <section class="bo-card" aria-labelledby="remise">
+      <div class="bo-card-head"><h2 id="remise">{{ order.get_fulfillment_display }}</h2></div>
+      <div class="bo-card-body"><dl class="bo-facts">
+        {% if order.fulfillment == "DELIVERY" %}
+        <div><dt>Zone</dt><dd>{% if order.delivery_zone_name %}{{ order.delivery_zone_name }}{% elif order.delivery_zone %}{{ order.delivery_zone.name }}{% else %}—{% endif %}</dd></div>
+        <div><dt>Adresse</dt><dd>{{ order.shipping_address|default:"—" }}{% if order.shipping_postal_code or order.shipping_city %}<br>{{ order.shipping_postal_code }} {{ order.shipping_city }}{% endif %}</dd></div>
+        {% else %}<div><dt>Mode</dt><dd>Retrait en boutique</dd></div>{% endif %}
+        <div><dt>Paiement</dt><dd>{{ order.payment_method_label|default:"Paiement en ligne" }}</dd></div>
+        <div><dt>Enregistrée par</dt><dd>{% if order.created_by %}{{ order.created_by.get_short_name|default:order.created_by.username }}{% else %}Boutique en ligne{% endif %}</dd></div>
+      </dl></div>
+    </section>
+
+    {% if can_change %}
+    <section class="bo-card" aria-labelledby="suivi">
+      <div class="bo-card-head"><h2 id="suivi">Suivi et notes</h2></div>
+      <form method="post" class="bo-card-body bo-form">{% csrf_token %}<input type="hidden" name="action" value="operations">
+        <div class="bo-fields bo-fields-1">{% for field in operations_form %}{{ field.as_field_group }}{% endfor %}</div>
+        <button class="bo-btn bo-btn-secondary bo-btn-block" type="submit">Enregistrer</button>
+      </form>
+    </section>
+    {% elif order.notes or order.tracking_reference %}
+    <section class="bo-card" aria-labelledby="suivi">
+      <div class="bo-card-head"><h2 id="suivi">Suivi et notes</h2></div>
+      <div class="bo-card-body"><dl class="bo-facts">{% if order.tracking_reference %}<div><dt>Référence de suivi</dt><dd>{{ order.tracking_reference }}</dd></div>{% endif %}{% if order.notes %}<div><dt>Notes</dt><dd>{{ order.notes|linebreaksbr }}</dd></div>{% endif %}</dl></div>
+    </section>
+    {% endif %}
+
+    {% if can_view_invoice %}
+    <section class="bo-card" aria-labelledby="facture">
+      <div class="bo-card-head"><h2 id="facture">Facture</h2></div>
+      <div class="bo-card-body bo-stack">
+        {% if invoice %}
+        <p>{% badge invoice.status invoice.get_status_display %} {% if invoice.number %}<span class="bo-mono">{{ invoice.number }}</span>{% endif %}</p>
+        <a class="bo-btn bo-btn-secondary bo-btn-block" href="{% url 'billing:detail' invoice.pk %}">{% icon "receipt" %}<span>Ouvrir la facture</span></a>
+        {% elif can_create_invoice and order.status != "PENDING" and order.status != "CANCELLED" and order.status != "REFUNDED" %}
+        <p class="bo-sub">Aucune facture pour cette vente.</p>
+        <form method="post" action="{% url 'billing:from_order' order.number %}">{% csrf_token %}<button class="bo-btn bo-btn-secondary bo-btn-block" type="submit">{% icon "plus" %}<span>Créer un brouillon de facture</span></button></form>
+        {% else %}<p class="bo-sub">Aucune facture associée.</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if can_refund %}
+    <section class="bo-card" aria-labelledby="annulation">
+      <div class="bo-card-head"><h2 id="annulation">Annuler et rembourser</h2></div>
+      <form method="post" class="bo-card-body bo-form" data-bo-confirm="La commande {{ order.number }} sera annulée et {{ order.total_cents|money }} seront remboursés au client. Un avoir sera créé si une facture a été émise. Cette action est définitive." data-bo-confirm-tone="danger" data-bo-confirm-label="Annuler et rembourser">
+        {% csrf_token %}<input type="hidden" name="action" value="refund">
+        {% include "backoffice/forms/non_field_errors.html" with form=refund_form %}
+        <div class="bo-fields bo-fields-1">{% for field in refund_form %}{{ field.as_field_group }}{% endfor %}</div>
+        <button class="bo-btn bo-btn-danger-soft bo-btn-block" type="submit">{% icon "circle-x" %}<span>Annuler et rembourser {{ order.total_cents|money }}</span></button>
+      </form>
+    </section>
+    {% elif refund_locked %}
+    <section class="bo-card" aria-labelledby="annulation">
+      <div class="bo-card-head"><h2 id="annulation">Annuler et rembourser</h2></div>
+      <div class="bo-card-body"><p class="bo-sub">La préparation a commencé : cette commande ne peut plus être annulée ni remboursée depuis l'espace de gestion.</p></div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

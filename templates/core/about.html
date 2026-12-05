@@ -1,3 +1,13 @@
 {% extends "base.html" %}
+{% load icons %}
 {% block title %}Notre histoire · WESKA INK{% endblock %}
-{% block content %}<section class="editorial-page"><span class="eyebrow">WESKA INK · NOTRE HISTOIRE</span><h1>L'encre ne décide<br><em>pas pour toi.</em></h1><p class="editorial-lede">WESKA INK, c'est une façon libre de porter un dessin. Des tatouages temporaires pour les envies du jour, les étapes qu'on veut célébrer et les histoires qu'on aime raconter.</p><div class="editorial-block"><span>01 / LA LIBERTÉ</span><p>Choisis un motif parce qu'il te parle maintenant. Change d'avis, change de place, change de peau. Le style n'a pas besoin d'être définitif pour compter.</p></div><div class="editorial-block"><span>02 / LE DESSIN</span><p>Chaque pièce est sélectionnée pour sa finesse et son caractère. Les visuels et caractéristiques détaillés seront ajoutés au fil de la préparation du catalogue.</p></div><a class="button button-dark" href="{% url 'catalog:list' %}">Découvrir la boutique <span>↗</span></a></section>{% endblock %}
+{% block content %}
+<div class="shop-page editorial">
+  <header class="shop-page-head"><p class="kicker kicker-ornament">{% icon "moon" %}Notre histoire</p><h1>Change de style, <em>pas de peau.</em></h1></header>
+  <div class="editorial-body">
+    <p class="editorial-lede">WESKA INK propose des tatouages temporaires, vendus en ligne en Guyane. L'idée est simple : porter un dessin qui te plaît aujourd'hui, sans t'engager pour toujours.</p>
+    <p>Chaque motif a sa fiche avec ses dimensions, sa durée de tenue, sa méthode de pose et ses précautions. Tu commandes en ligne et tu récupères ta commande au retrait, ou tu te fais livrer dans les communes desservies.</p>
+    <a class="button button-dark" href="{% url 'catalog:list' %}">Voir les motifs</a>
+  </div>
+</div>
+{% endblock %}

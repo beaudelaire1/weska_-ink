@@ -1,0 +1,35 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}Textes de la boutique{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:settings' %}">Réglages</a></li><li><span aria-current="page">Textes de la boutique</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "megaphone" %}<span>Réglages</span></p>
+    <h1>Textes de la boutique<em>.</em></h1>
+    <p class="bo-head-lead">Le bandeau d'annonce et les questions fréquentes, modifiables sans développeur.</p>
+  </div>
+  <div class="bo-head-actions"><a class="bo-btn bo-btn-secondary" href="{% url 'faq' %}" target="_blank" rel="noopener">{% icon "external-link" %}<span>Voir la FAQ</span></a></div>
+</header>
+<div class="bo-grid-main">
+  <section class="bo-card" aria-labelledby="faq-titre" id="faq">
+    <div class="bo-card-head"><div><h2 id="faq-titre">Questions fréquentes</h2><p>Affichées sous les réponses sur la livraison, le paiement et le retrait.</p></div>{% if can_add_faq %}<a class="bo-btn bo-btn-primary bo-btn-sm" href="{% url 'backoffice:faq_create' %}">{% icon "plus" %}<span>Ajouter</span></a>{% endif %}</div>
+    {% if faq_entries %}<ul class="bo-list">{% for entry in faq_entries %}<li><div class="bo-list-row">
+      <span class="bo-list-icon">{% icon "circle-help" %}</span>
+      <span><strong>{{ entry.question }}</strong><span class="bo-sub">{{ entry.answer|truncatechars:110 }}</span></span>
+      <span class="bo-list-end">{% if entry.is_published %}<span class="bo-badge tone-ready">Publiée</span>{% else %}<span class="bo-badge tone-muted">Masquée</span>{% endif %}{% if can_change_faq %}<a class="bo-icon-button" href="{% url 'backoffice:faq_update' entry.pk %}" title="Modifier">{% icon "pencil" %}<span class="visually-hidden">Modifier « {{ entry.question }} »</span></a>{% endif %}</span>
+    </div></li>{% endfor %}</ul>
+    {% else %}{% url 'backoffice:faq_create' as create_url %}{% if can_add_faq %}{% include "backoffice/partials/empty.html" with icon="circle-help" title="Aucune question ajoutée" text="Les réponses sur la livraison, le paiement et le retrait sont déjà affichées automatiquement." action_url=create_url action_label="Ajouter une question" %}{% else %}{% include "backoffice/partials/empty.html" with icon="circle-help" title="Aucune question ajoutée" %}{% endif %}{% endif %}
+  </section>
+  <section class="bo-card" aria-labelledby="bandeau">
+    <div class="bo-card-head"><h2 id="bandeau">Bandeau d'annonce</h2></div>
+    {% if can_change_content %}<form method="post" class="bo-card-body bo-form" novalidate>{% csrf_token %}
+      <div class="bo-preview-bar" aria-hidden="true"><span>{{ form.instance.announcement_left }}</span>{% if form.instance.announcement_right %}<span>{{ form.instance.announcement_right }}</span>{% endif %}</div>
+      {% include "backoffice/forms/non_field_errors.html" %}
+      <div class="bo-fields bo-fields-1">{% for field in form %}{{ field.as_field_group }}{% endfor %}</div>
+      <button class="bo-btn bo-btn-primary bo-btn-block" type="submit">{% icon "check" %}<span>Mettre à jour le bandeau</span></button>
+    </form>
+    {% else %}<div class="bo-card-body"><div class="bo-preview-bar"><span>{{ form.instance.announcement_left }}</span>{% if form.instance.announcement_right %}<span>{{ form.instance.announcement_right }}</span>{% endif %}</div></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

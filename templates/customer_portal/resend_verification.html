@@ -1,3 +1,14 @@
-{% extends "customer_portal/base.html" %}
+{% extends "customer_portal/auth_base.html" %}
 {% block title %}Renvoyer le lien · WESKA INK{% endblock %}
-{% block content %}<section class="account-message-page account-resend"><span class="eyebrow">VÉRIFICATION E-MAIL</span><h1>Un nouveau<br><em>lien.</em></h1><p>Saisis l'adresse utilisée lors de la création du compte. Nous enverrons un lien si une vérification est encore en attente.</p><form method="post" class="account-form">{% csrf_token %}{% for field in form %}<div class="account-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button button-dark" type="submit">Renvoyer l'e-mail</button></form><a class="account-help" href="{% url 'customer_portal:login' %}">Retour à la connexion</a></section>{% endblock %}
+{% block kicker %}Vérification de l'adresse{% endblock %}
+{% block heading %}Un nouveau lien.{% endblock %}
+{% block lede %}Saisis l'adresse utilisée à la création du compte. Si une vérification est encore en attente, nous renvoyons le lien.{% endblock %}
+{% block panel %}
+<h2 class="glass-title">Renvoyer l'e-mail</h2>
+<form method="post" class="glass-form" data-submit-once novalidate>
+  {% csrf_token %}
+  {{ form }}
+  <button class="button button-dark button-wide button-lg" type="submit">Renvoyer l'e-mail</button>
+</form>
+<div class="glass-foot"><p><a href="{% url 'customer_portal:login' %}">Retour à la connexion</a></p></div>
+{% endblock %}

@@ -1,4 +1,68 @@
-{% extends "customer_portal/base.html" %}
-{% load money %}
+{% extends "customer_portal/account_base.html" %}
+{% load money icons %}
 {% block title %}Commande {{ order.number }} · WESKA INK{% endblock %}
-{% block content %}<section class="customer-dashboard"><a class="account-back" href="{% url 'customer_portal:orders' %}">← Mes commandes</a><div class="customer-welcome customer-order-welcome"><span class="eyebrow">COMMANDE DU {{ order.created_at|date:"d/m/Y" }}</span><h1>{{ order.number }}<em>.</em></h1><p><span class="status-pill status-{{ order.status|lower }}">{{ order.get_status_display }}</span></p></div><div class="customer-detail-grid"><section class="customer-order customer-detail-lines"><div class="customer-order-head"><div><span class="eyebrow">RÉCAPITULATIF</span><h2>Les pièces commandées</h2></div>{% if invoice %}<a class="button button-outline" href="{% url 'customer_portal:invoice_pdf' invoice.pk %}">Télécharger la facture ↗</a>{% endif %}</div>{% for item in order.items.all %}<div class="customer-line"><span><b>{{ item.quantity }} × {{ item.product_name }}</b><small>{{ item.sku }}</small></span><strong>{{ item.line_total_cents|money }}</strong></div>{% endfor %}<div class="customer-line"><span><b>{{ order.get_fulfillment_display }}</b><small>{% if order.fulfillment == "DELIVERY" %}{{ order.shipping_address }} · {{ order.shipping_postal_code }} {{ order.shipping_city }}{% else %}Retrait en Guyane{% endif %}</small></span><strong>{{ order.shipping_cents|money }}</strong></div><div class="customer-total"><span>Total TTC</span><strong>{{ order.total_cents|money }}</strong></div></section><aside class="customer-order customer-order-status"><span class="eyebrow">SUIVI</span><h2>Évolution</h2>{% for event in order.status_history.all %}<div class="customer-event"><span class="customer-event-dot"></span><div><b>{{ event.get_new_status_display }}</b><small>{{ event.created_at|date:"d/m/Y · H:i" }}</small></div></div>{% empty %}<p>Le suivi sera mis à jour au fil de la préparation.</p>{% endfor %}<div class="customer-help-box"><span class="eyebrow">UNE QUESTION ?</span><p>Écris-nous en précisant le numéro <b>{{ order.number }}</b>.</p><a href="{% url 'contact' %}">Contacter WESKA INK ↗</a></div></aside></div></section>{% endblock %}
+{% block account_content %}
+<header class="account-head">
+  <a class="account-back" href="{% url 'customer_portal:orders' %}">{% icon "arrow-left" %}<span>Mes commandes</span></a>
+  <p class="kicker kicker-ornament">{% icon "package" %}<span>Commande du {{ order.created_at|date:"j F Y" }}</span></p>
+  <h1>Suivi de commande<em>.</em></h1>
+  <div class="account-head-meta"><span class="mono">{{ order.number }}</span>{% include "customer_portal/partials/status.html" %}</div>
+</header>
+
+{% if order.status == "PENDING" %}
+<div class="account-notice glass-panel" role="status">{% icon "credit-card" %}<div><b>Le paiement n'a pas été finalisé.</b><p>Les articles restent réservés quelques instants. Termine le paiement pour lancer la préparation.</p></div><a class="button button-dark" href="{% url 'orders:confirmation' order.number %}"><span>Finaliser le paiement</span>{% icon "arrow-right" %}</a></div>
+{% elif order.status == "CANCELLED" or order.status == "REFUNDED" %}
+<div class="account-notice glass-panel" role="status">{% icon "circle-x" %}<div><b>{% if order.status == "REFUNDED" %}Commande annulée et remboursée.{% else %}Commande annulée.{% endif %}</b><p>{% if order.status == "REFUNDED" %}Le remboursement apparaît sur ton moyen de paiement sous 5 à 10 jours ouvrés.{% else %}Aucun article ne sera préparé pour cette commande.{% endif %} Une question ? <a href="{% url 'contact' %}">Écris-nous</a>.</p></div></div>
+{% else %}
+<section class="account-card glass-panel order-progress" aria-label="Avancement">
+  {% include "customer_portal/partials/steps.html" %}
+  {% if order.tracking_reference %}<p class="order-tracking">{% icon "truck" %}<span>Référence de suivi : <b class="mono">{{ order.tracking_reference }}</b></span></p>{% endif %}
+</section>
+{% endif %}
+
+<div class="account-grid account-grid-detail">
+  <section class="account-card glass-panel" aria-labelledby="articles">
+    <div class="account-card-head"><h2 id="articles">Tes motifs</h2><span class="account-muted">{{ order.items.all|length }} article{{ order.items.all|length|pluralize }}</span></div>
+    <ul class="order-lines">{% for item in order.items.all %}<li>
+      <span class="order-thumb is-lg" aria-hidden="true">{% if item.product and item.product.image %}<img src="{{ item.product.image.url }}" alt="" loading="lazy" decoding="async">{% else %}<span>{{ item.product_name|first|upper }}</span>{% endif %}</span>
+      <span class="order-line-text">{% if item.product and item.product.status == "PUBLISHED" %}<a href="{{ item.product.get_absolute_url }}"><b>{{ item.product_name }}</b></a>{% else %}<b>{{ item.product_name }}</b>{% endif %}<small>{{ item.quantity }} × {{ item.unit_price_cents|money }}</small></span>
+      <strong>{{ item.line_total_cents|money }}</strong>
+    </li>{% endfor %}</ul>
+    <dl class="order-totals">
+      <div><dt>Articles</dt><dd>{{ order.subtotal_cents|money }}</dd></div>
+      {% if order.discount_cents %}<div><dt>Code {{ order.promo_code_label|default:"promo" }}</dt><dd>−{{ order.discount_cents|money }}</dd></div>{% endif %}
+      <div><dt>{% if order.fulfillment == "DELIVERY" %}Livraison{% else %}Retrait{% endif %}</dt><dd>{% if order.shipping_cents %}{{ order.shipping_cents|money }}{% else %}Offert{% endif %}</dd></div>
+      <div class="is-total"><dt>Total</dt><dd>{{ order.total_cents|money }}</dd></div>
+    </dl>
+    {% if can_reorder %}<form method="post" action="{% url 'customer_portal:order_reorder' order.number %}" class="order-reorder">{% csrf_token %}<button class="button button-outline" type="submit">{% icon "refresh-cw" %}<span>Commander à nouveau</span></button></form>{% endif %}
+  </section>
+
+  <div class="account-stack">
+    <section class="account-card glass-panel" aria-labelledby="remise">
+      <div class="account-card-head"><h2 id="remise">{% if order.fulfillment == "DELIVERY" %}Livraison{% else %}Retrait{% endif %}</h2></div>
+      <p class="account-fact">{% if order.fulfillment == "DELIVERY" %}{% icon "truck" %}<span>{{ order.shipping_address|default:"Adresse non renseignée" }}<br>{{ order.shipping_postal_code }} {{ order.shipping_city }}{% if order.delivery_zone_name %}<small>Zone {{ order.delivery_zone_name }}</small>{% endif %}</span>{% else %}{% icon "store" %}<span>{{ pickup_instructions }}</span>{% endif %}</p>
+    </section>
+
+    <section class="account-card glass-panel" aria-labelledby="documents">
+      <div class="account-card-head"><h2 id="documents">Documents</h2></div>
+      {% if invoice %}<ul class="doc-rows">
+        <li><a href="{% url 'customer_portal:invoice_pdf' invoice.pk %}">{% icon "file-text" %}<span><b>Facture</b><small class="mono">{{ invoice.number }}</small></span>{% icon "download" %}</a></li>
+        {% for note in invoice.credit_notes.all %}<li><a href="{% url 'customer_portal:credit_note_pdf' note.pk %}">{% icon "receipt" %}<span><b>Avoir</b><small class="mono">{{ note.number }}</small></span>{% icon "download" %}</a></li>{% endfor %}
+      </ul>{% else %}<p class="account-muted">La facture sera disponible ici dès qu'elle aura été émise.</p>{% endif %}
+    </section>
+
+    <section class="account-card glass-panel" aria-labelledby="historique">
+      <div class="account-card-head"><h2 id="historique">Historique</h2></div>
+      {% if history %}<ol class="history">{% for event in history %}<li><b>{{ event.get_new_status_display }}</b><small>{{ event.created_at|date:"j F Y · H:i" }}</small></li>{% endfor %}</ol>
+      {% else %}<p class="account-muted">Le suivi se met à jour à chaque étape.</p>{% endif %}
+    </section>
+
+    <section class="account-card account-help" aria-labelledby="aide">
+      <p class="script-note" aria-hidden="true">Une question ?</p>
+      <h2 id="aide" class="visually-hidden">Une question ?</h2>
+      <p>Écris-nous en indiquant le numéro <span class="mono">{{ order.number }}</span>.</p>
+      <a class="account-link" href="{% url 'contact' %}">Contacter WESKA INK</a>
+    </section>
+  </div>
+</div>
+{% endblock %}

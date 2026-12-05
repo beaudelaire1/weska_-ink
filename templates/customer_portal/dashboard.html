@@ -1,0 +1,77 @@
+{% extends "customer_portal/account_base.html" %}
+{% load money icons %}
+{% block title %}Mon compte · WESKA INK{% endblock %}
+{% block account_content %}
+<header class="account-head account-head-hello">
+  <p class="kicker kicker-ornament">{% icon "sparkle" %}<span>Espace client</span></p>
+  <h1>Bonjour {{ request.user.first_name|default:customer.full_name }}<em>.</em></h1>
+  <p class="script-note">Content de te revoir</p>
+</header>
+
+{% if current_order %}
+<section class="account-spotlight glass-panel" aria-labelledby="commande-en-cours">
+  <div class="spotlight-head">
+    <div>
+      <p class="kicker">{% if current_order.status == "PENDING" %}Paiement à finaliser{% else %}Commande en cours{% endif %}</p>
+      <h2 id="commande-en-cours"><span class="mono">{{ current_order.number }}</span></h2>
+      <small>Passée le {{ current_order.created_at|date:"j F Y" }} · {{ current_order.get_fulfillment_display }}{% if open_count > 1 %} · {{ open_count|add:"-1" }} autre{{ open_count|add:"-1"|pluralize }} en cours{% endif %}</small>
+    </div>
+    {% include "customer_portal/partials/status.html" with order=current_order %}
+  </div>
+  {% include "customer_portal/partials/steps.html" with steps=current_steps %}
+  <div class="spotlight-foot">
+    {% include "customer_portal/partials/thumbs.html" with order=current_order %}
+    <strong>{{ current_order.total_cents|money }}</strong>
+    {% if current_order.status == "PENDING" %}<a class="button button-dark" href="{% url 'orders:confirmation' current_order.number %}">{% icon "credit-card" %}<span>Finaliser le paiement</span></a>
+    {% else %}<a class="button button-dark" href="{% url 'customer_portal:order_detail' current_order.number %}"><span>Suivre ma commande</span>{% icon "arrow-right" %}</a>{% endif %}
+  </div>
+</section>
+{% else %}
+<section class="account-spotlight account-spotlight-quiet glass-panel" aria-labelledby="commande-en-cours">
+  <span class="account-empty-icon" aria-hidden="true">{% icon "package" %}</span>
+  <div><h2 id="commande-en-cours">Aucune commande en cours</h2><p>Ton prochain motif t'attend dans la boutique.</p></div>
+  <a class="button button-dark" href="{% url 'catalog:list' %}"><span>Découvrir les motifs</span>{% icon "arrow-right" %}</a>
+</section>
+{% endif %}
+
+<dl class="account-stats">
+  <div class="glass-panel"><dt>Commandes</dt><dd>{{ order_count }}</dd></div>
+  <div class="glass-panel"><dt>En cours</dt><dd>{{ open_count }}</dd></div>
+  <div class="glass-panel"><dt>Notifications</dt><dd>{{ account_unread }}<small> non lue{{ account_unread|pluralize }}</small></dd></div>
+  <div class="glass-panel"><dt>Membre depuis</dt><dd class="is-text">{{ member_since|date:"F Y" }}</dd></div>
+</dl>
+
+<div class="account-grid">
+  <section class="account-card glass-panel" aria-labelledby="dernieres-commandes">
+    <div class="account-card-head"><h2 id="dernieres-commandes">Dernières commandes</h2><a class="account-link" href="{% url 'customer_portal:orders' %}">Tout voir</a></div>
+    {% if recent_orders %}<ul class="order-rows">{% for order in recent_orders %}<li>
+      <a href="{% url 'customer_portal:order_detail' order.number %}">
+        {% include "customer_portal/partials/thumbs.html" %}
+        <span class="order-row-id"><span class="mono">{{ order.number }}</span><small>{{ order.created_at|date:"j b Y" }}</small></span>
+        {% include "customer_portal/partials/status.html" %}
+        <strong>{{ order.total_cents|money }}</strong>
+      </a>
+    </li>{% endfor %}</ul>
+    {% else %}<p class="account-muted">Tes commandes passées apparaîtront ici.</p>{% endif %}
+  </section>
+
+  <div class="account-stack">
+    <section class="account-card glass-panel" aria-labelledby="adresse-defaut">
+      <div class="account-card-head"><h2 id="adresse-defaut">Adresse par défaut</h2><a class="account-link" href="{% url 'customer_portal:addresses' %}">{% if address_count %}Gérer{% else %}Ajouter{% endif %}</a></div>
+      {% if default_address %}<address class="account-address"><b>{{ default_address.label }}</b>{{ default_address.recipient_name }}<br>{{ default_address.address }}<br>{{ default_address.postal_code }} {{ default_address.city }}</address>
+      {% else %}<p class="account-muted">Enregistre une adresse pour payer plus vite à la livraison.</p>{% endif %}
+    </section>
+    <section class="account-card glass-panel" aria-labelledby="dernieres-notifications">
+      <div class="account-card-head"><h2 id="dernieres-notifications">Notifications</h2><a class="account-link" href="{% url 'customer_portal:notifications' %}">Tout voir</a></div>
+      {% if notifications %}<ul class="notice-rows">{% for notice in notifications %}<li class="{% if not notice.read_at %}is-unread{% endif %}"><b>{{ notice.title }}</b><small>{{ notice.created_at|date:"j b · H:i" }}</small></li>{% endfor %}</ul>
+      {% else %}<p class="account-muted">Rien de neuf pour l'instant.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+<nav class="account-tiles" aria-label="Raccourcis">
+  <a class="account-tile glass-panel" href="{% url 'customer_portal:profile' %}">{% icon "shield-check" %}<b>Profil et sécurité</b><small>Nom, téléphone, e-mail, mot de passe</small></a>
+  <a class="account-tile glass-panel" href="{% url 'customer_portal:preferences' %}">{% icon "sliders-horizontal" %}<b>Préférences</b><small>Mode de remise, nouveautés par e-mail</small></a>
+  <a class="account-tile glass-panel" href="{% url 'customer_portal:privacy' %}">{% icon "lock" %}<b>Mes données</b><small>Télécharger ou supprimer</small></a>
+</nav>
+{% endblock %}
