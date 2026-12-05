@@ -31,7 +31,7 @@ jobs:
       DATABASE_URL: postgres://weska:weska@localhost:5432/weska
       DJANGO_SECRET_KEY: ci-only-secret-key-not-used-anywhere-else-0123456789
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
@@ -67,7 +67,7 @@ jobs:
     name: Image Docker
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Construire l'image
         run: docker build --build-arg WESKA_RELEASE=${{ github.sha }} -t weska-ink:ci .
       - name: Construire les images média et sauvegarde
