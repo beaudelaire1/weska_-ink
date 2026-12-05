@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load money icons assets %}
+{% block title %}Paiement · Commande {{ order.number }} · WESKA INK{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="shop-page payment-page">
+  {% include "orders/partials/steps.html" with step=3 %}
+  <header class="shop-page-head"><h1>Paiement</h1></header>
+  <div class="checkout-grid">
+    <details class="checkout-summary-mobile glass-panel">
+      <summary><span>Récapitulatif · {{ order.items.all|length }} motif{{ order.items.all|length|pluralize }}</span><strong>{{ order.total_cents|money }}</strong></summary>
+      {% include "orders/partials/order_lines.html" %}
+    </details>
+
+    <form class="payment-card glass-panel glass-form" data-stripe-payment novalidate>
+      <div class="payment-card-head">
+        <h2>{% icon "credit-card" %} Carte bancaire</h2>
+        <p class="payment-reserved">{% icon "clock" %}<span>Ton stock est réservé jusqu'à {{ expires_at|time:"H:i" }}.</span></p>
+      </div>
+
+      <div class="payment-element" data-payment-element aria-busy="true">
+        <div class="payment-skeleton" aria-hidden="true"><span></span><span></span><span class="is-half"></span><span class="is-half"></span></div>
+      </div>
+      <p class="payment-message" data-payment-message role="alert" hidden></p>
+
+      <button class="button button-dark button-lg payment-submit" type="submit" data-payment-submit disabled>
+        {% icon "lock" %}<span>Payer {{ order.total_cents|money }}</span>
+      </button>
+      <p class="payment-trust">{% icon "shield-check" %}<span>Paiement sécurisé par Stripe. Tes données de carte sont saisies chez Stripe et ne passent jamais par nos serveurs.</span></p>
+      <a class="payment-back" href="{% url 'orders:confirmation' order.number %}">{% icon "arrow-left" %}<span>Revenir à la commande</span></a>
+      <noscript><p class="payment-message">Le paiement demande JavaScript. Active-le puis recharge la page.</p></noscript>
+    </form>
+
+    <aside class="checkout-summary glass-panel" aria-labelledby="payment-summary-title">
+      <h2 id="payment-summary-title">Récapitulatif</h2>
+      <p class="payment-order-number">Commande <strong>{{ order.number }}</strong></p>
+      {% include "orders/partials/order_lines.html" %}
+    </aside>
+  </div>
+</div>
+{{ payment_config|json_script:"stripe-payment-config" }}
+{% endblock %}
+{% block extra_js %}
+<script src="https://js.stripe.com/clover/stripe.js"></script>
+<script src="{% asset 'js/payment.js' %}" defer></script>
+{% endblock %}

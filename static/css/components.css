@@ -748,3 +748,28 @@ html { scroll-padding-top: 96px }
   .glass-orb-2 { left: -50px }
   .glass-orb-flash { left: 40%; top: 4% }
 }
+
+/* Page de paiement : Payment Element Stripe dans une carte de verre */
+.payment-card.glass-panel { gap: 20px; padding: clamp(22px, 3vw, 36px) }
+.payment-card-head { display: grid; gap: 8px }
+.payment-card-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 500; color: var(--ink) }
+.payment-card-head h2 .icon { width: 22px; height: 22px; color: var(--brun) }
+.payment-reserved { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 14px }
+.payment-reserved .icon { width: 16px; height: 16px; color: var(--cuivre) }
+.payment-element { min-height: 210px }
+.payment-element.is-ready .payment-skeleton { display: none }
+.payment-skeleton { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px }
+.payment-skeleton span { grid-column: 1 / -1; height: 48px; border-radius: 12px; background: linear-gradient(90deg, var(--creme-fonce), var(--creme-clair), var(--creme-fonce)); background-size: 200% 100%; animation: payment-shimmer 1.4s ease-in-out infinite }
+.payment-skeleton span.is-half { grid-column: auto }
+@keyframes payment-shimmer { to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) { .payment-skeleton span { animation: none } }
+.payment-message { margin: 0; padding: 12px 14px; border-left: 3px solid var(--erreur); border-radius: 8px; background: var(--erreur-fond); color: var(--erreur); font-size: 14px }
+.payment-submit { width: 100%; justify-content: center; gap: 10px }
+.payment-submit .icon { width: 18px; height: 18px }
+.payment-trust { display: flex; align-items: flex-start; gap: 10px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5 }
+.payment-trust .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--brun) }
+.payment-back { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--ink-soft); font-size: 14px; text-decoration: none }
+.payment-back:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--cuivre); text-underline-offset: 4px }
+.payment-back .icon { width: 16px; height: 16px }
+.payment-order-number { margin: -6px 0 16px; color: var(--muted); font-size: 14px }
+.payment-order-number strong { color: var(--ink); font-weight: 600; letter-spacing: .02em }

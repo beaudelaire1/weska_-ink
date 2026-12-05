@@ -353,7 +353,7 @@ class PromoCodeTests(TestCase):
     def test_stripe_charges_the_discounted_total(self, coupon_create, session_create):
         from payments.services import create_checkout_session
 
-        session_create.return_value = mock.Mock(id="cs_1", url="https://checkout.stripe.test/cs_1")
+        session_create.return_value = mock.Mock(id="cs_1", client_secret="cs_1_secret")
         product = make_product(price="20.00")
         promo = PromoCode.objects.create(code="CINQ", kind=PromoCode.Kind.FIXED, value=500)
         order = create_web_order(Customer.objects.create(full_name="C", email="c@example.test"), [{"product": product, "quantity": 1}], Order.Fulfillment.PICKUP, promo_code=promo)
@@ -366,7 +366,7 @@ class PromoCodeTests(TestCase):
     def test_stripe_session_without_discount_sends_no_coupon(self, session_create):
         from payments.services import create_checkout_session
 
-        session_create.return_value = mock.Mock(id="cs_1", url="https://checkout.stripe.test/cs_1")
+        session_create.return_value = mock.Mock(id="cs_1", client_secret="cs_1_secret")
         order = create_web_order(Customer.objects.create(full_name="C", email="c@example.test"), [{"product": make_product(), "quantity": 1}], Order.Fulfillment.PICKUP)
         create_checkout_session(order, RequestFactory().get("/"))
         self.assertNotIn("discounts", session_create.call_args.kwargs)

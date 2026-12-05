@@ -158,25 +158,28 @@ class CheckoutSessionTests(TestCase):
 
     @mock.patch("stripe.checkout.Session.create")
     def test_session_uses_server_amounts_and_is_reused_while_open(self, create):
-        create.return_value = FakeSession(id="cs_1", url="https://checkout.stripe.test/cs_1")
-        url = create_checkout_session(self.order, self.request)
-        self.assertEqual(url, "https://checkout.stripe.test/cs_1")
+        create.return_value = FakeSession(id="cs_1", client_secret="cs_1_secret_abc")
+        secret = create_checkout_session(self.order, self.request)
+        self.assertEqual(secret, "cs_1_secret_abc")
         kwargs = create.call_args.kwargs
+        self.assertEqual(kwargs["ui_mode"], "custom")
+        self.assertEqual(kwargs["return_url"], f"http://testserver/commande/confirmation/{self.order.number}/?session_id={{CHECKOUT_SESSION_ID}}")
+        self.assertNotIn("success_url", kwargs)
         self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 1000)
         self.assertEqual(kwargs["metadata"], {"order_number": self.order.number})
         self.assertTrue(kwargs["idempotency_key"].endswith("-1"))
-        self.assertEqual(create_checkout_session(self.order, self.request), url)
+        self.assertEqual(create_checkout_session(self.order, self.request), secret)
         self.assertEqual(create.call_count, 1)
         reservation = StockReservation.objects.get(order=self.order)
         self.assertGreater(reservation.expires_at, Payment.objects.get().expires_at)
 
     @mock.patch("stripe.checkout.Session.create")
     def test_new_attempt_after_expiry_uses_new_idempotency_key(self, create):
-        create.return_value = FakeSession(id="cs_1", url="https://checkout.stripe.test/cs_1")
+        create.return_value = FakeSession(id="cs_1", client_secret="cs_1_secret")
         create_checkout_session(self.order, self.request)
         Payment.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
-        create.return_value = FakeSession(id="cs_2", url="https://checkout.stripe.test/cs_2")
-        self.assertTrue(create_checkout_session(self.order, self.request).endswith("cs_2"))
+        create.return_value = FakeSession(id="cs_2", client_secret="cs_2_secret")
+        self.assertEqual(create_checkout_session(self.order, self.request), "cs_2_secret")
         self.assertTrue(create.call_args.kwargs["idempotency_key"].endswith("-2"))
         self.assertEqual(Payment.objects.get(external_id="cs_1").status, Payment.Status.FAILED)
 

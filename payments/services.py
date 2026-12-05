@@ -1,4 +1,5 @@
-"""Stripe Checkout integration.
+"""Stripe Checkout integration (Checkout Sessions with ``ui_mode="custom"``: the Payment Element
+is shown on the WESKA INK payment page, Stripe keeps the card data in its own iframes).
 
 Invariants kept by this module:
 - the amount charged is always recomputed from the order stored server-side;
@@ -14,6 +15,7 @@ import stripe
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from inventory.services import consume_order_reservations, extend_order_reservations, release_order_reservations
@@ -35,10 +37,11 @@ def _stripe_client():
 
 
 def create_checkout_session(order, request):
-    """Return a Stripe Checkout URL for a pending web order, or ``None`` if Stripe is not configured.
+    """Return the client secret of a Stripe Checkout Session for a pending web order.
 
-    An open session is reused. Otherwise a new one is created with an attempt-specific
-    idempotency key, so a failed attempt can be retried from the confirmation page.
+    Returns ``None`` if Stripe is not configured. An open session is reused. Otherwise a new one
+    is created with an attempt-specific idempotency key, so a failed attempt can be retried.
+    The secret only lets the browser render and confirm this session's Payment Element.
     """
     if not settings.STRIPE_SECRET_KEY:
         return None
@@ -47,12 +50,12 @@ def create_checkout_session(order, request):
     now = timezone.now()
     open_payment = (
         order.payments.filter(provider="stripe", status=Payment.Status.CREATED, expires_at__gt=now + timedelta(minutes=2))
-        .exclude(checkout_url="")
+        .exclude(client_secret="")
         .order_by("-created_at")
         .first()
     )
     if open_payment:
-        return open_payment.checkout_url
+        return open_payment.client_secret
     order.payments.filter(provider="stripe", status=Payment.Status.CREATED, expires_at__lte=now).update(status=Payment.Status.FAILED)
 
     expires_at = now + timedelta(minutes=CHECKOUT_SESSION_MINUTES)
@@ -84,17 +87,17 @@ def create_checkout_session(order, request):
         customer_email=order.customer.email if order.customer_id and order.customer.email else None,
         expires_at=int(expires_at.timestamp()),
         payment_method_types=["card"],
-        success_url=request.build_absolute_uri(f"/commande/confirmation/{order.number}/?session_id={{CHECKOUT_SESSION_ID}}"),
-        cancel_url=request.build_absolute_uri(f"/commande/confirmation/{order.number}/"),
+        ui_mode="custom",
+        return_url=request.build_absolute_uri(reverse("orders:confirmation", args=[order.number])) + "?session_id={CHECKOUT_SESSION_ID}",
         metadata={"order_number": order.number},
         payment_intent_data={"metadata": {"order_number": order.number}},
         idempotency_key=f"weska-checkout-{order.number}-{attempt}",
     )
     Payment.objects.create(
         order=order, provider="stripe", external_id=checkout.id, amount_cents=order.total_cents,
-        checkout_url=checkout.url, expires_at=expires_at,
+        client_secret=checkout.client_secret, expires_at=expires_at,
     )
-    return checkout.url
+    return checkout.client_secret
 
 
 def refund_order_payment(order, reason=""):

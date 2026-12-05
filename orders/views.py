@@ -1,13 +1,15 @@
 import json
 import logging
+from datetime import timedelta
 
 import stripe
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import F
-from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from catalog.models import Product
@@ -142,22 +144,56 @@ def checkout(request):
 
 
 def _start_payment(request, order):
-    """Send the customer to Stripe Checkout, or back to the confirmation page with a reason."""
+    """Open (or reuse) the Stripe Checkout Session, then show the WESKA INK payment page."""
     from payments.services import create_checkout_session
 
     try:
-        checkout_url = create_checkout_session(order, request)
+        client_secret = create_checkout_session(order, request)
     except ValidationError as error:
         messages.error(request, error.messages[0])
         return redirect("orders:confirmation", number=order.number)
     except stripe.StripeError:
         logger.exception("Stripe Checkout could not be created for order %s", order.number)
-        messages.error(request, "La page de paiement n’a pas pu s’ouvrir. Ton stock reste réservé : réessaie dans un instant avec le bouton « Payer ma commande ».")
+        messages.error(request, "Le paiement n’a pas pu s’ouvrir. Ton stock reste réservé : réessaie dans un instant avec le bouton « Payer ma commande ».")
         return redirect("orders:confirmation", number=order.number)
-    if checkout_url:
-        return HttpResponseRedirect(checkout_url)
+    if client_secret:
+        return redirect("orders:payment", number=order.number)
     # Online payment not configured: the confirmation page itself explains the next step.
     return redirect("orders:confirmation", number=order.number)
+
+
+def order_payment(request, number):
+    """Payment page: Stripe's Payment Element inside the WESKA INK checkout.
+
+    Read-only: it shows the session opened by ``_start_payment``. Without an open session (expired,
+    paid, or never started) it hands over to the confirmation page, which offers the right action.
+    """
+    from payments.models import Payment
+
+    order = get_object_or_404(Order.objects.prefetch_related("items__product"), number=number, channel=Order.Channel.WEB)
+    now = timezone.now()
+    payment = (
+        order.payments.filter(provider="stripe", status=Payment.Status.CREATED, expires_at__gt=now + timedelta(minutes=2))
+        .exclude(client_secret="")
+        .order_by("-created_at")
+        .first()
+    )
+    if order.status != Order.Status.PENDING or payment is None or not settings.STRIPE_PUBLISHABLE_KEY:
+        return redirect("orders:confirmation", number=order.number)
+    config = {
+        "publishableKey": settings.STRIPE_PUBLISHABLE_KEY,
+        "clientSecret": payment.client_secret,
+        "fonts": [{"family": "Inter Variable", "src": f"url({request.build_absolute_uri(static('vendor/fonts/files/inter-latin-wght-normal.woff2'))})", "weight": "100 900"}],
+    }
+    response = render(request, "orders/payment.html", {
+        "order": order,
+        "payment_config": config,
+        "expires_at": payment.expires_at,
+    })
+    # The page carries a payment secret: never cache it, never send it in a Referer.
+    response["Cache-Control"] = "no-store"
+    response["Referrer-Policy"] = "same-origin"
+    return response
 
 
 @require_POST

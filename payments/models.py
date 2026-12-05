@@ -13,6 +13,7 @@ class Payment(models.Model):
     external_id = models.CharField("identifiant prestataire", max_length=160, blank=True, db_index=True)
     payment_intent_id = models.CharField("intention de paiement", max_length=160, blank=True, db_index=True)
     checkout_url = models.URLField("lien de paiement", max_length=1000, blank=True)
+    client_secret = models.CharField("secret client de la session", max_length=300, blank=True)
     expires_at = models.DateTimeField("session expirant le", null=True, blank=True)
     refund_external_id = models.CharField("identifiant du remboursement", max_length=160, blank=True)
     refunded_at = models.DateTimeField("remboursé le", null=True, blank=True)

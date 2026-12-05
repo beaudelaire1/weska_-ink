@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -6,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from backoffice.models import Notification
 from billing.models import CreditNote, Invoice
@@ -54,11 +56,11 @@ class CheckoutFlowTests(TestCase):
             "full_name": "Camille", "email": "Camille@Example.test", "phone": "0694", "fulfillment": Order.Fulfillment.PICKUP,
         })
 
-    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", url="https://checkout.stripe.test/cs_1"))
-    def test_checkout_reserves_stock_and_redirects_to_stripe(self, _create):
+    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", client_secret="cs_1_secret_abc"))
+    def test_checkout_reserves_stock_and_opens_the_payment_page(self, _create):
         response = self.checkout()
-        self.assertRedirects(response, "https://checkout.stripe.test/cs_1", fetch_redirect_response=False)
         order = Order.objects.get()
+        self.assertRedirects(response, reverse("orders:payment", kwargs={"number": order.number}), fetch_redirect_response=False)
         self.assertEqual((order.status, order.total_cents, order.customer.email), (Order.Status.PENDING, 1800, "camille@example.test"))
         self.assertEqual(StockItem.objects.get(product=self.product).quantity_reserved, 2)
         self.assertEqual(self.client.session["weska_cart"], {})
@@ -73,11 +75,11 @@ class CheckoutFlowTests(TestCase):
         self.assertContains(page, "Il reste le paiement")
 
         create.side_effect = None
-        create.return_value = FakeSession(id="cs_2", url="https://checkout.stripe.test/cs_2")
+        create.return_value = FakeSession(id="cs_2", client_secret="cs_2_secret_abc")
         response = self.client.post(reverse("orders:pay", kwargs={"number": order.number}))
-        self.assertRedirects(response, "https://checkout.stripe.test/cs_2", fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("orders:payment", kwargs={"number": order.number}), fetch_redirect_response=False)
 
-    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", url="https://checkout.stripe.test/cs_1"))
+    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", client_secret="cs_1_secret_abc"))
     def test_returning_from_stripe_shows_verification_and_paid_orders_cannot_be_paid_again(self, _create):
         self.checkout()
         order = Order.objects.get()
@@ -87,6 +89,33 @@ class CheckoutFlowTests(TestCase):
         Order.objects.filter(pk=order.pk).update(status=Order.Status.PAID)
         response = self.client.post(reverse("orders:pay", kwargs={"number": order.number}))
         self.assertRedirects(response, reverse("orders:confirmation", kwargs={"number": order.number}))
+
+    @override_settings(STRIPE_PUBLISHABLE_KEY="pk_test_x")
+    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", client_secret="cs_1_secret_abc"))
+    def test_payment_page_embeds_the_session_and_is_never_cached(self, _create):
+        self.checkout()
+        order = Order.objects.get()
+        page = self.client.get(reverse("orders:payment", kwargs={"number": order.number}))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "cs_1_secret_abc")
+        self.assertContains(page, "pk_test_x")
+        self.assertContains(page, "https://js.stripe.com/clover/stripe.js")
+        self.assertContains(page, "Payer 18,00")
+        self.assertEqual(page["Cache-Control"], "no-store")
+        self.assertEqual(page["Referrer-Policy"], "same-origin")
+
+    @override_settings(STRIPE_PUBLISHABLE_KEY="pk_test_x")
+    @mock.patch("stripe.checkout.Session.create", return_value=FakeSession(id="cs_1", client_secret="cs_1_secret_abc"))
+    def test_payment_page_hands_over_when_nothing_is_left_to_pay(self, _create):
+        self.checkout()
+        order = Order.objects.get()
+        payment_url = reverse("orders:payment", kwargs={"number": order.number})
+        confirmation = reverse("orders:confirmation", kwargs={"number": order.number})
+        order.payments.update(expires_at=timezone.now() - timedelta(minutes=1))
+        self.assertRedirects(self.client.get(payment_url), confirmation)
+        order.payments.update(expires_at=timezone.now() + timedelta(minutes=30))
+        Order.objects.filter(pk=order.pk).update(status=Order.Status.PAID)
+        self.assertRedirects(self.client.get(payment_url), confirmation)
 
     def test_checkout_reuses_guest_profile(self):
         Customer.objects.create(full_name="Ancien nom", email="camille@example.test")
