@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -62,3 +63,33 @@ class FaqEntry(models.Model):
 
     def __str__(self):
         return self.question
+
+
+class ContactMessage(models.Model):
+    """Message envoyé par le formulaire de contact : enregistré avant tout envoi d'e-mail,
+    pour qu'aucune demande ne se perde si la messagerie est indisponible."""
+
+    class Status(models.TextChoices):
+        NEW = "NEW", "Nouveau"
+        HANDLED = "HANDLED", "Traité"
+
+    full_name = models.CharField("nom", max_length=160)
+    email = models.EmailField("e-mail", max_length=254)
+    phone = models.CharField("téléphone", max_length=40, blank=True)
+    subject = models.CharField("sujet", max_length=20)
+    subject_label = models.CharField("intitulé du sujet", max_length=160)
+    message = models.TextField("message")
+    status = models.CharField("statut", max_length=8, choices=Status.choices, default=Status.NEW, db_index=True)
+    created_at = models.DateTimeField("reçu le", auto_now_add=True, db_index=True)
+    handled_at = models.DateTimeField("traité le", null=True, blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="traité par", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "message de contact"
+        verbose_name_plural = "messages de contact"
+
+    def __str__(self):
+        return f"{self.full_name} · {self.subject_label}"

@@ -11,7 +11,7 @@ from django.utils import timezone
 from backoffice.models import Notification
 from backoffice.notifications import MAX_EMAIL_ATTEMPTS, deliver_notification_email, notify_order_created
 from core.jobs import job_health, registered_jobs, run_due_jobs, run_job
-from core.models import ScheduledJobRun
+from core.models import ContactMessage, ScheduledJobRun
 from core.testing import TEST_STORAGES, make_product, make_staff
 from inventory.models import StockReservation
 from orders.models import Customer, Order
@@ -270,24 +270,20 @@ class InterfaceComponentTests(TestCase):
         self.assertContains(response, 'class="form-error"')
 
     def test_contact_subject_is_chosen_from_a_list(self):
-        from django.core import mail
-
         page = self.client.get(reverse("contact") + "?sujet=commande").content.decode()
         self.assertIn('<option value="commande" selected>Suivi de ma commande</option>', page)
         self.assertIn('<option value="autre">Autre</option>', page)
 
         data = {"full_name": "Awa", "email": "awa@example.test", "subject": "retour", "message": "Bonjour"}
         self.assertEqual(self.client.post(reverse("contact"), data).status_code, 302)
-        self.assertEqual(mail.outbox[-1].subject, "Message de contact WESKA INK · Annulation ou remboursement")
+        self.assertEqual(ContactMessage.objects.get().subject_label, "Annulation ou remboursement")
 
     def test_contact_other_subject_must_be_described(self):
-        from django.core import mail
-
         data = {"full_name": "Awa", "email": "awa@example.test", "subject": "autre", "message": "Bonjour"}
         response = self.client.post(reverse("contact"), data)
         self.assertContains(response, "Indique en quelques mots le sujet de ton message.")
         self.client.post(reverse("contact"), {**data, "subject_other": "  Atelier   en boutique "})
-        self.assertEqual(mail.outbox[-1].subject, "Message de contact WESKA INK · Atelier en boutique")
+        self.assertEqual(ContactMessage.objects.get().subject_label, "Atelier en boutique")
 
     def test_empty_cart_badge_is_hidden(self):
         response = self.client.get(reverse("home"))

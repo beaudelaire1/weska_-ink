@@ -33,14 +33,14 @@
       <p class="bo-notice-meta">
         {% if notification.order %}<span class="bo-mono">{{ notification.order.number }}</span>{% endif %}
         {% if notification.email_sent_at %}<span class="bo-tag">{% icon "mail" %}E-mail envoyé {{ notification.email_sent_at|date:"j M, H:i" }}</span>
-        {% elif notification.email_error %}<span class="bo-badge tone-danger">Échec de l'e-mail, tentative {{ notification.email_attempts }}/5</span>
+        {% elif notification.email_error %}<span class="bo-badge tone-danger">Échec de l'e-mail, tentative {{ notification.email_attempts }}/8</span>
         {% elif not notification.recipient_email %}<span class="bo-tag">{% icon "mail" %}Pas d'adresse e-mail sur ce compte</span>{% endif %}
       </p>
       {% if notification.email_error %}<p class="bo-help">{{ notification.email_error }}</p>{% endif %}
       <div class="bo-notice-actions">
         {% if notification.target_path %}<a class="bo-btn bo-btn-secondary bo-btn-sm" href="{{ notification.target_path }}">{% icon "arrow-right" %}<span>Ouvrir</span></a>{% endif %}
         {% if not notification.read_at %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="read"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "check" %}<span>Marquer comme lue</span></button></form>{% endif %}
-        {% if notification.email_error and notification.recipient_email and notification.email_attempts < 5 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_email"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "refresh-cw" %}<span>Renvoyer l'e-mail</span></button></form>{% endif %}
+        {% if notification.email_error and notification.recipient_email and notification.email_attempts < 8 %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_email"><input type="hidden" name="notification" value="{{ notification.pk }}"><button class="bo-btn bo-btn-ghost bo-btn-sm" type="submit">{% icon "refresh-cw" %}<span>Renvoyer l'e-mail</span></button></form>{% endif %}
       </div>
     </div>
   </li>{% endfor %}</ul>

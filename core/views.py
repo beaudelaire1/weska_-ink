@@ -2,12 +2,10 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.mail import EmailMultiAlternatives
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Count, Min, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare
 from django.views.decorators.cache import never_cache
@@ -17,6 +15,7 @@ from orders.models import DeliveryZone
 
 from . import seo
 from .forms import ContactForm
+from .models import ContactMessage
 from .templatetags.assets import asset_url
 
 logger = logging.getLogger(__name__)
@@ -72,24 +71,19 @@ def contact(request):
             messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
             return redirect("contact")
 
-        context = {"contact": data}
-        email = EmailMultiAlternatives(
-            subject=f"Message de contact WESKA INK · {data['subject_label']}",
-            body=render_to_string("emails/contact_message.txt", context),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=settings.WESKA_ADMIN_EMAILS or [settings.DEFAULT_FROM_EMAIL],
-            reply_to=[data["email"]],
-        )
-        email.encoding = "utf-8"
-        email.attach_alternative(render_to_string("emails/contact_message.html", context), "text/html")
-        try:
-            email.send(fail_silently=False)
-        except Exception:
-            logger.exception("Contact form email could not be sent")
-            form.add_error(None, "L'envoi du message a échoué. Réessaie dans quelques instants.")
-        else:
-            messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
-            return redirect("contact")
+        # Le message est d'abord enregistré : il reste dans la gestion même si la messagerie est
+        # indisponible. L'e-mail à l'équipe part ensuite par la file de notifications (relances
+        # automatiques), donc le visiteur n'attend jamais le serveur de messagerie.
+        from backoffice.notifications import notify_contact_message
+
+        with transaction.atomic():
+            contact = ContactMessage.objects.create(
+                full_name=data["full_name"], email=data["email"], phone=data.get("phone", ""),
+                subject=data["subject"], subject_label=data["subject_label"], message=data["message"],
+            )
+            notify_contact_message(contact)
+        messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
+        return redirect("contact")
     return render(request, "core/contact.html", {"form": form})
 
 

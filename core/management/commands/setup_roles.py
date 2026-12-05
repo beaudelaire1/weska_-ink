@@ -7,7 +7,7 @@ ROLES = {
         "catalog": {"collection", "product", "productimage"},
         "inventory": {"stockitem", "stockmovement", "stockreservation"},
         "orders": {"customer", "deliveryzone", "order", "orderitem", "orderstatushistory", "promocode"},
-        "core": {"sitecontent", "faqentry"},
+        "core": {"sitecontent", "faqentry", "contactmessage"},
         "payments": {"payment", "paymentevent"},
         "billing": {"invoice", "invoiceline", "invoicesettings", "invoicesequence", "creditnote"},
     },

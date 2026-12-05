@@ -1,0 +1,36 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}Message de {{ contact.full_name }}{% endblock %}
+{% block crumbs %}<li><a href="{% url 'backoffice:contact_messages' %}">Messages</a></li><li><span aria-current="page">{{ contact.full_name }}</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "mail" %}<span>{{ contact.subject_label }}</span></p>
+    <h1>{{ contact.full_name }}</h1>
+    <div class="bo-head-meta"><span>Reçu le {{ contact.created_at|date:"j F Y à H:i" }}</span>{% if contact.status == 'NEW' %}<span class="bo-badge tone-attention">Nouveau</span>{% else %}<span class="bo-badge">Traité{% if contact.handled_by %} par {{ contact.handled_by.get_full_name|default:contact.handled_by.username }}{% endif %} le {{ contact.handled_at|date:"j M Y" }}</span>{% endif %}</div>
+  </div>
+  <div class="bo-head-actions">
+    <a class="bo-btn bo-btn-primary" href="{{ reply_href }}">{% icon "send" %}<span>Répondre par e-mail</span></a>
+    {% if can_change %}<form method="post" action="{% url 'backoffice:contact_message_update' contact.pk %}">{% csrf_token %}
+      {% if contact.status == 'NEW' %}<input type="hidden" name="action" value="handled"><button class="bo-btn bo-btn-secondary" type="submit">{% icon "check" %}<span>Marquer comme traité</span></button>
+      {% else %}<input type="hidden" name="action" value="reopen"><button class="bo-btn bo-btn-ghost" type="submit">{% icon "refresh-cw" %}<span>Remettre en nouveau</span></button>{% endif %}
+    </form>{% endif %}
+  </div>
+</header>
+<div class="bo-grid-main">
+  <section class="bo-card" aria-labelledby="message-title">
+    <div class="bo-card-head"><h2 id="message-title">Message</h2></div>
+    <div class="bo-card-body bo-message-text">{{ contact.message|linebreaks }}</div>
+  </section>
+  <aside class="bo-stack">
+    <section class="bo-card" aria-labelledby="message-contact">
+      <div class="bo-card-head"><h2 id="message-contact">Coordonnées</h2></div>
+      <div class="bo-card-body"><dl class="bo-facts">
+        <div><dt>E-mail</dt><dd><a href="{{ reply_href }}">{{ contact.email }}</a></dd></div>
+        <div><dt>Téléphone</dt><dd>{% if contact.phone %}<a href="tel:{{ contact.phone }}">{{ contact.phone }}</a>{% else %}Non renseigné{% endif %}</dd></div>
+        <div><dt>Sujet</dt><dd>{{ contact.subject_label }}</dd></div>
+      </dl></div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

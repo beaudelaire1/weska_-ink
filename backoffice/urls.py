@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_catalog_io, views_sales, views_settings
+from . import views, views_catalog_io, views_messages, views_sales, views_settings
 
 app_name = "backoffice"
 urlpatterns = [
@@ -8,6 +8,9 @@ urlpatterns = [
     path("deconnexion/", views.sign_out, name="logout"),
     path("", views.dashboard, name="dashboard"),
     path("notifications/", views.notification_list, name="notifications"),
+    path("messages/", views_messages.contact_message_list, name="contact_messages"),
+    path("messages/<int:pk>/", views_messages.contact_message_detail, name="contact_message"),
+    path("messages/<int:pk>/statut/", views_messages.contact_message_update, name="contact_message_update"),
     path("statistiques/", views_sales.statistics, name="statistics"),
     # Ventes
     path("commandes/", views_sales.order_list, name="orders"),

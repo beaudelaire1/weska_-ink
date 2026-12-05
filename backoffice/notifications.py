@@ -19,7 +19,11 @@ from orders.progress import order_steps
 from .models import Notification
 
 logger = logging.getLogger(__name__)
-MAX_EMAIL_ATTEMPTS = 5
+MAX_EMAIL_ATTEMPTS = 8
+# Délai minimal avant la tentative suivante, selon le nombre de tentatives déjà faites : une panne
+# de messagerie de plusieurs heures (blocage SMTP, maintenance) ne fait pas perdre l'e-mail.
+EMAIL_RETRY_DELAYS = [timedelta(0), timedelta(minutes=2), timedelta(minutes=10), timedelta(minutes=30),
+                      timedelta(hours=1), timedelta(hours=3), timedelta(hours=6), timedelta(hours=12)]
 SENDING_TIMEOUT = timedelta(minutes=10)
 
 
@@ -59,7 +63,7 @@ def _attach_inline_site_visuals(email, context):
         attached.add(image_name)
 
 
-def _create_notification(*, event_key, audience, kind, title, message, target_path, order=None, product=None, recipient_user=None, recipient_email=""):
+def _create_notification(*, event_key, audience, kind, title, message, target_path, order=None, product=None, recipient_user=None, recipient_email="", reply_to=""):
     if recipient_user is None and not recipient_email:
         return None
     identity = f"user:{recipient_user.pk}" if recipient_user else f"email:{recipient_email.strip().casefold()}"
@@ -76,6 +80,7 @@ def _create_notification(*, event_key, audience, kind, title, message, target_pa
             "product": product,
             "recipient_user": recipient_user,
             "recipient_email": recipient_email.strip(),
+            "reply_to": reply_to.strip(),
         },
     )
     if created and notification.recipient_email and settings.WESKA_EMAIL_DELIVERY == "immediate":
@@ -255,6 +260,7 @@ def deliver_notification_email(notification_id):
             body=_email_body(context),
             from_email=settings.DEFAULT_FROM_EMAIL,
             to=[notification.recipient_email],
+            reply_to=[notification.reply_to] if notification.reply_to else None,
         )
         message.encoding = "utf-8"
         message.attach_alternative(render_to_string("emails/notification.html", context), "text/html")
@@ -294,12 +300,15 @@ def retry_pending_notification_emails(limit=100):
     pending = Notification.objects.filter(recipient_email__gt="", email_attempts__lt=MAX_EMAIL_ATTEMPTS).filter(
         Q(email_status__in=[Notification.EmailStatus.PENDING, Notification.EmailStatus.FAILED]) | stale_sending
     ).order_by("created_at", "pk")
-    ids = list(pending.values_list("pk", flat=True)[:limit])
+    ids = [
+        pk for pk, attempts, last_attempt in pending.values_list("pk", "email_attempts", "email_last_attempt_at")
+        if last_attempt is None or last_attempt <= now - EMAIL_RETRY_DELAYS[min(attempts, len(EMAIL_RETRY_DELAYS) - 1)]
+    ][:limit]
     sent = sum(1 for notification_id in ids if deliver_notification_email(notification_id))
     return sent, len(ids)
 
 
-def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True):
+def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True, reply_to=""):
     User = get_user_model()
     seen_emails = set()
     for user in User.objects.filter(is_active=True, is_staff=True).iterator():
@@ -319,6 +328,7 @@ def _notify_staff(*, event_key, kind, title, message, target_path, order=None, p
             product=product,
             recipient_user=user,
             recipient_email=email,
+            reply_to=reply_to,
         )
 
     if email_staff:
@@ -336,6 +346,7 @@ def _notify_staff(*, event_key, kind, title, message, target_path, order=None, p
                     order=order,
                     product=product,
                     recipient_email=email,
+                    reply_to=reply_to,
                 )
 
 
@@ -581,4 +592,19 @@ def notify_operations_alert(*, event_key, title, message, email_staff=True):
         target_path=reverse("backoffice:notifications"),
         permission="orders.change_order",
         email_staff=email_staff,
+    )
+
+
+def notify_contact_message(contact):
+    """Nouveau message du formulaire de contact : boîte de réception de la gestion et e-mail à
+    l'équipe (relancé automatiquement), avec « Répondre » adressé directement au visiteur."""
+    excerpt = " ".join(contact.message.split())
+    _notify_staff(
+        event_key=f"contact:{contact.pk}",
+        kind=Notification.Kind.CONTACT_MESSAGE,
+        title=f"Message de {contact.full_name} · {contact.subject_label}"[:180],
+        message=f"{contact.email}{' · ' + contact.phone if contact.phone else ''}\n\n{excerpt[:1500]}",
+        target_path=reverse("backoffice:contact_message", args=[contact.pk]),
+        permission="core.view_contactmessage",
+        reply_to=contact.email,
     )

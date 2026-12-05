@@ -1,0 +1,39 @@
+{% extends "backoffice/base.html" %}
+{% load icons %}
+{% block title %}Messages{% endblock %}
+{% block crumbs %}<li><span aria-current="page">Messages</span></li>{% endblock %}
+{% block content %}
+<header class="bo-head">
+  <div class="bo-head-text">
+    <p class="bo-eyebrow">{% icon "inbox" %}<span>Clients</span></p>
+    <h1>Messages<em>.</em></h1>
+    <p class="bo-head-lead">Les demandes envoyées depuis le formulaire de contact du site. Chaque message est gardé ici, même si l'e-mail d'alerte n'a pas pu partir.</p>
+  </div>
+</header>
+<section class="bo-card" aria-label="Messages de contact">
+  <nav class="bo-tabs" aria-label="Filtrer les messages">
+    {% for value, label, count in view_tabs %}<a href="?{% if value %}vue={{ value }}{% endif %}{% if query %}{% if value %}&amp;{% endif %}q={{ query|urlencode }}{% endif %}"{% if selected_view == value %} aria-current="page"{% endif %}>{{ label }}<b>{{ count }}</b></a>{% endfor %}
+  </nav>
+  <form class="bo-toolbar" method="get">
+    {% if selected_view %}<input type="hidden" name="vue" value="{{ selected_view }}">{% endif %}
+    <label class="bo-search">{% icon "search" %}<span class="visually-hidden">Rechercher</span><input type="search" name="q" value="{{ query }}" placeholder="Nom, e-mail, sujet ou contenu"></label>
+    <div class="bo-toolbar-end">
+      <button class="bo-btn bo-btn-secondary bo-btn-sm" type="submit">{% icon "search" %}<span>Rechercher</span></button>
+      {% if query %}<a class="bo-btn bo-btn-ghost bo-btn-sm" href="?{% if selected_view %}vue={{ selected_view }}{% endif %}">{% icon "x" %}<span>Effacer</span></a>{% endif %}
+      <span class="bo-count">{{ page_obj.paginator.count }} message{{ page_obj.paginator.count|pluralize }}</span>
+    </div>
+  </form>
+  {% if contact_messages %}<ul class="bo-list">{% for contact in contact_messages %}<li class="bo-notice{% if contact.status == 'NEW' %} is-unread{% endif %}">
+    <span class="bo-list-icon">{% icon "mail" %}</span>
+    <div class="bo-notice-body">
+      <p class="bo-notice-meta">{% if contact.status == 'NEW' %}<span class="bo-badge tone-attention">Nouveau</span>{% else %}<span class="bo-badge">Traité</span>{% endif %}<span>{{ contact.subject_label }}</span><time datetime="{{ contact.created_at|date:'c' }}">{{ contact.created_at|date:"j M Y, H:i" }}</time></p>
+      <h2><a href="{% url 'backoffice:contact_message' contact.pk %}">{{ contact.full_name }}</a></h2>
+      <p>{{ contact.message|truncatechars:220 }}</p>
+      <p class="bo-notice-meta"><span>{{ contact.email }}</span>{% if contact.phone %}<span>{{ contact.phone }}</span>{% endif %}</p>
+    </div>
+  </li>{% endfor %}</ul>
+  {% include "backoffice/partials/pagination.html" %}
+  {% elif query or selected_view %}{% include "backoffice/partials/empty.html" with icon="search" title="Aucun message ici" text="Change de filtre ou de recherche pour voir les autres messages." %}
+  {% else %}{% include "backoffice/partials/empty.html" with icon="inbox" title="Aucun nouveau message" text="Les demandes envoyées depuis la page Contact apparaîtront ici." %}{% endif %}
+</section>
+{% endblock %}

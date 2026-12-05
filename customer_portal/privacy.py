@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from backoffice.models import Notification
 from billing.models import Invoice
+from core.models import ContactMessage
 from orders.models import Customer, Order
 
 ERASED_NAME = "Client supprimé"
@@ -23,6 +24,8 @@ OPEN_STATUSES = {Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSIN
 # CNIL guidance: customer data may be kept 3 years after the last purchase or contact.
 INACTIVE_CUSTOMER_RETENTION = timedelta(days=3 * 365)
 NOTIFICATION_RETENTION = timedelta(days=2 * 365)
+# Messages du formulaire de contact : 3 ans après réception (durée usuelle pour une demande sans suite commerciale).
+CONTACT_MESSAGE_RETENTION = timedelta(days=3 * 365)
 
 
 def export_personal_data(user):
@@ -142,6 +145,7 @@ def purge_expired_personal_data(now=None):
                 _anonymise_profile(customer)
             anonymised += 1
     deleted, _ = Notification.objects.filter(created_at__lt=now - NOTIFICATION_RETENTION).delete()
+    ContactMessage.objects.filter(created_at__lt=now - CONTACT_MESSAGE_RETENTION).delete()
     # Accounts never verified within 30 days are abandoned sign-ups.
     stale_signups = get_user_model().objects.filter(is_active=False, is_staff=False, is_superuser=False, last_login__isnull=True, date_joined__lt=now - timedelta(days=30))
     for user in stale_signups:

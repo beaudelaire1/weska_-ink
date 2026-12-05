@@ -628,3 +628,5 @@ a.bo-list-row:hover { background: rgb(234 222 209 / .35) }
 .turnstile-status { display: flex; gap: 8px; align-items: center; color: var(--muted, #5a5552); font-size: 13px }
 .turnstile-status[hidden] { display: none }
 .turnstile-status .icon { width: 15px; height: 15px; flex: none }
+.bo-message-text { white-space: normal; line-height: 1.7; overflow-wrap: anywhere }
+.bo-message-text p { margin: 0 0 1em }

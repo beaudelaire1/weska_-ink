@@ -36,9 +36,10 @@
           {% if perms.catalog.view_collection %}<a href="{% url 'backoffice:collections' %}" {% nav_state "backoffice:collection" %}>{% icon "layers" %}<span>Collections</span></a>{% endif %}
           {% if perms.inventory.view_stockitem %}<a href="{% url 'inventory:list' %}" {% nav_state "inventory:" %}>{% icon "boxes" %}<span>Stocks</span>{% if low_stock_count %}<b class="bo-nav-count">{{ low_stock_count }}</b>{% endif %}</a>{% endif %}
         </div>{% endif %}
-        {% if perms.orders.view_customer or perms.billing.view_invoice %}<div class="bo-nav-group">
+        {% if perms.orders.view_customer or perms.billing.view_invoice or perms.core.view_contactmessage %}<div class="bo-nav-group">
           <p class="bo-nav-title">Clients et factures</p>
           {% if perms.orders.view_customer %}<a href="{% url 'backoffice:customers' %}" {% nav_state "backoffice:customer" %}>{% icon "users" %}<span>Clients</span></a>{% endif %}
+          {% if perms.core.view_contactmessage %}<a href="{% url 'backoffice:contact_messages' %}" {% nav_state "backoffice:contact_message" %}>{% icon "inbox" %}<span>Messages</span>{% if new_contact_message_count %}<b class="bo-nav-count">{{ new_contact_message_count }}</b>{% endif %}</a>{% endif %}
           {% if perms.billing.view_invoice %}<a href="{% url 'billing:list' %}" {% nav_state "billing:" "!billing:settings" %}>{% icon "receipt" %}<span>Factures et avoirs</span></a>{% endif %}
         </div>{% endif %}
         <div class="bo-nav-group">

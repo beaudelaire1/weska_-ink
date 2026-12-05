@@ -19,6 +19,7 @@ class Notification(models.Model):
         ORDER_REFUNDED = "ORDER_REFUNDED", "Commande remboursée"
         PAYMENT_ATTENTION = "PAYMENT_ATTENTION", "Paiement à rapprocher"
         OPERATIONS_ALERT = "OPERATIONS_ALERT", "Alerte d'exploitation"
+        CONTACT_MESSAGE = "CONTACT_MESSAGE", "Message de contact"
 
     class EmailStatus(models.TextChoices):
         PENDING = "PENDING", "En attente"
@@ -36,6 +37,7 @@ class Notification(models.Model):
         related_name="weska_notifications",
     )
     recipient_email = models.EmailField("e-mail destinataire", blank=True)
+    reply_to = models.EmailField("répondre à", blank=True)
     order = models.ForeignKey(
         "orders.Order",
         verbose_name="commande",
