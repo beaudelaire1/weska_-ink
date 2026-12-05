@@ -1,5 +1,6 @@
 from datetime import datetime, time, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import user_passes_test
@@ -64,7 +65,7 @@ def staff_login(request):
         if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
             return redirect(next_url)
         return redirect("backoffice:dashboard")
-    return render(request, "backoffice/login.html", {"form": form})
+    return render(request, "backoffice/login.html", {"form": form, "idle_minutes": settings.WESKA_STAFF_IDLE_TIMEOUT // 60})
 
 
 @user_passes_test(lambda user: user.is_authenticated and user.is_staff)

@@ -52,4 +52,5 @@ def store_context(request):
         "pickup_instructions": settings.WESKA_PICKUP_INSTRUCTIONS,
         "card_payment": bool(settings.STRIPE_SECRET_KEY),
         "unread_notification_count": unread_notification_count,
+        "idle_timeout": settings.WESKA_STAFF_IDLE_TIMEOUT if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser) else 0,
     }

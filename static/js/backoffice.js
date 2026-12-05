@@ -125,4 +125,73 @@
       if (none) none.hidden = shown > 0;
     });
   }
+
+  // Déconnexion après inactivité : le serveur tient l'échéance (core/idle.py), cette partie
+  // prévient une minute avant et permet de rester connecté. Plusieurs onglets restent
+  // cohérents, car chacun redemande au serveur le temps restant avant d'avertir.
+  const idle = document.querySelector("[data-bo-idle]");
+  if (idle && typeof idle.showModal === "function") {
+    const WARN_SECONDS = 60;
+    const timeout = Number(idle.dataset.timeout);
+    const count = idle.querySelector("[data-bo-idle-count]");
+    const logoutForm = document.querySelector("[data-bo-idle-logout-form]");
+    const csrf = logoutForm?.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+    let checkTimer = null;
+    let tickTimer = null;
+    let deadline = 0;
+
+    const expire = () => {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.assign(`${idle.dataset.loginUrl}&next=${next}`);
+    };
+    const stopWarning = () => {
+      clearInterval(tickTimer);
+      tickTimer = null;
+      if (idle.open) idle.close("");
+    };
+    const schedule = (secondsLeft) => {
+      clearTimeout(checkTimer);
+      checkTimer = setTimeout(check, Math.max(0, secondsLeft - WARN_SECONDS) * 1000);
+    };
+    const handle = async (response) => {
+      const data = response.status === 401 ? { seconds_left: 0 } : await response.json();
+      if (data.seconds_left <= 0) return expire();
+      if (data.seconds_left > WARN_SECONDS) { stopWarning(); return schedule(data.seconds_left); }
+      return warn(data.seconds_left);
+    };
+    async function check() {
+      try {
+        await handle(await fetch(idle.dataset.sessionUrl, { headers: { Accept: "application/json" }, cache: "no-store" }));
+      } catch {
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(check, 30000); // réseau coupé : on réessaie sans déconnecter
+      }
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+      count.textContent = String(left);
+      if (left === 0) { clearInterval(tickTimer); tickTimer = null; check(); }
+    };
+    const warn = (secondsLeft) => {
+      deadline = Date.now() + secondsLeft * 1000;
+      if (!idle.open) { idle.returnValue = ""; idle.showModal(); }
+      tick();
+      if (!tickTimer) tickTimer = setInterval(tick, 1000);
+    };
+    const stay = async () => {
+      stopWarning();
+      try {
+        await handle(await fetch(idle.dataset.sessionUrl, { method: "POST", headers: { Accept: "application/json", "X-CSRFToken": csrf }, cache: "no-store" }));
+      } catch {
+        schedule(timeout);
+      }
+    };
+
+    idle.addEventListener("close", () => { if (idle.returnValue === "stay") stay(); });
+    idle.addEventListener("cancel", (event) => { event.preventDefault(); idle.close("stay"); });
+    idle.querySelector("[data-bo-idle-logout]").addEventListener("click", () => logoutForm.submit());
+    // Toute requête HTMX vers le serveur compte comme une activité.
+    document.body.addEventListener("htmx:afterRequest", () => { if (!idle.open) schedule(timeout); });
+    schedule(timeout);
+  }
 })();

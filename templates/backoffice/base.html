@@ -87,6 +87,13 @@
       <div class="bo-dialog-actions"><button class="bo-btn bo-btn-secondary" value="cancel">Annuler</button><button class="bo-btn bo-btn-primary" value="confirm" data-bo-confirm-ok>Confirmer</button></div>
     </form>
   </dialog>
+  {% if idle_timeout %}<dialog class="bo-dialog" data-bo-idle data-session-url="{% url 'backoffice:session' %}" data-login-url="{% url 'backoffice:login' %}?expiree=1" data-timeout="{{ idle_timeout }}" aria-labelledby="bo-idle-title" aria-describedby="bo-idle-text">
+    <form method="dialog">
+      <div class="bo-dialog-body"><h2 id="bo-idle-title">Toujours là ?</h2><p id="bo-idle-text">Sans activité, tu seras déconnecté dans <strong data-bo-idle-count>60</strong> secondes, pour protéger la boutique.</p></div>
+      <div class="bo-dialog-actions"><button class="bo-btn bo-btn-secondary" type="button" data-bo-idle-logout>Se déconnecter</button><button class="bo-btn bo-btn-primary" value="stay" data-bo-idle-stay autofocus>Rester connecté</button></div>
+    </form>
+  </dialog>
+  <form method="post" action="{% url 'backoffice:logout' %}" hidden data-bo-idle-logout-form>{% csrf_token %}</form>{% endif %}
   <script src="{% asset 'js/backoffice.js' %}" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
