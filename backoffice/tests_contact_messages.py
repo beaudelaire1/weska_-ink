@@ -49,6 +49,18 @@ class ContactMessageTests(TestCase):
         self.assertTrue(Notification.objects.filter(recipient_user=admin, recipient_email="").exists())
         self.assertEqual([message.to for message in mail.outbox], [["contact@weska-ink.fr"]])
 
+    def test_alerts_queued_for_personal_addresses_are_never_emailed(self):
+        admin = make_staff(None, superuser=True, email="perso@example.test")
+        queued = Notification.objects.create(
+            audience=Notification.Audience.STAFF, kind=Notification.Kind.CONTACT_MESSAGE, dedupe_key="ancien", title="Ancien",
+            message="", target_path="/", recipient_user=admin, recipient_email="perso@example.test",
+            email_status=Notification.EmailStatus.FAILED, email_error="Network is unreachable", email_attempts=1,
+        )
+        retry_pending_notification_emails()
+        queued.refresh_from_db()
+        self.assertEqual((queued.recipient_email, queued.email_error), ("", ""))
+        self.assertEqual(mail.outbox, [])
+
     @override_settings(WESKA_ADMIN_EMAILS=[])
     def test_staff_accounts_are_the_fallback_without_team_mailbox(self):
         make_staff(None, superuser=True, email="perso@example.test")

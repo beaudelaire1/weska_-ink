@@ -294,8 +294,18 @@ def deliver_notification_email(notification_id):
     return True
 
 
+def _team_emails():
+    return [email.strip() for email in getattr(settings, "WESKA_ADMIN_EMAILS", []) if email.strip()]
+
+
 def retry_pending_notification_emails(limit=100):
     now = timezone.now()
+    if _team_emails():
+        # Alerts queued for a staff account's personal address before the team
+        # mailbox rule existed stay in the app and are never e-mailed.
+        Notification.objects.filter(
+            audience=Notification.Audience.STAFF, recipient_user__isnull=False, recipient_email__gt="",
+        ).exclude(email_status=Notification.EmailStatus.SENT).update(recipient_email="", email_status=Notification.EmailStatus.PENDING, email_error="")
     stale_sending = Q(email_status=Notification.EmailStatus.SENDING, email_last_attempt_at__lte=now - SENDING_TIMEOUT)
     pending = Notification.objects.filter(recipient_email__gt="", email_attempts__lt=MAX_EMAIL_ATTEMPTS).filter(
         Q(email_status__in=[Notification.EmailStatus.PENDING, Notification.EmailStatus.FAILED]) | stale_sending
@@ -311,7 +321,7 @@ def retry_pending_notification_emails(limit=100):
 def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True, reply_to=""):
     User = get_user_model()
     seen_emails = set()
-    team_emails = [email.strip() for email in getattr(settings, "WESKA_ADMIN_EMAILS", []) if email.strip()]
+    team_emails = _team_emails()
     # When a team mailbox is configured, staff e-mails go there only: the
     # personal addresses of staff accounts keep the in-app notification but
     # receive no e-mail. Without a team mailbox, accounts are the fallback so
