@@ -42,6 +42,20 @@ class ContactMessageTests(TestCase):
         self.assertEqual(mail.outbox[0].reply_to, ["awa@example.test"])
         self.assertIn("Awa Diallo", mail.outbox[0].subject)
 
+    def test_personal_staff_addresses_get_no_email_when_team_mailbox_is_set(self):
+        admin = make_staff(None, superuser=True, email="perso@example.test")
+        self.client.post(reverse("contact"), CONTACT)
+        retry_pending_notification_emails()
+        self.assertTrue(Notification.objects.filter(recipient_user=admin, recipient_email="").exists())
+        self.assertEqual([message.to for message in mail.outbox], [["contact@weska-ink.fr"]])
+
+    @override_settings(WESKA_ADMIN_EMAILS=[])
+    def test_staff_accounts_are_the_fallback_without_team_mailbox(self):
+        make_staff(None, superuser=True, email="perso@example.test")
+        self.client.post(reverse("contact"), CONTACT)
+        retry_pending_notification_emails()
+        self.assertEqual([message.to for message in mail.outbox], [["perso@example.test"]])
+
     def test_failed_emails_are_retried_with_growing_delays(self):
         self.client.post(reverse("contact"), CONTACT)
         notification = Notification.objects.get()

@@ -311,10 +311,16 @@ def retry_pending_notification_emails(limit=100):
 def _notify_staff(*, event_key, kind, title, message, target_path, order=None, product=None, permission="orders.view_order", email_staff=True, reply_to=""):
     User = get_user_model()
     seen_emails = set()
+    team_emails = [email.strip() for email in getattr(settings, "WESKA_ADMIN_EMAILS", []) if email.strip()]
+    # When a team mailbox is configured, staff e-mails go there only: the
+    # personal addresses of staff accounts keep the in-app notification but
+    # receive no e-mail. Without a team mailbox, accounts are the fallback so
+    # that alerts never disappear silently.
+    email_accounts = email_staff and not team_emails
     for user in User.objects.filter(is_active=True, is_staff=True).iterator():
         if not (user.is_superuser or user.has_perm(permission)):
             continue
-        email = user.email.strip() if email_staff else ""
+        email = user.email.strip() if email_accounts else ""
         if email:
             seen_emails.add(email.casefold())
         _create_notification(
@@ -332,10 +338,8 @@ def _notify_staff(*, event_key, kind, title, message, target_path, order=None, p
         )
 
     if email_staff:
-        extra_emails = getattr(settings, "WESKA_ADMIN_EMAILS", [])
-        for email in extra_emails:
-            email = email.strip()
-            if email and email.casefold() not in seen_emails:
+        for email in team_emails:
+            if email.casefold() not in seen_emails:
                 _create_notification(
                     event_key=event_key,
                     audience=Notification.Audience.STAFF,

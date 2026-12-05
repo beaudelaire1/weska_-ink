@@ -256,6 +256,13 @@ en SSL sur le port 465. Ces valeurs sont déjà les valeurs par défaut ; seul
 `EMAIL_HOST_PASSWORD` est à saisir. Pour changer d'expéditeur ou de destinataires des
 alertes, renseigne `DEFAULT_FROM_EMAIL`, `EMAIL_HOST_USER` et `WESKA_ADMIN_EMAILS`.
 
+Les alertes de l'équipe (commande, stock, message de contact…) partent **uniquement** vers
+`WESKA_ADMIN_EMAILS`. Les adresses personnelles des comptes de gestion, y compris celle de
+`WESKA_ADMIN_EMAIL`, ne reçoivent aucune alerte : ces comptes voient les notifications dans
+Gestion > Notifications. Si `WESKA_ADMIN_EMAILS` est vide, les comptes reprennent les alertes
+par e-mail, pour qu'aucune ne se perde. Les clients ne reçoivent que les e-mails qui les
+concernent (leur commande, leur compte).
+
 Les enregistrements DNS (MX, SPF, DKIM, DMARC) sont dans le tableau de la section 1 bis :
 la zone est gérée chez Cloudflare, pas chez Hostinger. hPanel > E-mails > *Configuration DNS*
 indique les valeurs DKIM exactes et confirme quand tout est en place.
