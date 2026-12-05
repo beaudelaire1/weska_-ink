@@ -15,6 +15,19 @@
 
   <div class="glass-orbit">
   {% include "partials/glass_orbs.html" %}
+  {% if sent %}
+  <div class="glass-panel contact-panel contact-sent" role="status" aria-labelledby="contact-sent-title">
+    <span class="confirmation-icon is-done" aria-hidden="true"></span>
+    <p class="kicker">Message bien reçu</p>
+    <h2 class="glass-title" id="contact-sent-title">Merci {{ sent.first_name }}, on s'en occupe.</h2>
+    <p class="contact-sent-lede">Une personne de l'équipe te répond dès que possible à <strong>{{ sent.email }}</strong>. Pense à jeter un œil à tes courriers indésirables.</p>
+    <dl class="contact-sent-recap"><div><dt>Sujet</dt><dd>{{ sent.subject }}</dd></div></dl>
+    <div class="contact-sent-actions">
+      <a class="button button-dark button-lg" href="{% url 'catalog:list' %}">Découvrir les motifs {% icon "arrow-right" %}</a>
+      <a class="button button-outline button-lg" href="{% url 'contact' %}">Écrire un autre message</a>
+    </div>
+  </div>
+  {% else %}
   <div class="glass-panel contact-panel">
     <h2 class="glass-title" id="contact-form-title">Ton message</h2>
     <form method="post" class="glass-form" aria-labelledby="contact-form-title" data-submit-once novalidate>
@@ -30,6 +43,7 @@
       <button class="button button-dark button-wide button-lg" type="submit">Envoyer mon message {% icon "arrow-right" %}</button>
     </form>
   </div>
+  {% endif %}
   </div>
 </section>
 {% endblock %}

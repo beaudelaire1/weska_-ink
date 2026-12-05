@@ -27,6 +27,13 @@ class ContactMessageTests(TestCase):
         self.assertEqual(notification.email_status, Notification.EmailStatus.FAILED)
         self.assertEqual(notification.target_path, reverse("backoffice:contact_message", args=[contact.pk]))
 
+    def test_confirmation_replaces_the_form_once(self):
+        response = self.client.post(reverse("contact"), CONTACT, follow=True)
+        self.assertContains(response, "Merci Awa, on s'en occupe.")
+        self.assertContains(response, "awa@example.test")
+        self.assertNotContains(response, 'name="message"')
+        self.assertContains(self.client.get(reverse("contact")), 'name="message"')
+
     def test_team_email_replies_to_the_visitor_once_mail_works(self):
         self.client.post(reverse("contact"), CONTACT)
         retry_pending_notification_emails()

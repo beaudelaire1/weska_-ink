@@ -1,7 +1,6 @@
 import logging
 
 from django.conf import settings
-from django.contrib import messages
 from django.db import connection, transaction
 from django.db.models import Count, Min, Q
 from django.http import HttpResponse, JsonResponse
@@ -68,7 +67,7 @@ def contact(request):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         if data["website"]:
-            messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
+            request.session["contact_sent"] = {"first_name": data["full_name"].split()[0], "email": data["email"], "subject": data["subject_label"]}
             return redirect("contact")
 
         # Le message est d'abord enregistré : il reste dans la gestion même si la messagerie est
@@ -82,9 +81,11 @@ def contact(request):
                 subject=data["subject"], subject_label=data["subject_label"], message=data["message"],
             )
             notify_contact_message(contact)
-        messages.success(request, "Merci, ton message a bien été envoyé. L'équipe te répondra dès que possible.")
+        # Confirmation affichée dans le panneau du formulaire (motif Post/Redirect/Get), lue une seule fois.
+        request.session["contact_sent"] = {"first_name": data["full_name"].split()[0], "email": data["email"], "subject": data["subject_label"]}
         return redirect("contact")
-    return render(request, "core/contact.html", {"form": form})
+    sent = request.session.pop("contact_sent", None) if request.method == "GET" else None
+    return render(request, "core/contact.html", {"form": form, "sent": sent})
 
 
 def faq(request):

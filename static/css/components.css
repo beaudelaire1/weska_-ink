@@ -773,3 +773,17 @@ html { scroll-padding-top: 96px }
 .payment-back .icon { width: 16px; height: 16px }
 .payment-order-number { margin: -6px 0 16px; color: var(--muted); font-size: 14px }
 .payment-order-number strong { color: var(--ink); font-weight: 600; letter-spacing: .02em }
+
+/* Formulaire de contact : confirmation dans le panneau */
+.contact-sent { display: grid; justify-items: start; gap: 14px }
+.contact-sent .confirmation-icon { margin-bottom: 6px }
+.contact-sent .kicker { margin: 0 }
+.contact-sent .glass-title { margin: 0 }
+.contact-sent-lede { margin: 0; color: var(--ink-soft); line-height: 1.7 }
+.contact-sent-lede strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere }
+.contact-sent-recap { width: 100%; margin: 6px 0 4px; padding: 14px 0; border-block: 1px solid var(--line) }
+.contact-sent-recap div { display: flex; justify-content: space-between; gap: 16px }
+.contact-sent-recap dt { color: var(--muted); font-size: 14px }
+.contact-sent-recap dd { margin: 0; color: var(--ink); font-weight: 500; text-align: right }
+.contact-sent-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px }
+@media (max-width: 560px) { .contact-sent-actions .button { width: 100%; justify-content: center } }
