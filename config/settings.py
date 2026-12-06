@@ -153,6 +153,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "backoffice:login"
 # Team accounts are signed out after this many seconds without activity (0 disables it).
 WESKA_STAFF_IDLE_TIMEOUT = int(os.environ.get("WESKA_STAFF_IDLE_TIMEOUT_SECONDS", str(15 * 60)))
+# Password reset links stay valid 2 hours (Django's default is 3 days).
+PASSWORD_RESET_TIMEOUT = 2 * 3600
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"

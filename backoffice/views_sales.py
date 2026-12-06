@@ -1,5 +1,6 @@
 """Sales screens of the management area: orders, preparation queue, exports, statistics, promo codes."""
 import csv
+import re
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
@@ -118,12 +119,34 @@ def order_bulk(request):
     return redirect(_safe_back(request, "backoffice:orders"))
 
 
+# A cell starting with one of these is run as a formula by Excel or LibreOffice (CSV injection):
+# a customer named "=HYPERLINK(...)" must stay plain text in the export.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+def spreadsheet_safe(value):
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES) and not NUMBER.fullmatch(value):
+        return "'" + value
+    return value
+
+
+class _SafeCsvWriter:
+    def __init__(self, writer):
+        self._writer = writer
+
+    def writerow(self, row):
+        return self._writer.writerow([spreadsheet_safe(value) for value in row])
+
+
 def _csv_response(filename):
-    """CSV readable by Excel in French: UTF-8 with BOM and semicolon separator."""
+    """CSV readable by Excel in French: UTF-8 with BOM and semicolon separator, formulas neutralised."""
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    response.write("﻿")
-    return response, csv.writer(response, delimiter=";")
+    response.write("\ufeff")
+    return response, _SafeCsvWriter(csv.writer(response, delimiter=";"))
 
 
 def euros(cents):
