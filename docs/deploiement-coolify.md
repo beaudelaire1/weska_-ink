@@ -86,8 +86,11 @@ Les CNAME DKIM doivent rester en gris : en orange, la signature des e-mails ne s
    ensuite derrière Cloudflare.
 4. *Rules > Redirect Rules* : modèle *Redirect from WWW to root*, pour envoyer `www` vers
    `https://weska-ink.fr` (redirection 301).
-5. Dans Coolify, garde `WESKA_TRUSTED_PROXY_COUNT=2` (Cloudflare puis Traefik), valeur par
-   défaut du fichier Compose. Sans Cloudflare devant, remets `1`.
+5. Adresse réelle des visiteurs : `WESKA_CLIENT_IP_HEADER=CF-Connecting-IP` (valeur par défaut
+   du fichier Compose). Traefik remplace `X-Forwarded-For` par l'adresse de Cloudflare ; seul
+   cet en-tête porte celle du visiteur. Il n'est fiable que si le serveur refuse tout ce qui
+   ne vient pas de Cloudflare (pare-feu netcup, section « Pare-feu »). Sans Cloudflare devant,
+   vide `WESKA_CLIENT_IP_HEADER` et mets `WESKA_TRUSTED_PROXY_COUNT=1`.
 
 ### Protection des formulaires (Turnstile)
 
@@ -170,7 +173,8 @@ message clair (rien ne passe sans vérification).
 | `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | Access Key ID et Secret Access Key du jeton R2 |
 | `SENTRY_DSN` (facultatif) | suivi des erreurs |
 | `WESKA_ADMIN_EMAIL`, `WESKA_ADMIN_PASSWORD` | compte administrateur garanti (`WESKA_ADMIN_USERNAME`, `weska` par défaut) |
-| `WESKA_TRUSTED_PROXY_COUNT` | `2` par défaut (Cloudflare puis Traefik), `1` sans Cloudflare |
+| `WESKA_CLIENT_IP_HEADER` | `CF-Connecting-IP` par défaut (adresse réelle du visiteur derrière Cloudflare) |
+| `WESKA_TRUSTED_PROXY_COUNT` | utilisé seulement si `WESKA_CLIENT_IP_HEADER` est vide : `1` sans Cloudflare |
 
 Facultatives : `BACKUP_HOUR` (3 h, heure de Cayenne), `BACKUP_RETENTION_DAYS` (30),
 `BACKUP_PREFIX` (`weska-ink`).

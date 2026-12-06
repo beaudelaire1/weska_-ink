@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from backoffice.views_sales import spreadsheet_safe
@@ -30,3 +30,23 @@ class AdminLoginTests(TestCase):
 
     def test_reset_links_are_short_lived(self):
         self.assertLessEqual(settings.PASSWORD_RESET_TIMEOUT, 2 * 3600)
+
+
+class ClientAddressTests(TestCase):
+    def request(self, **meta):
+        from django.test import RequestFactory
+
+        return RequestFactory().get("/", **meta)
+
+    @override_settings(WESKA_CLIENT_IP_HEADER="CF-Connecting-IP")
+    def test_cloudflare_header_gives_the_visitor_address(self):
+        from core.client_ip import client_ip
+
+        self.assertEqual(client_ip(self.request(HTTP_CF_CONNECTING_IP="203.0.113.7", REMOTE_ADDR="10.0.1.5")), "203.0.113.7")
+        self.assertEqual(client_ip(self.request(HTTP_CF_CONNECTING_IP="pas une ip", REMOTE_ADDR="10.0.1.5")), "10.0.1.5")
+
+    @override_settings(WESKA_CLIENT_IP_HEADER="")
+    def test_without_header_setting_the_header_is_ignored(self):
+        from core.client_ip import client_ip
+
+        self.assertEqual(client_ip(self.request(HTTP_CF_CONNECTING_IP="203.0.113.7", REMOTE_ADDR="10.0.1.5")), "10.0.1.5")

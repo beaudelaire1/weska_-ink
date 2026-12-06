@@ -14,6 +14,7 @@ set -Eeuo pipefail
 : "${PGHOST:?}" "${PGUSER:?}" "${PGPASSWORD:?}" "${PGDATABASE:?}"
 : "${BACKUP_S3_BUCKET:?}" "${BACKUP_S3_ENDPOINT:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
 : "${BACKUP_AGE_RECIPIENT:?Clé publique age (age1...) requise}"
+[[ "$BACKUP_S3_ENDPOINT" != *ACCOUNT_ID* ]] || { echo "backup: BACKUP_S3_ENDPOINT contient encore ACCOUNT_ID, remplace-le par l'identifiant de compte Cloudflare" >&2; exit 1; }
 BACKUP_PREFIX="${BACKUP_PREFIX:-weska-ink}"
 BACKUP_HOUR="${BACKUP_HOUR:-3}"
 BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
@@ -126,7 +127,9 @@ case "${1:-daemon}" in
     log "planifiée chaque jour à ${BACKUP_HOUR}h (${TZ:-UTC})"
     while true; do
       sleep "$(seconds_until_next_run)" & wait $!
-      safe_run || true
+      # A separate process: under "safe_run || true" bash would ignore errexit in every step,
+      # and a failed upload would still be recorded as a successful backup.
+      bash "${BASH_SOURCE[0]}" run || true
     done ;;
   *) echo "usage: backup.sh run|daemon" >&2; exit 2 ;;
 esac

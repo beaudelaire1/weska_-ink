@@ -35,11 +35,14 @@ fi
 
 echo "==> SSH : connexion par clé uniquement"
 if [[ -s "$SSH_HOME/.ssh/authorized_keys" || -s /root/.ssh/authorized_keys ]]; then
-  cat > /etc/ssh/sshd_config.d/10-weska.conf <<'CONF'
+  # "00-": sshd keeps the FIRST value it reads, and the image's 50-cloud-init.conf turns
+  # passwords back on.
+  cat > /etc/ssh/sshd_config.d/00-weska.conf <<'CONF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 CONF
+  rm -f /etc/ssh/sshd_config.d/10-weska.conf
   sshd -t && systemctl reload ssh
 else
   echo "   Aucune clé SSH trouvée : mot de passe laissé actif pour ne pas te bloquer."

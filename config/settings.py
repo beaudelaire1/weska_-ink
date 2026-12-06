@@ -99,6 +99,12 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# Header carrying the visitor's address, set by the CDN in front of the site (Cloudflare:
+# "CF-Connecting-IP"). Only safe when the server accepts connections from that CDN alone; see
+# core/client_ip.py. Takes precedence over WESKA_TRUSTED_PROXY_COUNT.
+WESKA_CLIENT_IP_HEADER = os.environ.get("WESKA_CLIENT_IP_HEADER", "").strip()
+if WESKA_CLIENT_IP_HEADER:
+    AXES_CLIENT_IP_CALLABLE = "core.client_ip.client_ip"
 # Behind a reverse proxy every request comes from the proxy's address. Set the number of
 # trusted proxies in front of the app (1 for Caddy/Traefik, platform-specific otherwise) so
 # axes reads the client address from X-Forwarded-For instead of locking accounts globally.
