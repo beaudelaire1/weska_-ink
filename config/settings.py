@@ -15,6 +15,17 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def env_int(name, default):
+    """Integer setting; an empty value (a variable created blank in Coolify) means the default."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise ImproperlyConfigured(f"{name} doit être un nombre entier (reçu « {value} »).") from None
+
+
 DEBUG = env_bool("DJANGO_DEBUG", True)
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -99,10 +110,16 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# Header carrying the visitor's address, set by the CDN in front of the site (Cloudflare:
+# "CF-Connecting-IP"). Only safe when the server accepts connections from that CDN alone; see
+# core/client_ip.py. Takes precedence over WESKA_TRUSTED_PROXY_COUNT.
+WESKA_CLIENT_IP_HEADER = os.environ.get("WESKA_CLIENT_IP_HEADER", "").strip()
+if WESKA_CLIENT_IP_HEADER:
+    AXES_CLIENT_IP_CALLABLE = "core.client_ip.client_ip"
 # Behind a reverse proxy every request comes from the proxy's address. Set the number of
 # trusted proxies in front of the app (1 for Caddy/Traefik, platform-specific otherwise) so
 # axes reads the client address from X-Forwarded-For instead of locking accounts globally.
-WESKA_TRUSTED_PROXY_COUNT = int(os.environ.get("WESKA_TRUSTED_PROXY_COUNT", "0"))
+WESKA_TRUSTED_PROXY_COUNT = env_int("WESKA_TRUSTED_PROXY_COUNT", 0)
 if WESKA_TRUSTED_PROXY_COUNT:
     AXES_IPWARE_PROXY_COUNT = WESKA_TRUSTED_PROXY_COUNT
     AXES_IPWARE_META_PRECEDENCE_ORDER = ["HTTP_X_FORWARDED_FOR", "REMOTE_ADDR"]
@@ -152,7 +169,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "backoffice:login"
 # Team accounts are signed out after this many seconds without activity (0 disables it).
-WESKA_STAFF_IDLE_TIMEOUT = int(os.environ.get("WESKA_STAFF_IDLE_TIMEOUT_SECONDS", str(15 * 60)))
+WESKA_STAFF_IDLE_TIMEOUT = env_int("WESKA_STAFF_IDLE_TIMEOUT_SECONDS", 15 * 60)
+# Password reset links stay valid 2 hours (Django's default is 3 days).
+PASSWORD_RESET_TIMEOUT = 2 * 3600
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -171,7 +190,7 @@ EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.conso
 # Default: the Hostinger mailbox contact@weska-ink.fr, implicit TLS on port 465.
 # For STARTTLS on 587 set EMAIL_PORT=587, EMAIL_USE_SSL=False, EMAIL_USE_TLS=True.
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.hostinger.com")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))
+EMAIL_PORT = env_int("EMAIL_PORT", 465)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "contact@weska-ink.fr")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
@@ -179,7 +198,7 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
 if EMAIL_USE_SSL and EMAIL_USE_TLS:
     raise ImproperlyConfigured("EMAIL_USE_SSL (port 465) et EMAIL_USE_TLS (port 587) ne peuvent pas être activés ensemble.")
 # Seconds before an unreachable SMTP server counts as a failure (the worker retries it).
-EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "20"))
+EMAIL_TIMEOUT = env_int("EMAIL_TIMEOUT", 20)
 DEFAULT_CHARSET = "utf-8"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "WESKA INK <contact@weska-ink.fr>")
 SERVER_EMAIL = os.environ.get("SERVER_EMAIL", EMAIL_HOST_USER or "contact@weska-ink.fr")
@@ -190,11 +209,11 @@ WESKA_EMAIL_DELIVERY = os.environ.get("WESKA_EMAIL_DELIVERY", "immediate").strip
 if WESKA_EMAIL_DELIVERY not in {"immediate", "worker"}:
     raise ImproperlyConfigured("WESKA_EMAIL_DELIVERY doit valoir « immediate » ou « worker ».")
 WESKA_JOB_INTERVALS = {
-    "expire_reservations": int(os.environ.get("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", "300")),
-    "send_notification_emails": int(os.environ.get("WESKA_JOB_SEND_EMAILS_SECONDS", "60")),
-    "purge_personal_data": int(os.environ.get("WESKA_JOB_PURGE_SECONDS", str(24 * 3600))),
+    "expire_reservations": env_int("WESKA_JOB_EXPIRE_RESERVATIONS_SECONDS", 300),
+    "send_notification_emails": env_int("WESKA_JOB_SEND_EMAILS_SECONDS", 60),
+    "purge_personal_data": env_int("WESKA_JOB_PURGE_SECONDS", 24 * 3600),
     # Run by the separate "backup" container; only monitored here.
-    "backup": int(os.environ.get("WESKA_BACKUP_INTERVAL_SECONDS", str(24 * 3600))),
+    "backup": env_int("WESKA_BACKUP_INTERVAL_SECONDS", 24 * 3600),
 }
 # Set to False where backups are handled outside the stack (e.g. a managed database).
 WESKA_MONITOR_BACKUPS = env_bool("WESKA_MONITOR_BACKUPS", not DEBUG)
@@ -207,7 +226,7 @@ WESKA_ADMIN_EMAILS = [email.strip() for email in os.environ.get("WESKA_ADMIN_EMA
 # Cloudflare test keys: site 1x00000000000000000000AA / secret 1x0000000000000000000000000000000AA.
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
-TURNSTILE_TIMEOUT = int(os.environ.get("TURNSTILE_TIMEOUT", "8"))
+TURNSTILE_TIMEOUT = env_int("TURNSTILE_TIMEOUT", 8)
 # "always": the Cloudflare box is always shown (it ticks itself for most visitors);
 # "interaction-only": hidden unless Cloudflare needs the visitor to click.
 TURNSTILE_APPEARANCE = os.environ.get("TURNSTILE_APPEARANCE", "always").strip().lower()
@@ -255,7 +274,7 @@ if SENTRY_DSN and not TESTING:
         dsn=SENTRY_DSN,
         environment=os.environ.get("SENTRY_ENVIRONMENT", "production" if not DEBUG else "development"),
         release=os.environ.get("WESKA_RELEASE") or None,
-        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0")),
+        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "").strip() or 0),
         send_default_pii=False,
     )
 
