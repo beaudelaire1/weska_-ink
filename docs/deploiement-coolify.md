@@ -277,6 +277,25 @@ Test d'envoi depuis le terminal du service `web` :
 `python manage.py sendtestemail ton-adresse@exemple.fr`.
 Vérifie ensuite sur <https://www.mail-tester.com> que SPF, DKIM et DMARC passent.
 
+### Si les e-mails ne partent pas
+
+Les pages ne parlent jamais au serveur SMTP : elles mettent l'e-mail en file, et c'est le
+service `worker` qui l'envoie dans la minute. Dans l'ordre :
+
+1. **Le service `worker` tourne-t-il ?** Dans Coolify, il doit être *Running*. S'il est
+   arrêté, les e-mails s'accumulent sans erreur visible.
+2. **Le SMTP répond-il ?** Terminal du service `worker` :
+   `python manage.py sendtestemail ton-adresse@exemple.fr`. L'erreur affichée est celle de
+   Hostinger : `535 Authentication failed` = mauvais `EMAIL_HOST_PASSWORD` ;
+   délai dépassé = port 465 encore bloqué chez netcup (règle « netcup Mail block »).
+3. **Que dit la file ?** `/gestion-technique/core/outgoingemail/` liste les e-mails de compte
+   non envoyés avec la dernière erreur du serveur, et Gestion > Notifications celles de
+   l'équipe. `/sante/` passe en `degraded` (`backlog.emails_not_sent`) dès qu'un e-mail
+   attend depuis plus de 15 minutes.
+
+Après avoir corrigé une variable dans Coolify, redéploie : les e-mails en file repartent
+seuls.
+
 ## 7. Après la mise en ligne
 
 - Révoque l'ancien mot de passe d'application Gmail présent dans l'historique du dépôt.

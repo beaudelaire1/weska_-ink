@@ -189,9 +189,18 @@ def _operational_backlog():
     from inventory.models import StockReservation
     from payments.models import PaymentEvent
 
+    from .models import OutgoingEmail
+
     now = timezone.now()
+    # Sent e-mails leave the queue within a minute: anything older means the worker is down
+    # or the SMTP server refuses them (see last_error in the technical admin).
+    overdue = now - timedelta(minutes=15)
     return {
         "emails_given_up": Notification.objects.filter(email_status=Notification.EmailStatus.FAILED, email_attempts__gte=5).exclude(recipient_email="").count(),
+        "emails_not_sent": (
+            Notification.objects.exclude(recipient_email="").exclude(email_status=Notification.EmailStatus.SENT).filter(created_at__lt=overdue).count()
+            + OutgoingEmail.objects.filter(created_at__lt=overdue).count()
+        ),
         "reservations_overdue": StockReservation.objects.filter(status=StockReservation.Status.ACTIVE, expires_at__lt=now - timedelta(minutes=30), order__status="PENDING").count(),
         "payment_events_unprocessed": PaymentEvent.objects.filter(processed_at__isnull=True, received_at__lt=now - timedelta(minutes=30)).count(),
     }
