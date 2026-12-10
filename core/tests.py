@@ -328,3 +328,69 @@ class SeoTests(TestCase):
         response = self.client.get(reverse("sitemap"))
         for path in ("/boutique/", "/faq/", "/contact/"):
             self.assertContains(response, path)
+
+
+class ProductionStaticFilesTests(TestCase):
+    """The hashed storage used in production, against a real collectstatic run."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import tempfile
+
+        cls._static_root = tempfile.TemporaryDirectory()
+        cls._settings = override_settings(
+            STATIC_ROOT=cls._static_root.name,
+            STORAGES={**TEST_STORAGES, "staticfiles": {"BACKEND": "core.storage.StaticFilesStorage"}},
+        )
+        cls._settings.enable()
+        call_command("collectstatic", interactive=False, verbosity=0)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._settings.disable()
+        cls._static_root.cleanup()
+        super().tearDownClass()
+
+    def test_folder_gets_its_plain_url_and_files_stay_hashed(self):
+        from django.templatetags.static import static
+
+        self.assertEqual(static("vendor/bootswatch"), "/static/vendor/bootswatch")
+        self.assertRegex(static("css/backoffice.css"), r"^/static/css/backoffice\.[0-9a-f]{12}\.css$")
+        with self.assertRaisesMessage(ValueError, "Missing staticfiles manifest entry"):
+            static("css/does-not-exist.css")
+
+    def test_technical_admin_renders(self):
+        from django.contrib.auth import get_user_model
+
+        admin_user = get_user_model().objects.create_superuser("root", "root@example.com", "x-strong-password-1")
+        self.client.force_login(admin_user)
+        response = self.client.get("/gestion-technique/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'data-theme-base="/static/vendor/bootswatch"')
+
+
+@override_settings(STORAGES=TEST_STORAGES, WESKA_HEALTH_TOKEN="secret-token")
+class EmailBacklogTests(TestCase):
+    def test_old_unsent_emails_degrade_health_and_show_the_smtp_error(self):
+        from django.contrib.auth import get_user_model
+
+        from core.models import OutgoingEmail
+
+        run_due_jobs()
+        email = OutgoingEmail.objects.create(subject="Vérifiez votre adresse", from_email="a@example.com", to=["client@example.com"],
+                                             body="lien secret https://example.com/v/abc", status=OutgoingEmail.Status.FAILED,
+                                             attempts=2, last_error="(535, b'Authentication failed')")
+        body = self.client.get(reverse("health"), HTTP_X_HEALTH_TOKEN="secret-token").json()
+        self.assertEqual(body["backlog"]["emails_not_sent"], 0)  # still fresh: the worker has time
+
+        OutgoingEmail.objects.filter(pk=email.pk).update(created_at=timezone.now() - timedelta(minutes=20))
+        body = self.client.get(reverse("health"), HTTP_X_HEALTH_TOKEN="secret-token").json()
+        self.assertEqual(body["status"], "degraded")
+        self.assertEqual(body["backlog"]["emails_not_sent"], 1)
+
+        admin_user = get_user_model().objects.create_superuser("root", "root@example.com", "x-strong-password-1")
+        self.client.force_login(admin_user)
+        page = self.client.get(reverse("admin:core_outgoingemail_change", args=[email.pk]))
+        self.assertContains(page, "Authentication failed")
+        self.assertNotContains(page, "lien secret")
